@@ -28,6 +28,7 @@ function limb(c, ramp, pts, lit = [[0, 1, 0, 0], [1, .95, -.05, -.09], [2, .86, 
 const cry = (c, m, ...a) => { if (!m.nc) put(c, ...a); };
 /* 표정: 상태를 보고 고른다 */
 function moodOf(m) {
+  if (m.st === 'dead' && !m.cap) { const t = m.dk ?? 999; return t < 20 ? 'roar' : t < FALL[1] ? 'ouch' : 'dead'; }
   const s = m.st, p = m.p; if (s === 'down' || s === 'flinch' || s === 'trap' || s === 'zap') return 'ouch'; if (m.eye === 'shut') return s === 'stun' || s === 'dizzy' || s === 'blind' ? 'dizzy' : 'shut';
   if (m.eye === 'angry') return p.hy < -5 || p.hr < -.28 ? 'roar' : 'angry'; return (m.weakK || 0) > .5 ? 'weak' : 'open';
 }
@@ -105,6 +106,61 @@ function owlWing(sp, cut) {
   pen(W, [[0, 0, 9.5], [2, 8, 9.5]]); for (const [n, L0, r] of [[5, 19, 4.4], [4, 12, 4.2]]) for (let i = n - 1; i >= 0; i--) { const t = i / (n - 1), u = lerp(lerp(-.34, .62, t), lerp(-.3, 1.3, t), sp), L = L0 - t * 3, X = Math.sin(u) * L, Y = 2 + Math.cos(u) * L; pen(W, [[X * .7, 2 + (Y - 2) * .7, r], [X, Y, r]], [[1, 1, .06, .16], [n > 4 ? 2 : 3, .84, -.06, -.1]]); }
   return wings[k] = cv;
 }
+/* ── 토벌했을 때 ── 마지막으로 울부짖고 비틀거리다가(FALL[0]) 쿵 쓰러진다(FALL[1]). 그 뒤로는 몬스터마다 따로 그린 자세로 축 늘어져 있다.
+   w는 쓰러진 충격으로 팔다리가 출렁이는 정도. 1에서 0으로 잦아든다 */
+const FALL = [26, 50], TONGUE = ['#a83a58', '#e0667e', '#f08a9a', '#ffb4bc'];
+const tongue = (c, pts) => limb(c, TONGUE, pts, [[0, 1, .1, .25], [1, .95, 0, 0], [2, .6, -.15, -.25]]);
+const DEAD = {
+  snail(c, m, b, w) {
+    const K = R.peach, tl = [[-24, -7, 8], [-35, -5.5, 6.4], [-45, -4.5, 4.8], [-54, -3.6, 3.2], [-61, -2.6, 1.8]], thin = [[1, 1, 0, 0], [2, .8, -.1, -.1]];
+    fuse(c, 2, -20, 90, g => {
+      if (!m.sev) at(g, -53, -5, -.9 + w * .3, g => put(g, S.snSprout, 0, 0)); limb(g, K, m.sev ? tl.slice(0, 2) : tl); if (m.sev) at(g, -41, -6, 0, g => put(g, S.snCut, 0, 0)); put(g, S.snFoot, 2, 1, 0, 1.08, .82);
+      limb(g, K, [[22, -9, 9.5], [38, -9 - w * 4, 8.8], [52, -11, 8.5]]);
+      limb(g, K, [[50, -20, 2.8], [43, -27 - w * 6, 2.4], [35, -26 - w * 6, 2.2], [30, -18, 2.1]], thin); limb(g, K, [[62, -18, 2.8], [71, -23 - w * 6, 2.4], [78, -17 - w * 3, 2.2], [80, -8, 2.1]], thin);
+      at(g, 56, -11, .3, g => put(g, S.snHead.dead, 0, 0)); for (const [i, x, y] of [[0, 29, -15], [1, 80, -5]]) { put(g, S.snEye.dead[i], x, y); put(g, S.xS, x, y); } tongue(g, [[58, -5, 2.4], [62, -3, 2.6], [66, -2.4, 2.2]]);
+    });
+    at(c, -14, -28, -1.05 + w * .12, c => fuse(c, 0, 0, 40, g => put(g, b.shell ? S.snShellB : S.snShell, 0, 0)));
+  },
+  turtle(c, m, b, w) {
+    const G = R.lime, leg = (spr, x, y, r) => at(c, x, y, r, c => fuse(c, 0, 2, 14, g => put(g, spr, 0, 0)));
+    leg(S.ttLegB, -22, -40, 2.2 + w * .8); leg(S.ttLegB, 22, -40, -2.2 - w * .8);
+    at(c, -37, -30, -.5 - w * .4, c => fuse(c, -16, -9, 26, g => put(g, m.sev ? S.ttTailCut : S.ttTail, 0, 0)));
+    at(c, 0, 0, w * .06, c => fuse(c, 0, -22, 52, g => put(g, b.shell ? S.ttDeadB : S.ttDead, 0, 0)));
+    fuse(c, 48, -20, 40, g => { limb(g, G, [[32, -34, 8], [45, -35 - w * 3, 7.8], [55, -26 - w * 2, 7.6], [57, -15, 7.6]]); put(g, S.ttHead.dead, 60, -13); put(g, S.xS, 63, -15); put(g, S.xS, 70, -15); tongue(g, [[67, -7, 2.2], [71, -4.5, 2.6], [74, -2.6, 2.4]]); });
+    leg(S.ttLeg, -30, -31, 1.25 + w * .9); leg(S.ttLeg, 27, -29, -1.05 - w * .9);
+  },
+  hedge(c, m, b, w) {
+    const F = R.cream, paw = (x0, y0, x1, y1, x, y, r) => fuse(c, (x + x0) / 2, (y + y0) / 2, 26, g => { limb(g, F, [[x0, y0, 5], [x1, y1, 4.8], [x, y, 4.6]]); at(g, x, y, r, g => put(g, S.hgPaw, 0, 0)); });
+    at(c, -30, -12, -.12 - w * .3, c => fuse(c, -16, 0, 22, g => put(g, m.sev ? S.hgTailCut : S.hgTail, 0, 0)));
+    paw(-8, -36, -10, -50 - w * 3, -17, -52 + w * 5, 1.2); paw(22, -36, 24, -50 - w * 3, 32, -51 + w * 5, -.9);
+    at(c, 0, 0, w * .05, c => fuse(c, 0, -30, 56, g => put(g, b.back ? S.hgDeadB : S.hgDead, 0, 0)));
+    fuse(c, 42, -18, 36, g => { at(g, 38, -16, -.35 + w * .2, g => { put(g, S.hgHead.dead, 0, 0); at(g, 6, -3, .35 - w * .2, g => put(g, S.xM, 0, 0)); }); tongue(g, [[55, -13, 2.4], [60, -8, 2.8], [62, -4, 2.6]]); });
+    paw(-2, -30, -4, -43 - w * 4, -12, -44 + w * 6, 1.5); paw(16, -31, 17, -44 - w * 4, 25, -44 + w * 6, -1.2);
+  },
+  owl(c, m, b, w) {
+    const wing = (x, y, r, sp, dir) => at(c, x, y, r, c => fuse(c, 8, 18, 46, g => put(g, owlWing(sp, b.wing), 0, 0)), dir, 1), foot = (x, y, r) => at(c, x, y, r, c => fuse(c, 0, 3, 12, g => put(g, S.owFoot, 0, 0)));
+    at(c, 30, -12, 2.9 + w * .2, c => fuse(c, -16, 8, 28, g => put(g, m.sev ? S.owTailCut : S.owTail, 0, 0)));
+    wing(-16, -40, 2.5 - w * .4, .8, -1);
+    foot(20, -46, 2.75 + w * .5); at(c, 32, -27, -1.52, c => fuse(c, 0, -36, 46, g => put(g, S.owBody, 0, 0)), .8, 1); foot(33, -42, 2.5 - w * .5);
+    wing(-12, -24, .3 + w * .5, .9, 1);
+    at(c, -40, -24, -.62 + w * .1, c => { fuse(c, 0, -10, 44, g => { put(g, S.owFace.dead, 0, 0); for (const x of [-10, 12]) at(g, x, -6, .62 - w * .1, g => put(g, S.xL, 0, 0)); }); tongue(c, [[2, 4, 2.4], [4, 9, 2.8], [3, 13, 2.4]]); });
+  },
+  whale(c, m, b, w) {
+    const fin = (spr, x, y, r, s, v = 1) => at(c, x, y, r, c => fuse(c, -20, 16, 36, g => put(g, spr, 0, 0)), s, s * v);
+    fin(b.fin ? S.whFinFB : S.whFinF, 34, -60, -.25 + w * .5, .8, -1);
+    fuse(c, -20, -30, 118, g => { if (m.sev) put(g, S.whTailCut, -74, -7, .1); else at(g, -76, -7, 0, g => put(g, S.whTail, 0, 0, -.1 - w * .2), 1, .5 + Math.abs(w) * .2); put(g, S.whDead, 0, 0); at(g, 50, -19, 0, g => put(g, S.whFace.dead, 0, 0), 1, -1); put(g, S.xW, 50, -19); });
+    fin(b.fin ? S.whFinB : S.whFin, 26, -40, -.1 + w * .5, .92); tongue(c, [[74, -34, 4.4], [82, -31 - w * 4, 5], [86, -21, 5.2], [87 + w * 5, -9, 5]]);
+  },
+};
+/* 누운 몸의 그림자: 가운데가 치우친 정도와 너비 */
+const LIESH = { snail: [8, 66], turtle: [8, 58], hedge: [6, 52], owl: [-4, 58], whale: [2, 88] };
+/* 쓰러지는 길. 몸을 떨며 울부짖고, 점점 빠르게 넘어간다. 거북, 도치, 고래는 옆으로 굴러 배를 보인다. 누운 몸을 그릴 차례면 true */
+function tumble(c, m, t) {
+  const k = clamp((t - FALL[0]) / (FALL[1] - FALL[0]), 0, 1), e = k * k; if (t < FALL[0]) c.translate(Math.sin(t * 1.1) * Math.min(1.6, t * .2), 0);
+  if (m.kind === 'snail') { c.translate(-24, 0); c.rotate(-.7 * e); c.translate(24, 0); return false; }
+  if (m.kind === 'owl') { c.translate(-10 * e, -20 * Math.sin(e * Math.PI) - 22 * e); c.rotate(-1.5 * e); return false; }
+  const v = Math.cos(e * Math.PI); c.translate(0, -Math.sin(e * Math.PI) * 20); c.scale(1, Math.max(.52, Math.abs(v))); return v < 0;
+}
 /* 넘어질 때: 뒤집혀서 등을 대고 버둥거린다. 부엉이는 앞으로 엎어지고, 고래는 바닥에 내려앉는다 */
 const OWLFALL = [1.42, -22, -24];
 function topple(c, m, f) {
@@ -115,13 +171,17 @@ function drawMonster(c, m, ox, oy) {
   const k = m.scale || 1, q = m.p.sq * (m.p.md > .5 ? 0 : .25), f = m.p.md > .5 ? 0 : m.flopK || 0, t = m.pt || m.p, lim = m.limK || 0;
   const a = { E: moodOf(m), flop: f, turn: TALL[m.kind] ? f : 0, sit: m.sitK || 0, weak: m.weakK || 0, kick: f > .4 ? Math.sin(m.t * .5) * f : 0, dip: lim * Math.max(0, Math.sin(m.walk * 1.7)), lx: clamp((m.p.hx - t.hx) * .4, -5, 5), ly: clamp((m.p.hy - t.hy) * .35, -4, 4) };
   bx.setTransform(1, 0, 0, 1, 0, 0); bx.clearRect(0, 0, BW, BH); bx.save(); if (f > .3 && TALL[m.kind]) { bx.beginPath(); bx.rect(0, 0, BW, BY + 4); bx.clip(); }
-  bx.setTransform(m.face * k * (1 + q), 0, 0, k * (1 - q), BX, BY - (m.buck || 0)); if (f > .01) topple(bx, m, f); if (m.tilt) { bx.translate(0, -22); bx.rotate(m.tilt); bx.translate(0, 22 - Math.abs(m.tilt) * 6); } DRAW[m.kind](bx, m, a); bx.restore();
-  const tint = m.flash > 0 ? ['#fff8e2', .42] : m.rage > 0 && (m.t >> 3) % 2 ? ['#ff4a3d', .16] : m.pois > 0 ? ['#b04ae0', .22] : m.hard ? ['#7a2ad0', .12] : null;
+  const dk = m.st === 'dead' && !m.cap ? m.dk ?? 999 : -1, u = dk - FALL[1];
+  if (u >= 0) { const s = Math.exp(-u / 7) * .2 * Math.cos(u * .45), hop = u < 14 ? Math.sin(u / 14 * Math.PI) * 6 : 0; bx.setTransform(m.face * k * (1 + s), 0, 0, k * (1 - s), BX, BY - hop); DEAD[m.kind](bx, m, m.brk, Math.exp(-u / 18) * Math.cos(u * .3)); }
+  else {
+    bx.setTransform(m.face * k * (1 + q), 0, 0, k * (1 - q), BX, BY - (m.buck || 0)); if (dk >= 0 && tumble(bx, m, dk)) DEAD[m.kind](bx, m, m.brk, 1); else { if (f > .01) topple(bx, m, f); if (m.tilt) { bx.translate(0, -22); bx.rotate(m.tilt); bx.translate(0, 22 - Math.abs(m.tilt) * 6); } DRAW[m.kind](bx, m, a); }
+  } bx.restore();
+  const tint = m.flash > 0 ? ['#fff8e2', .42] : m.rage > 0 && (m.t >> 3) % 2 ? ['#ff4a3d', .16] : m.pois > 0 ? ['#b04ae0', .22] : u >= 0 ? ['#4a4f78', Math.min(.15, .04 + u * .004)] : m.hard ? ['#7a2ad0', .12] : null;
   if (tint) { fbx.globalCompositeOperation = 'source-over'; fbx.globalAlpha = 1; fbx.clearRect(0, 0, BW, BH); fbx.drawImage(buf, 0, 0); fbx.globalCompositeOperation = 'source-atop'; fbx.globalAlpha = tint[1]; fbx.fillStyle = tint[0]; fbx.fillRect(0, 0, BW, BH); fbx.globalAlpha = 1; }
   const al = m.fade ?? 1; if (al < 1) c.globalAlpha = al;
   c.drawImage(tint ? flashBuf : buf, Math.round(m.x - ox - BX), Math.round(m.y - oy - m.z - BY)); if (al < 1) c.globalAlpha = 1;
 }
-function shadow(c, x, y, rx, a = .24) { c.fillStyle = `rgba(35,20,60,${a})`; const ry = Math.max(1, Math.round(rx * .42)); x = Math.round(x); y = Math.round(y); for (let j = -ry; j <= ry; j++) { const w = Math.round(rx * Math.sqrt(1 - (j / (ry + .5)) ** 2)); c.fillRect(x - w, y + j, w * 2, 1); } }
+function shadow(c, x, y, rx, a = .24, f = .42) { c.fillStyle = `rgba(35,20,60,${a})`; const ry = Math.max(1, Math.round(rx * f)); x = Math.round(x); y = Math.round(y); for (let j = -ry; j <= ry; j++) { const w = Math.round(rx * Math.sqrt(1 - (j / (ry + .5)) ** 2)); c.fillRect(x - w, y + j, w * 2, 1); } }
 
 /* ── 사냥꾼 ── */
 function drawHunter(c, h, ox, oy) {

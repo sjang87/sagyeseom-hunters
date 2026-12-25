@@ -35,7 +35,13 @@ function doEv(e) {
       const m = uidMon(e[1]); if (!m) break; m.sev = true; const c = MON[m.kind].parts.tail.c[0], x = m.x + m.face * c[0] * m.scale, z = m.z - c[1] * m.scale; Snd.play('cutoff'); freeze(11); if (!Net.on) G.slow = 18; quake(9); G.white = .3; burst(x, m.y - z, 26, R.crystal.concat('#fff', '#ffe9a0'), 3.6); word(x, m.y - z - 34, '꼬리 자르기!', '#ffe45e', 1);
       const [tx, ty] = Number.isFinite(e[4]) && Number.isFinite(e[5]) ? [N(4), N(5)] : tailSpot(m); addTail({ uid: m.uid, kind: m.kind, x: tx, y: ty, x0: x, y0: m.y, z0: z, f: m.face, s: r2(m.scale), t: 0 }); break;
     }
-    case 'D': { const m = uidMon(e[1]); if (!m) break; m.st = 'dead'; m.eye = 'shut'; m.nc = 1; m.cv = e[2] === 'nap' ? 0 : 3; m.touch = m.beam = null; Snd.play('break'); Snd.play('boom'); freeze(16); G.slow = 46; G.white = .6; quake(12); for (let i = 0; i < 3; i++) setTimeout(() => burst(m.x + rnd(-30, 30), m.y - 6, 34, R.crystal.concat('#fff'), 4.6, { z: rnd(10, 46), up: 1.5, life: 60 }), i * 130); word(m.x, m.y - 94, e[2] === 'nap' ? '새근새근…' : '진정했다!', '#fff', 1); if (window.onMonDown) onMonDown(m, e[2]); break; }
+    /* 토벌(hunt) 또는 포획(nap). 토벌하면 결정이 모두 깨지며 쓰러지고, 포획하면 덩굴에 감긴 채 잠든다 */
+    case 'D': {
+      const m = uidMon(e[1]); if (!m) break; const nap = e[2] === 'nap'; m.st = 'dead'; m.eye = 'shut'; m.cap = nap ? 1 : 0; m.nc = nap ? 0 : 1; m.cv = nap ? 0 : 3; m.touch = m.beam = null; m.dk = e[3] ? FALL[1] - 2 : 0;
+      if (nap) { Snd.play('catch'); freeze(8); G.slow = 20; G.white = .35; quake(4); fx({ k: 'ring', x: m.x, y: m.y - 14, s: 74, life: 24, c: '#d5bcf8' }); burst(m.x, m.y, 26, R.leaf.concat('#fff', '#e7b5f5'), 2.6, { z: 16, up: 1.3, life: 46 }); word(m.x, m.y - 94, '포획!', '#a9f0ea', 1); }
+      else { Snd.play('break'); Snd.play('boom'); if (!e[3]) Snd.play('dying'); freeze(16); G.slow = 46; G.white = .6; quake(12); for (let i = 0; i < 3; i++) setTimeout(() => burst(m.x + rnd(-30, 30), m.y - 6, 34, R.crystal.concat('#fff'), 4.6, { z: rnd(10, 46), up: 1.5, life: 60 }), i * 130); }
+      onMonDown(m, e[2]); break;
+    }
     case 'M': UI.beastNote(e[1], e[2]); break;
     case 'Z': { const m = uidMon(e[1]); if (m) word(m.x, m.y - 96, '화났다!', '#ff7a4d', 1); Snd.play('warn'); break; }
   }
@@ -47,6 +53,11 @@ function fxEv(n, x, y, p) {
   else if (n === 'zap') { Snd.play('zap'); burst(x, y, 20, ['#ffe45e', '#fff'], 3); } else if (n === 'trap') { Snd.play('trap'); quake(6); dust(x, y, 14); burst(x, y, 12, R.leaf, 2); } else if (n === 'song') { Snd.play('whale'); for (let i = 0; i < 24; i++) fx({ x: x + rnd(-90, 90), y: y + rnd(-60, 40), z: rnd(0, 40), vz: rnd(.3, 1), life: 50, c: pick(['#ffb3cd', '#a9f0ea', '#ffbe5c', '#fff']) }); } else if (n === 'blizz') { Snd.play('ice'); Snd.play('whoosh'); quake(5); for (let i = 0; i < 50; i++) { const a = rnd(TAU), r = rnd(44, 160); fx({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r / FLAT, z: rnd(0, 50), vx: -Math.sin(a) * 2.5, vy: Math.cos(a) * 2, life: rnd(14, 34), c: pick(['#fff', '#dff0ff']), s: 3 }); } }
   else if (n === 'flash') { Snd.play('flash'); G.white = .9; fx({ k: 'ring', x, y, s: 150, life: 22, c: '#fff' }); } else Snd.play(n);
 }
+/* 자는 몬스터 머리 위로 zZ가 떠오르는 곳 */
+const ZAT = { snail: [58, 36], turtle: [60, 28], hedge: [58, 28], owl: [30, 84], whale: [74, 74] };
+/* 쓰러진 몸에서 갇혀 있던 계절이 풀려난다 */
+const SEASONBIT = { spring: () => ({ k: 'spr', spr: pick(S.petal) }), summer: () => ({ c: pick(['#a9f0ea', '#ffffff', '#ffe27a']), s: 3 }), autumn: () => ({ k: 'spr', spr: pick(S.leafs) }), winter: () => rnd() < .38 ? { k: 'spr', spr: S.flake } : { c: pick(['#ffffff', '#ffffff', '#d5ecff']), s: 2 } };
+function freeSeason(m) { const one = SEASONBIT[MON[m.kind].season], all = Object.values(SEASONBIT); for (let i = 0; i < (one ? 38 : 72); i++) { const a = rnd(TAU), v = rnd(.4, 2); fx({ x: m.x + rnd(-28, 28), y: m.y + rnd(-5, 5), z: rnd(6, 40), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .5, vz: rnd(.6, 2), g: .02, life: rnd(60, 125), spin: rnd(-.12, .12), ...(one || all[i % 4])() }); } }
 function shot(ty, x, y, a, sp, dmg, bad) { if (G.shots.length > 260 || !SHOTSPR[ty]) return; const vx = Math.cos(a) * sp, vy = Math.sin(a) * sp / FLAT; G.shots.push({ k: ty, spr: SHOTSPR[ty](), own: 0, x, y, z: 13, vx, vy, a: Math.atan2(vy, vx), t: 0, life: 210, dmg, bad, spin: ty === 'spine' || ty === 'seed' ? 0 : .13 }); }
 
 /* 날아다니는 것, 바닥에 남는 것 */
@@ -142,16 +153,25 @@ class Beast {
   knock(st, d) {
     if (this.st === 'dead') return; this.act = null; this.touch = null; this.beam = null; this.fade = 1; if (this.z > 6) this.z = Math.min(this.z, 30); this.st = st; this.sT = Math.round(d); this.pose(); if (st !== 'flinch') this.ball(0); this.eye = ['stun', 'sleep', 'zap', 'dizzy'].includes(st) ? 'shut' : st === 'blind' ? 'shut' : 'open'; this.cool = 26; if (st === 'down') this.rode = 0;
   }
-  die(how) { if (this.st === 'dead') return; this.act = null; this.ball(0); this.pose({ hy: 5, hr: .12 }); this.hp = 0; this.rage = this.tired = this.pois = 0; this.z = 0; this.fade = 1; this.st = 'dead'; this.eye = 'shut'; cast('D', this.uid, how || 'calm'); }
+  /* 토벌('hunt')되거나 포획('nap')된다. 넘어져 있을 때 토벌하면 그대로 축 늘어진다 */
+  die(how = 'hunt') { if (this.st === 'dead') return; const nap = how === 'nap', low = this.st === 'down' && this.flopK > .5 ? 1 : 0; this.act = null; this.ball(0); this.pose(nap ? { hy: 5, hr: .12 } : {}); this.hp = 0; this.rage = this.tired = this.pois = 0; this.z = nap ? 0 : Math.min(this.z, 130); this.fz = 0; this.fade = 1; this.st = 'dead'; this.eye = 'shut'; cast('D', this.uid, how, low); }
+  /* 마지막으로 울부짖고, 비틀거리다 넘어가서, 쿵. 하늘에 있었으면 떨어진 다음에 */
+  fall() {
+    if (!this.remote && this.z > 0 && this.dk > 4) { this.fz += .3; this.z = Math.max(0, this.z - this.fz); } const was = this.dk ?? 999, k = this.dk = was === FALL[1] - 1 && this.z > 3 ? was : was + 1; if (k === was) return;
+    if (k < FALL[0]) this.pose({ hy: -8, hr: -.32, by: -3, w: .7 }); else if (k === FALL[0]) this.pose();
+    if (k === FALL[1]) { Snd.play('fall'); quake(9); for (const d of [-32, 0, 32]) dust(this.x + d * this.scale, this.y + 2, 9); fx({ k: 'ring', x: this.x, y: this.y, s: 78, life: 20, c: '#fff' }); freeSeason(this); word(this.x, this.y - 80, '토벌!', '#ffe45e', 1); if (G.bean && gdist(G.bean, this) < 260) { G.bean.say = { e: '해냈다!', t: 130 }; Snd.play('hi'); } }
+    if (k === FALL[1] + 14) { Snd.play('land'); quake(3); dust(this.x - 24, this.y + 2, 5); dust(this.x + 24, this.y + 2, 5); }
+    if (carvable(this) && this.t % 22 === 0) fx({ k: 'plus', x: this.x + rnd(-44, 44) * this.scale, y: this.y + 1, z: rnd(6, 46), vz: .25, life: 26, c: pick(['#fff', '#ffe45e', '#e6b8ff']) });
+  }
   ridden() { const h = G.me; if (h && h.act === 'ride' && h.rm === this) return true; for (const p of G.pals.values()) if (p.act === 'ride' && p.map === G.me.map && Math.hypot(p.x - this.x, p.y - this.y) < 60) return true; return false; }
   /* 모두의 화면에서 매 순간 */
   animate() {
     const vx = clamp(this.x - (this.lx ?? this.x), -6, 6), vy = clamp(this.y - (this.ly ?? this.y), -6, 6); this.vx = (this.vx || 0) + (vx - (this.vx || 0)) * .25; this.vy = (this.vy || 0) + (vy - (this.vy || 0)) * .25; this.lx = this.x; this.ly = this.y;
-    this.t++; if (this.flash > 0) this.flash--; for (const k of POSE) if (k !== 'sp' && k !== 'md') this.p[k] += (this.pt[k] - this.p[k]) * .24; if (this.p.md > .5) this.p.sp += this.spv;
-    const S0 = this.st, on = (k, v, s) => { this[k] = (this[k] || 0) + (v - (this[k] || 0)) * s; if (Math.abs(this[k] - v) < .01) this[k] = v; }, rd = S0 === 'down' && this.ridden(); on('flopK', S0 === 'down' && !rd ? 1 : 0, .17); on('sitK', S0 === 'sleep' || S0 === 'dead' ? 1 : 0, .09); on('limK', S0 === 'travel' && this.limp ? 1 : 0, .12); on('weakK', S0 === 'travel' && this.limp || this.tired > 0 && S0 === 'fight' && !this.act ? 1 : 0, .12); this.buck = rd ? Math.abs(Math.sin(this.t * .34)) * 7 : 0;
+    this.t++; if (this.st === 'dead') { if (this.cap) this.dk++; else this.fall(); } if (this.flash > 0) this.flash--; for (const k of POSE) if (k !== 'sp' && k !== 'md') this.p[k] += (this.pt[k] - this.p[k]) * .24; if (this.p.md > .5) this.p.sp += this.spv;
+    const S0 = this.st, on = (k, v, s) => { this[k] = (this[k] || 0) + (v - (this[k] || 0)) * s; if (Math.abs(this[k] - v) < .01) this[k] = v; }, rd = S0 === 'down' && this.ridden(); on('flopK', S0 === 'down' && !rd ? 1 : 0, .17); on('sitK', S0 === 'sleep' || this.cap ? 1 : 0, .09); on('limK', S0 === 'travel' && this.limp ? 1 : 0, .12); on('weakK', S0 === 'travel' && this.limp || this.tired > 0 && S0 === 'fight' && !this.act ? 1 : 0, .12); this.buck = rd ? Math.abs(Math.sin(this.t * .34)) * 7 : 0;
     const tl = rd ? Math.sin(this.t * .34) * .17 : S0 === 'trap' ? Math.sin(this.t * .5) * .06 : this.st === 'zap' ? Math.sin(this.t * 1.6) * .05 : this.st === 'dizzy' || this.st === 'stun' ? Math.sin(this.t * .09) * .09 : this.st === 'flinch' ? -.14 : 0; this.tilt += (tl - this.tilt) * .2; if (Math.abs(this.tilt) < .004) this.tilt = 0;
     if (this.touch && this.p.md > .5 && this.t % 4 === 0) dust(this.x, this.y + 2, 1); if (this.st === 'zap' && this.t % 9 === 0) burst(this.x + rnd(-20, 20), this.y, 3, ['#ffe45e', '#fff'], 1.6, { z: rnd(10, 40) }); if (this.pois > 0 && this.t % 14 === 0) fx({ k: 'puff', x: this.x + rnd(-26, 26), y: this.y, z: rnd(20, 50), vz: .5, life: 26, s: 4, c: '#bd74db' }); if (this.rage > 0 && this.t % 10 === 0) fx({ k: 'puff', x: this.x + this.face * 30 + rnd(-6, 6), y: this.y, z: 44, vz: .7, life: 22, s: 4, c: '#ffd9cf' });
-    if (this.st === 'sleep' && this.t % 40 === 0 || this.st === 'dead' && this.t % 80 === 0) fx({ k: 'z', x: this.x + this.face * 24, y: this.y, z: 54, vx: .2, vz: .4, life: 60, c: this.st === 'dead' && this.t % 160 ? '#ff8fb4' : '#fff', heart: this.st === 'dead' && this.t % 160 === 0 ? 1 : 0 });
+    if ((this.st === 'sleep' || this.cap) && this.t % 40 === 0) { const [a, b] = ZAT[this.kind]; fx({ k: 'z', x: this.x + this.face * a * this.scale, y: this.y + 1, z: b * this.scale, vx: this.face * .2, vz: .4, life: 60, c: '#fff' }); }
     const h = G.me; if (this.touch && this.z < 20 && h && Math.hypot(h.x - this.x, (h.y - this.y) * FLAT) < this.touch[0] * this.scale) hitMe(this.touch[1], this.touch[2], this.x, this.y); if (this.touch && G.bean && this.z < 20 && gdist(G.bean, this) < this.touch[0]) G.bean.hit();
     if (this.beam && h) { const [a, L] = this.beam, x = this.x + this.face * 36, y = this.y; if (inShape('l', x, y, a, L, 7, h.x, h.y)) hitMe(this.pow * .7, 0, x, y, 'wet'); if (this.t % 2 === 0) { const r = rnd(L); fx({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r / FLAT, z: rnd(8, 18), vz: rnd(.5, 1.5), g: .1, life: 14, c: '#fff' }); } if (this.t % 16 === 0) Snd.play('jet'); }
   }

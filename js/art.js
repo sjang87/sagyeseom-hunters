@@ -237,14 +237,17 @@ S.bee = [0, 1].map(f => { const p = P(20, 18); p.ell(8, f ? 4 : 6, 4, 3, R.aqua[
 
 /* ── 몬스터 그림 조각 ──
    테두리 없이 그려 둔다. 움직일 때 draw.js가 조각들을 이어 붙인 다음 바깥에만 테두리를 둘러서, 목이나 꼬리가 휘어도 이음매가 보이지 않는다. */
-const MOODS = ['open', 'angry', 'roar', 'shut', 'weak', 'ouch', 'dizzy'], moods = f => Object.fromEntries(MOODS.map(k => [k, f(k)]));
+const MOODS = ['open', 'angry', 'roar', 'shut', 'weak', 'ouch', 'dizzy', 'dead'], moods = f => Object.fromEntries(MOODS.map(k => [k, f(k)]));
 /* 눈꺼풀: 눈 위쪽을 f(가로 위치)까지 살색으로 덮고 선을 긋는다 */
 const lidded = (p, x, y, rx, ry, f, skin, ink) => { for (let i = -Math.ceil(rx); i <= rx; i++) { const X = Math.floor(x + i), q = Math.round(y + f(i)); for (let Y = Math.floor(y - ry - 1); Y <= q; Y++) if (((X + .5 - x) / (rx + .6)) ** 2 + ((Y + .5 - y) / (ry + .6)) ** 2 <= 1) p.set(X, Y, Y < q ? skin : ink); } return p; };
+/* 쓰러진 몬스터의 X자 눈. 고개가 기울어도 뭉개지지 않게 따로 찍어 둔다 */
+const xEye = (n, fat, c) => { const w = n * 2 + 1 + fat, p = P(w + 2, n * 2 + 3), X = (q, col) => { for (let i = 0; i <= n * 2; i++) for (let j = 0; j <= fat; j++) q(i + j + 1, i + 1, col), q(n * 2 - i + j + 1, i + 1, col); }; if (c) X((x, y) => p.rect(x - 1, y - 1, 3, 3, INK), 0); X((x, y, col) => p.set(x, y, col), c || INK); return p.spr((w + 2) / 2, n + 1.5); };
+S.xS = xEye(2, 0); S.xM = xEye(3, 1); S.xL = xEye(4, 1); S.xW = xEye(5, 1, '#fff');
 /* 까만 눈 하나. s는 코 쪽이 어느 방향인지 */
 function inkEye(p, x, y, rx, ry, k, s, skin) {
   if (k === 'shut') return p.line(x - 3, y, x - 1, y + 2, INK).line(x - 1, y + 2, x + 1, y + 2, INK).line(x + 1, y + 2, x + 3, y, INK);
   if (k === 'ouch') return p.line(x - 3 * s, y - 3, x + 2 * s, y, INK).line(x + 2 * s, y, x - 3 * s, y + 3, INK);
-  if (k === 'dizzy') { for (let a = 0; a < 10; a += .12) p.set(x + Math.cos(a) * a * .36, y + Math.sin(a) * a * .36, INK); return p; }
+  if (k === 'dizzy') { for (let a = 0; a < 10; a += .12) p.set(x + Math.cos(a) * a * .36, y + Math.sin(a) * a * .36, INK); return p; } if (k === 'dead') return p;
   p.ell(x, y, rx, ry, INK).set(x - 1, y - ry * .55, '#fff'); if (rx > 2.4) p.set(x, y - ry * .55, '#fff');
   if (k === 'weak') { lidded(p, x, y, rx, ry, i => .5 - i * s * .45, skin[2], INK); if (rx > 2.4) p.line(x - 3 * s, y - ry - 1, x + 1 * s, y - ry - 3, skin[0]); }
   if (k === 'angry' || k === 'roar') p.line(x - 4 * s, y - ry - 3, x + 3 * s, y - ry + .5, skin[0], 2);
@@ -258,12 +261,12 @@ const maw = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, '#7c2340').ell(x, y + ry * 
   const B = R.peach;
   S.snHead = moods(k => {
     const p = P(32, 30).ell(15, 14, 13, 12, B).ell(7, 18, 2.6, 1.6, '#f79a94').ell(25, 17, 2.2, 1.6, '#f79a94');
-    if (k === 'roar') maw(p, 17, 19, 5, 4.6); else if (k === 'angry') p.line(12, 20, 14, 18, INK).line(14, 18, 19, 18, INK).line(19, 18, 21, 20, INK); else if (k === 'shut') p.line(15, 18, 19, 18, B[0]); else if (k === 'weak' || k === 'dizzy') wavy(p, 12, 18); else if (k === 'ouch') maw(p, 17, 19, 2.6, 2.4); else p.line(12, 17, 14, 19, INK).line(14, 19, 19, 19, INK).line(19, 19, 21, 17, INK);
+    if (k === 'roar') maw(p, 17, 19, 5, 4.6); else if (k === 'dead') p.ell(18, 19, 4.4, 2.8, '#7c2340'); else if (k === 'angry') p.line(12, 20, 14, 18, INK).line(14, 18, 19, 18, INK).line(19, 18, 21, 20, INK); else if (k === 'shut') p.line(15, 18, 19, 18, B[0]); else if (k === 'weak' || k === 'dizzy') wavy(p, 12, 18); else if (k === 'ouch') maw(p, 17, 19, 2.6, 2.4); else p.line(12, 17, 14, 19, INK).line(14, 19, 19, 19, INK).line(19, 19, 21, 17, INK);
     return p.spr(15, 14);
   });
   S.snEye = moods(k => [1, -1].map(s => {
     const p = P(12, 12).ell(6, 6, 4.6, 4.6, k === 'shut' ? B : R.white); if (k === 'shut') return p.line(3, 6, 5, 7, INK).line(5, 7, 7, 7, INK).line(7, 7, 9, 6, INK).spr(6, 6);
-    if (k === 'ouch') return p.line(6 - 3 * s, 3, 6 + 2 * s, 6, INK).line(6 + 2 * s, 6, 6 - 3 * s, 9, INK).spr(6, 6); if (k === 'dizzy') { for (let a = 0; a < 9; a += .12) p.set(6 + Math.cos(a) * a * .36, 6 + Math.sin(a) * a * .36, INK); return p.spr(6, 6); }
+    if (k === 'ouch') return p.line(6 - 3 * s, 3, 6 + 2 * s, 6, INK).line(6 + 2 * s, 6, 6 - 3 * s, 9, INK).spr(6, 6); if (k === 'dizzy') { for (let a = 0; a < 9; a += .12) p.set(6 + Math.cos(a) * a * .36, 6 + Math.sin(a) * a * .36, INK); return p.spr(6, 6); } if (k === 'dead') return p.spr(6, 6);
     p.ell(7, k === 'weak' ? 7.6 : 6.5, 2.4, 2.8, INK).set(6, k === 'weak' ? 7 : 5, '#fff'); const lid = f => { for (let x = 0; x < 12; x++) { const q = Math.floor(f(x)); for (let y = 0; y <= q; y++) if (p.at(x, y)) p.set(x, y, y < q ? B[2] : INK); } };
     if (k === 'angry' || k === 'roar') lid(x => 3.6 + (x - 6) * .42 * s); if (k === 'weak') lid(x => 5 - (x - 6) * .2 * s); return p.spr(6, 6);
   }));
@@ -291,7 +294,7 @@ const maw = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, '#7c2340').ell(x, y + ry * 
   S.ttHead = moods(k => {
     const p = P(36, 38).ell(17, 23, 13, 12, G); p.line(15, 12, 14, 6, R.leaf[0], 2); for (let a = 0; a < 5; a += .1) p.set(19 + Math.cos(a) * (4 - a * .5), 7 + Math.sin(a) * (3.4 - a * .5), R.leaf[1]);
     p.ell(14, 28, 2.6, 1.6, '#f79a94').ell(28, 27, 1.6, 1.4, '#f79a94'); inkEye(p, 20, 21, 2.6, 3.6, k, 1, G); inkEye(p, 27, 21, 2, 3.4, k, -1, G);
-    if (k === 'roar') maw(p, 24, 29, 4.4, 3.6); else if (k === 'angry') p.rect(20, 28, 7, 3, R.red[0]).rect(21, 28, 5, 1, '#fff'); else if (k === 'ouch') maw(p, 24, 28.5, 2.2, 2); else if (k === 'weak' || k === 'dizzy') wavy(p, 20, 28, 8); else if (k === 'shut') p.line(22, 29, 26, 29, G[0]); else p.line(20, 28, 22, 30, INK).line(22, 30, 26, 30, INK).line(26, 30, 28, 28, INK);
+    if (k === 'roar') maw(p, 24, 29, 4.4, 3.6); else if (k === 'dead') p.ell(24, 29, 4, 2.4, '#7c2340'); else if (k === 'angry') p.rect(20, 28, 7, 3, R.red[0]).rect(21, 28, 5, 1, '#fff'); else if (k === 'ouch') maw(p, 24, 28.5, 2.2, 2); else if (k === 'weak' || k === 'dizzy') wavy(p, 20, 28, 8); else if (k === 'shut') p.line(22, 29, 26, 29, G[0]); else p.line(20, 28, 22, 30, INK).line(22, 30, 26, 30, INK).line(26, 30, 28, 28, INK);
     return p.spr(17, 23);
   });
   const shell = broken => {
@@ -301,6 +304,15 @@ const maw = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, '#7c2340').ell(x, y + ry * 
     p.ell(42, 43, 40, 6, R.lime, (x, y) => y >= 40).rect(4, 43, 76, 1, R.lime[1]); return p.spr(42, 48);
   };
   S.ttShell = shell(false); S.ttShellB = shell(true);
+  /* 뒤집혀 누운 등딱지: 아래는 수박 그릇, 위로 배딱지가 보인다. 기준점은 바닥 한가운데 */
+  const bowl = broken => {
+    const p = P(92, 52), Y = 13, on = (x, y) => p.at(x, y); p.ell(46, Y, 40, 35, ['#164f35', ...R.melon.slice(0, 3)], (x, y) => y >= Y);
+    for (let k = -3; k <= 3; k++) for (let y = Y; y < 48; y++) { const w = Math.sqrt(Math.max(0, 1 - ((y - Y) / 35) ** 2)), x = 46 + k * 12 * w + Math.sin(y * .8 + k) * 1.8, n = 2 + w * 1.6; for (let i = 0; i < n; i++) if (on(x + i, y)) p.set(x + i, y, '#154a32'); }
+    if (broken) { p.ell(25, 32, 13, 9, '#f3ffe0', on).ell(25, 31.5, 11, 7.4, R.red, on); [[20, 29], [26, 34], [30, 29], [23, 35], [32, 33]].forEach(([x, y]) => p.set(x, y, INK).set(x, y + 1, INK)); [[[38, 28], [44, 33], [43, 39], [49, 43]], [[60, 24], [64, 31], [60, 37]]].forEach(q => q.forEach(([x, y], i) => { if (i) p.line(q[i - 1][0], q[i - 1][1], x, y, '#dff7b8', 1); })); }
+    p.ell(46, Y, 42, 11, R.lime).ell(46, Y - .5, 36, 8.4, ['#b9c98a', '#dfe9a8', '#f2f6c8', '#fdfde8']); const L = '#a9bb72', in2 = (x, y) => ((x - 46) / 35) ** 2 + ((y - Y + .5) / 7.6) ** 2 < 1; for (let x = 12; x < 80; x++) if (in2(x, Y)) p.set(x, Y, L); for (const x0 of [22, 34, 46, 58, 70]) for (let y = 4; y < 23; y++) { const x = x0 + (y - Y) * (x0 - 46) * .004; if (in2(x, y)) p.set(x, y, L); }
+    return p.spr(46, 47);
+  };
+  S.ttDead = bowl(false); S.ttDeadB = bowl(true);
   const leg = (r, toe) => P(20, 20).ell(10, 9, 7, 9, r).rect(3, 14, 3, 3, toe).rect(8, 15, 3, 3, toe).rect(13, 14, 3, 3, toe).cut((x, y) => y > 17).spr(10, 6); S.ttLeg = leg(G, R.cream[3]); S.ttLegB = leg(['#4a6a2a', '#6f9a35', '#8bb23f', '#a3cc4a'], R.cream[1]);
   let p = P(38, 32); for (let a = 0; a < 8.4; a += .04) { const r = 11 - a * 1.15; p.ell(15 + Math.cos(a + .6) * r, 13 + Math.sin(a + .6) * r, 1.8, 1.8, R.leaf[a > 4 ? 2 : 1]); } p.tube([[22, 20, 2.6], [30, 24, 3.2], [36, 25, 3.6]], R.moss).ell(7, 4, 4.6, 2.8, R.leaf).line(4, 4, 10, 4, R.leaf[1]); S.ttTail = p.spr(36, 25);
   p = P(38, 32); p.tube([[27, 23, 3], [36, 25, 3.6]], R.moss).ell(26, 22.6, 1.8, 3.2, R.leaf[3]).ell(26, 22.6, .8, 1.6, '#fff'); S.ttTailCut = p.spr(36, 25);
@@ -314,11 +326,17 @@ const maw = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, '#7c2340').ell(x, y + ry * 
   const spikes = (p, cx, cy, rx, ry, a0, a1, len, step, seed) => { const r = seeded(seed); for (let k = .55; k <= 1.01; k += .15) for (let a = a0; a < a1; a += step) { const j = a + r() * step, x = cx + Math.cos(j) * rx * k, y = cy + Math.sin(j) * ry * k, L = len * (.7 + r() * .5); p.line(x, y, x + Math.cos(j) * L, y + Math.sin(j) * L, r() < .5 ? B[3] : B[2]).set(x, y, B[0]).set(x + Math.cos(j) * L, y + Math.sin(j) * L, '#fff2c4'); } };
   S.hgHead = moods(k => {
     const p = P(48, 40).ell(11, 9, 5.4, 5.4, R.nut).ell(11, 10, 3.2, 3.2, R.pink[2]); p.ell(17, 21, 15, 14, F).ell(33, 25, 9, 7, F).ell(41, 23, 3.2, 2.8, ['#2b1d33', '#4a3350', '#8a6a86']).ell(19, 28, 3.6, 2, '#f79a94'); inkEye(p, 23, 18, 2.8, 4, k, 1, [B[0], F[1], F[2], F[3]]);
-    if (k === 'roar') maw(p, 32, 31, 5, 3.6).rect(35, 28, 2, 2, '#fff'); else if (k === 'angry') p.line(30, 31, 38, 29, INK).rect(33, 30, 2, 2, '#fff').rect(36, 29, 2, 2, '#fff'); else if (k === 'ouch') maw(p, 33, 30.5, 2.6, 2.2); else if (k === 'weak' || k === 'dizzy') wavy(p, 29, 30, 9); else p.line(31, 30, 34, 31, INK).line(34, 31, 38, 29, INK);
+    if (k === 'roar') maw(p, 32, 31, 5, 3.6).rect(35, 28, 2, 2, '#fff'); else if (k === 'dead') p.ell(33, 31, 4.6, 2.6, '#7c2340').rect(36, 29, 2, 2, '#fff'); else if (k === 'angry') p.line(30, 31, 38, 29, INK).rect(33, 30, 2, 2, '#fff').rect(36, 29, 2, 2, '#fff'); else if (k === 'ouch') maw(p, 33, 30.5, 2.6, 2.2); else if (k === 'weak' || k === 'dizzy') wavy(p, 29, 30, 9); else p.line(31, 30, 34, 31, INK).line(34, 31, 38, 29, INK);
     return p.spr(17, 21);
   });
   const body = broken => { const p = P(92, 78); p.ell(44, 60, 28, 11, F); p.ell(43, 44, 30, 23, B, (x, y) => y < 62); spikes(p, 43, 46, 30, 24, Math.PI * .92, TAU + .12, broken ? 5 : 13, .15, 7); if (!broken) [[26, 28], [44, 21], [60, 30]].forEach(([x, y]) => p.ell(x, y, 5.4, 5, R.nut).rect(x - 3, y + 2, 6, 2, R.cream[2]).set(x - 2, y - 2, R.nut[3])); return p.spr(44, 72); };
   S.hgBody = body(false); S.hgBodyB = body(true);
+  /* 옆으로 드러누워 벌어진 밤송이처럼 배가 보인다 */
+  const open = broken => {
+    const p = P(108, 76); p.ell(52, 40, 34, 25, B); spikes(p, 52, 40, 33, 24, 0, TAU, broken ? 5 : 12, .125, 5); if (!broken) [[21, 35], [57, 17], [31, 57]].forEach(([x, y]) => p.ell(x, y, 5, 4.6, R.nut).rect(x - 3, y + 2, 6, 2, R.cream[2]).set(x - 2, y - 2, R.nut[3]));
+    p.ell(55, 44, 26, 18, R.burr[0]).ell(55.5, 45, 25, 17, F); for (let i = 0; i < 3; i++) p.line(45 + i * 7, 38 + i, 48 + i * 7, 40 + i, F[1]).line(48 + i * 7, 40 + i, 51 + i * 7, 38 + i, F[1]); for (let i = 0; i < 4; i++) p.line(42 + i * 7, 52 - i % 2, 45 + i * 7, 54 - i % 2, F[1]); return p.spr(52, 68);
+  };
+  S.hgDead = open(false); S.hgDeadB = open(true);
   let p = P(80, 80); p.ell(40, 40, 24, 24, B); spikes(p, 40, 40, 24, 24, 0, TAU, 11, .17, 3); p.ell(32, 30, 5, 5, R.nut).ell(49, 47, 5, 5, R.nut); S.hgBall = p.spr(40, 40);
   p = P(18, 16); p.ell(8, 7, 6.4, 6, F).rect(3, 11, 3, 2, R.nut[0]).rect(7, 12, 3, 2, R.nut[0]).rect(11, 11, 3, 2, R.nut[0]); S.hgPaw = p.spr(8, 7);
   /* 단풍잎 꼬리 */
@@ -343,11 +361,11 @@ const maw = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, '#7c2340').ell(x, y + ry * 
     for (const [x, s] of [[28, 1], [50, -1]]) {
       if (k === 'shut') { p.line(x - 7, 34, x - 3, 37, INK).line(x - 3, 37, x + 3, 37, INK).line(x + 3, 37, x + 7, 34, INK); continue; }
       if (k === 'ouch') { p.line(x - 6 * s, 28, x + 4 * s, 34, INK, 1.6).line(x + 4 * s, 34, x - 6 * s, 40, INK, 1.6); continue; }
-      if (k === 'dizzy') { for (let a = 0; a < 15; a += .06) { const r = a * .5; p.set(x + Math.cos(a) * r, 34 + Math.sin(a) * r, INK); } continue; }
+      if (k === 'dizzy') { for (let a = 0; a < 15; a += .06) { const r = a * .5; p.set(x + Math.cos(a) * r, 34 + Math.sin(a) * r, INK); } continue; } if (k === 'dead') continue;
       p.ell(x, 34, 8, 8, hot ? R.ember : R.gold).ell(x + 1, k === 'weak' ? 36 : 34, 4.4, 5, INK).ell(x - 1, k === 'weak' ? 34 : 31.5, 1.6, 1.6, '#fff');
       if (hot) p.poly([[x - 9 * s, 23], [x + 9 * s, 26], [x + 8 * s, 31], [x - 9 * s, 26]], F[1]); if (k === 'weak') lidded(p, x, 34, 8, 8, i => -.5 - i * s * .22, W[2], F[0]);
     }
-    if (k === 'roar') p.poly([[33, 35], [45, 35], [39, 41]], R.ember[2]).poly([[34, 41], [44, 41], [39, 49]], '#7c2340').poly([[36, 45], [42, 45], [39, 50]], R.ember[1]); else p.poly([[35, 36], [43, 36], [39, 45]], R.ember[2]).poly([[39, 36], [43, 36], [39, 45]], R.ember[1]);
+    if (k === 'roar' || k === 'dead') p.poly([[33, 35], [45, 35], [39, 41]], R.ember[2]).poly([[34, 41], [44, 41], [39, 49]], '#7c2340').poly([[36, 45], [42, 45], [39, 50]], R.ember[1]); else p.poly([[35, 36], [43, 36], [39, 45]], R.ember[2]).poly([[39, 36], [43, 36], [39, 45]], R.ember[1]);
     p.ell(16, 42, 3, 1.8, '#f7b0b8').ell(60, 42, 3, 1.8, '#f7b0b8');
     for (let x = 11; x < 66; x++) { const t = 34 - Math.sqrt(Math.max(0, 1 - ((x - 38) / 28) ** 2)) * 20, d = 5 + Math.sin(x * .5) * 2; for (let y = t; y < t + d; y++) if (p.at(x, y)) p.set(x, y, y > t + d - 2 ? W[1] : '#ffffff'); }
     return p.spr(38, 40);
@@ -376,11 +394,18 @@ const maw = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, '#7c2340').ell(x, y + ry * 
   for (let x = 38; x < 122; x++) { let t = 0; while (t < 112 && !p.at(x, t)) t++; const e = Math.min(1, (x - 36) / 10, (124 - x) / 10), d = (6.5 + Math.sin(x * .6) * 1.8) * e; for (let y = t - 1; y < t + d; y++) p.set(x, y, y < t + 1 ? R.leaf[3] : y > t + d - 2 ? R.leaf[0] : R.leaf[2]); }
   const top = x => { let t = 0; while (!R.leaf.includes(p.at(x, t)) && t < 111) t++; return t + 1; }, spots = [[48, 'cherry'], [69, 'palm'], [90, 'maple'], [110, 'pine']].map(([x, k]) => [x, top(x), k]); spots.forEach(([x, y, k]) => plant(p, x, y, k)); for (const [x, c] of [[57, '#fff'], [79, '#ffd0de'], [100, '#ffd166'], [119, '#fff']]) p.flower(x, top(x) + 1, c, c === '#ffd166' ? '#fff' : '#ffd84f');
   S.whBody = p.spr(86, 104);
+  /* 배를 위로 하고 누운 몸. 등의 네 계절 나무가 방석처럼 깔린다. 기준점은 바닥 */
+  p = P(176, 104); p.tube([[10, 90, 5], [24, 85, 8], [42, 77, 15], [62, 69, 24], [86, 63, 31], [112, 61, 33], [134, 62, 28], [149, 65, 20]], N); const side = (x, y) => N.includes(p.at(x, y)), up = x => 61 - (160 - x) ** 2 * .0034, q = seeded(5);
+  for (let i = 0; i < 40; i++) { const x = 20 + q() * 124, y = 56 + q() * 32; if (side(x, y)) p.set(x, y, q() < .3 ? '#ffe9a8' : '#a9bff0'); }
+  p.ell(110, 50, 60, 27, B, (x, y) => side(x, y) && y < up(x)); for (let k = 1; k < 6; k++) for (let x = 78 + k * 5; x < 164 - k * 6; x++) { const y = up(x) - k * 5 + 1; if (B.includes(p.at(x, y))) p.set(x, y, k < 5 ? B[1] : B[2]); }
+  for (let x = 38; x < 126; x++) { let t = 103; while (t > 0 && !p.at(x, t)) t--; const e = Math.min(1, (x - 36) / 10, (128 - x) / 10), d = (7 + Math.sin(x * .6) * 1.8) * e; for (let y = t + 1; y > t - d; y--) p.set(x, y, y > t - 1 ? R.leaf[0] : y < t - d + 2 ? R.leaf[3] : R.leaf[1]); }
+  for (const [x, w, r, c] of [[46, 10, R.cherry, '#fff'], [70, 11, R.moss, R.leaf[3]], [94, 11, R.maple, '#fff3c0'], [118, 10, R.pine, '#fff']]) { for (const [a, b, s] of [[-w * .55, 1, .62], [w * .6, 1, .58], [0, -1, .8]]) p.ell(x + a, 95 + b, w * s, 4.4 * (s + .3), r); for (const [a, b] of [[-5, -2], [1, -4], [6, -1], [-1, 1]]) p.set(x + a, 94 + b, c).set(x + a + 1, 94 + b, c); }
+  S.whDead = p.spr(86, 97);
   S.whFace = moods(k => {
     const p = P(56, 44); p.ell(10, 25, 4.2, 2.2, '#f79a94');
     if (k === 'shut') p.line(11, 14, 16, 18, INK, 2).line(16, 18, 21, 18, INK, 2).line(21, 18, 26, 14, INK, 2); else if (k === 'ouch') p.line(13, 9, 22, 15, INK, 2).line(22, 15, 13, 21, INK, 2); else if (k === 'dizzy') for (let a = 0; a < 13; a += .06) p.set(18 + Math.cos(a) * a * .52, 15 + Math.sin(a) * a * .52, INK);
-    else { p.ell(18, 15, 5.8, 6.6, INK).ell(16, 12, 2.2, 2.2, '#fff').set(20, 18, '#fff').set(21, 18, '#fff'); if (k === 'weak') lidded(p, 18, 15, 5.8, 6.6, i => -.5 - i * .2, N[2], N[0]); if (k === 'angry' || k === 'roar') p.line(9, 5, 25, 11, N[0], 3); }
-    if (k === 'roar') p.poly([[20, 29], [34, 25], [48, 22], [48, 28], [38, 35], [28, 36]], '#7c2340').poly([[26, 33], [36, 30], [42, 31], [34, 36]], '#f07a86'); else if (k === 'ouch' || k === 'weak' || k === 'dizzy') p.line(20, 32, 30, 29, N[0], 1.6).line(30, 29, 40, 30, N[0], 1.6).line(40, 30, 48, 27, N[0], 1.6); else p.line(17, 27, 21, 31, N[0], 1.6).line(21, 31, 34, 30, N[0], 1.6).line(34, 30, 48, 25, N[0], 1.6);
+    else if (k !== 'dead') { p.ell(18, 15, 5.8, 6.6, INK).ell(16, 12, 2.2, 2.2, '#fff').set(20, 18, '#fff').set(21, 18, '#fff'); if (k === 'weak') lidded(p, 18, 15, 5.8, 6.6, i => -.5 - i * .2, N[2], N[0]); if (k === 'angry' || k === 'roar') p.line(9, 5, 25, 11, N[0], 3); }
+    if (k === 'dead') p.poly([[18, 27], [32, 27], [49, 22], [48, 29], [38, 35], [27, 35]], '#7c2340'); else if (k === 'roar') p.poly([[20, 29], [34, 25], [48, 22], [48, 28], [38, 35], [28, 36]], '#7c2340').poly([[26, 33], [36, 30], [42, 31], [34, 36]], '#f07a86'); else if (k === 'ouch' || k === 'weak' || k === 'dizzy') p.line(20, 32, 30, 29, N[0], 1.6).line(30, 29, 40, 30, N[0], 1.6).line(40, 30, 48, 27, N[0], 1.6); else p.line(17, 27, 21, 31, N[0], 1.6).line(21, 31, 34, 30, N[0], 1.6).line(34, 30, 48, 25, N[0], 1.6);
     return p.spr(18, 15);
   });
   const fin = (r, br) => { const p = P(60, 50); p.tube(br ? [[50, 9, 8], [38, 17, 8.5], [28, 24, 6.5]] : [[50, 9, 8], [38, 17, 9], [24, 28, 8], [12, 38, 5], [5, 44, 2]], r); if (br) p.cut((x, y) => x + y * .35 < 33 + [0, 3, 1, 4, 2][y % 5]); else for (let i = 0; i < 4; i++) p.line(40 - i * 8, 15 + i * 7, 30 - i * 7, 26 + i * 5, r[0]); return p.spr(50, 9); };

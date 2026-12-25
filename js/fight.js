@@ -66,7 +66,9 @@ class Hunter {
 function dressMe() { const h = G.me; G.stat = calcStat(); h.look = playerLook(SAVE); h.lk = lookKey(SAVE); h.wt = G.stat.w.t; h.wl = G.stat.w.line; h.name = SAVE.name; }
 
 /* 몬스터 부위의 화면 위치 (웅크리면 껍데기만) */
+const LIE = { snail: [[-14, -28, 28], [30, -10, 9], [54, -11, 11]], turtle: [[0, -20, 28], [30, -24, 12], [58, -14, 12]], hedge: [[0, -30, 29], [42, -18, 15]], owl: [[0, -26, 24], [-40, -26, 22], [-12, -6, 14]], whale: [[26, -36, 33], [-14, -28, 24], [-46, -14, 12], [58, -30, 20]] };
 function circles(m) {
+  if (m.st === 'dead' && !m.cap && (m.dk ?? 999) >= FALL[1]) return LIE[m.kind].map(([x, y, r]) => ['', m.x + m.face * x * m.scale, m.y + y * m.scale, r * m.scale]);
   const out = [], D = MON[m.kind]; if (m.p.md > .5) { const id = m.kind === 'hedge' ? 'back' : 'shell'; return [[id, m.x, m.y - m.z - 28, 27 * m.scale]]; }
   const fall = m.kind === 'owl' && (m.flopK || 0) > .5, [A, X, Y] = OWLFALL, C = Math.cos(A), N = Math.sin(A); for (const id in D.parts) { if (id === 'tail' && m.sev) continue; for (let [x, y, r] of D.parts[id].c) { if (fall) [x, y] = [x * C - y * N + X, x * N + y * C + Y]; out.push([id, m.x + m.face * x * m.scale, m.y - m.z + y * m.scale, r * m.scale]); } } return out;
 }
@@ -262,13 +264,17 @@ function pickup(id, n, x, y) { gain(id, n); if (ITEM[id].use && ITEM[id].max) G.
 function near(h, x, y, r) { return Math.hypot(h.x - x, (h.y - y) * 1.15) < r; }
 /* 몬스터는 옆으로 길쭉하다 */
 const beside = (h, m) => Math.hypot((h.x - m.x) * .7, (h.y - m.y) * 1.05) < MON[m.kind].rad + 28;
+/* 토벌해서 쓰러진 몬스터. 완전히 쓰러진 다음부터 갈무리할 수 있다 */
+const carvable = m => m.st === 'dead' && !m.cap && (m.cv ?? 3) > 0 && (m.dk ?? 999) > FALL[1] + 16;
+/* 길게 누운 몸은 머리 쪽이든 꼬리 쪽이든 닿기만 하면 된다 */
+const atBody = (h, m) => circles(m).some(([, x, , r]) => Math.hypot(Math.max(0, Math.abs(h.x - x) - r), (h.y - m.y) * 1.05) < 44);
 /* 지금 E를 누르면 할 일 */
 function target(h) {
   if (G.mode === 'village') { let b = null, d = 40; for (const n of NPCS) { const q = Math.hypot(h.x - n.x, h.y - n.y); if (q < d) { d = q; b = { k: 'npc', o: n, n: n.n + '에게 말 걸기', x: n.x, y: n.y - 36 }; } } if (b) return b; for (const s of SPOTS) if (s.r && near(h, s.x, s.y, s.r)) return { k: 'spot', o: s, n: s.id === 'gate' ? '사냥 떠나기' : s.id === 'fire' ? '모닥불 쬐기' : s.n + ' 보기', x: s.x, y: s.y - (s.id === 'gate' ? 84 : s.id === 'board' ? 66 : 44) }; for (const p of G.pals.values()) if (p.map === h.map && near(h, p.x, p.y, 24)) return { k: 'five', o: p, n: p.name + '님과 하이파이브', x: p.x, y: p.y - 40 }; return null; }
   for (const p of G.pals.values()) if (p.map === h.map && p.down && near(h, p.x, p.y, 26)) return { k: 'revive', o: p, n: p.name + '님 일으키기', x: p.x, y: p.y - 26 };
   /* 꼬리 바로 곁이면 꼬리가 먼저 */
   let tl = null, td = 32; for (const s of G.tails) if (s.n > 0 && s.t > TAILF + 10) { const d = Math.hypot(h.x - s.x, (h.y - s.y) * 1.15); if (d < td) { td = d; tl = { k: 'tail', o: s, n: `잘린 꼬리 갈무리하기 (${s.n})`, x: s.x, y: s.y - (s.kind === 'whale' ? 62 : 40) }; } } if (tl && td < 13) return tl;
-  for (const m of G.mons) { if (m.st === 'down' && !m.rode && beside(h, m)) return { k: 'ride', o: m, n: '올라타기!', x: m.x, y: m.y - 78 }; if (tl && td < 27) return tl; if (m.st === 'dead' && (m.cv ?? 3) > 0 && beside(h, m)) return { k: 'carve', o: m, n: `갈무리하기 (${m.cv ?? 3})`, x: m.x, y: m.y - 70 }; } if (tl) return tl;
+  for (const m of G.mons) { if (m.st === 'down' && !m.rode && beside(h, m)) return { k: 'ride', o: m, n: '올라타기!', x: m.x, y: m.y - 78 }; if (tl && td < 27) return tl; if (carvable(m) && atBody(h, m)) return { k: 'carve', o: m, n: `갈무리하기 (${m.cv ?? 3})`, x: m.x, y: m.y - 8 + Math.min(...LIE[m.kind].map(c => c[1] - c[2])) * m.scale }; } if (tl) return tl;
   const F = G.field; if (near(h, F.box.x, F.box.y, 26)) return { k: 'box', n: '보급 상자 열기', x: F.box.x, y: F.box.y - 28 }; if (F.traces) for (const t of F.traces) if (!t.got && G.q && G.q.def.mon.length && near(h, t.x, t.y, 22)) return { k: 'trace', o: t, n: '흔적 살피기', x: t.x, y: t.y - 18 };
   let nb = null, nd = 25; for (const n of F.nodes) if (n.n > 0) { const d = Math.hypot(h.x - n.x, h.y - n.y); if (d < nd) { nd = d; nb = n; } } return nb && { k: 'node', o: nb, n: NODE[nb.t][0] + ' 채집', x: nb.x, y: nb.y - 26 };
 }
