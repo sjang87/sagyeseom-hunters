@@ -116,6 +116,19 @@ class Px {
     }
     return this;
   }
+  /* 굵기가 변하는 줄기. pts = [[x, y, 반지름], …] */
+  tube(pts, c, test) {
+    const X = pts.flatMap(([x, , r]) => [x - r, x + r]), Y = pts.flatMap(([, y, r]) => [y - r, y + r]);
+    for (let y = Math.floor(Math.min(...Y)); y <= Math.max(...Y); y++) for (let x = Math.floor(Math.min(...X)); x <= Math.max(...X); x++) {
+      let b = 0, dx = 0, dy = 0; const px = x + .5, py = y + .5;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay, ar] = pts[i - 1], [bx, by, br] = pts[i], vx = bx - ax, vy = by - ay, t = clamp(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy || 1), 0, 1), r = ar + (br - ar) * t, u = (px - ax - vx * t) / r, v = (py - ay - vy * t) / r, k = 1 - Math.hypot(u, v);
+        if (k > b) { b = k; dx = u; dy = v; }
+      }
+      if (b > 0 && (!test || test(x, y))) this.set(x, y, Array.isArray(c) ? tone(c, dx, dy, Math.sqrt(1 - dx * dx - dy * dy)) : c);
+    }
+    return this;
+  }
   flower(x, y, a, b = '#ffe681') { this.set(x - 1, y, a).set(x + 1, y, a).set(x, y - 1, a).set(x, y + 1, a).set(x, y, b); return this; }
   blit(o, ox, oy) { for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) this.set(x + ox, y + oy, o.d[y * o.w + x]); return this; }
   outline(c) {

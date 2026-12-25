@@ -1,7 +1,8 @@
 'use strict';
 /* 온라인 협동. 각자 자기 캐릭터를 움직이고, 방장(host)이 몬스터를 움직인다.
    1초에 20번 내 상태를 통째로 보내고, 놓치면 안 되는 사건(때림, 부서짐 등)은 상대가 받았다고 할 때까지 함께 보낸다. */
-const NETVER = 1;
+/* 주고받는 내용이 바뀔 때마다 1씩 올린다. 첫 화면 구석에도 보인다. index.html의 ?v= 숫자도 같이 올린다 */
+const NETVER = 2;
 const later = (ms, v) => new Promise(r => setTimeout(() => r(v), ms));
 
 const TRANSPORT = {
@@ -41,10 +42,10 @@ const Net = {
   on: false, host: true, code: '', id: 'u' + Math.random().toString(36).slice(2, 10), t: null, peers: new Map(), seq: 0, out: [], timer: 0, kind: '', ping: 0, pk: 0, sentAt: 0, last: '',
   which() { return Net.force || (window.claude && window.claude.use ? 'claude' : /^(https?|file):/.test(location.protocol) ? 'peer' : 'tabs'); },
   async open(code, host) {
-    this.close(); this.kind = this.which(); this.host = host; this.code = code; this.out = []; this.peers.clear();
+    this.close(); this.kind = this.which(); this.host = host; this.code = code; this.out = []; this.odd = false; this.peers.clear();
     const t = await TRANSPORT[this.kind](code, host, { packet: p => this.recv(p), left: id => this.drop(id), lost: () => this.lost() });
     this.t = t; this.on = true; this.last = host ? '' : code; this.timer = setInterval(() => this.send(), 50);
-    if (!host) { const t0 = Date.now(); while (!this.peers.size && Date.now() - t0 < 9000) await later(200); if (![...this.peers.values()].some(p => p.host)) { this.close(); throw new Error('그 코드의 방을 찾지 못했어요. 방장이 방을 열어 두었는지 확인해 주세요.'); } }
+    if (!host) { const t0 = Date.now(); while (!this.peers.size && !this.odd && Date.now() - t0 < 9000) await later(200); if (this.odd && !this.peers.size) { this.close(); throw new Error('친구와 게임 버전이 달라요. 두 사람 모두 페이지를 새로고침한 뒤 다시 만나요.'); } if (![...this.peers.values()].some(p => p.host)) { this.close(); throw new Error('그 코드의 방을 찾지 못했어요. 방장이 방을 열어 두었는지 확인해 주세요.'); } }
   },
   close() { if (this.timer) clearInterval(this.timer); this.timer = 0; if (this.t) try { this.t.leave(); } catch { /* 이미 닫힘 */ } this.t = null; const was = this.on; this.on = false; this.host = true; this.code = ''; for (const id of [...this.peers.keys()]) this.drop(id, true); if (was && window.onNetChange) onNetChange(); },
   /* 꼭 전달돼야 하는 사건 */
@@ -58,7 +59,7 @@ const Net = {
     this.t.send(pkt);
   },
   recv(p) {
-    if (!p || p.v !== NETVER || p.id === this.id || typeof p.id !== 'string') return; const id = p.id.slice(0, 16); let r = this.peers.get(id);
+    if (!p || p.id === this.id || typeof p.id !== 'string') return; if (p.v !== NETVER) { if (!this.odd && this.on && this.host) UI.toast('친구의 게임 버전이 달라요. 두 사람 모두 새로고침해 주세요.', 'bad'); this.odd = true; return; } const id = p.id.slice(0, 16); let r = this.peers.get(id);
     if (!r) { if (this.peers.size >= 3) return; r = { id, host: !!p.h, seen: +p.q || 0, acked: this.seq, last: 0, k: 0, tm: 0, ping: 0 }; this.peers.set(id, r); r.fresh = true; }
     r.last = Date.now(); if (!((+p.k || 0) > r.k)) return; /* 뒤늦게 온 옛 소식 */ r.k = +p.k; r.host = !!p.h; r.tm = +p.tm || 0; const a = p.a && p.a[this.id]; if (Array.isArray(a)) { r.acked = Math.max(r.acked, +a[0] || 0); const d = Date.now() % 1e8 - (+a[1] || 0); if (d >= 0 && d < 5000) r.ping = r.ping ? r.ping * .9 + d * .1 : d; }
     readPal(r, p.s); if (r.host && !this.host && p.w) readWorld(p.w);

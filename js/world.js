@@ -33,7 +33,7 @@ class Field {
     this.rooms = def.rooms.map(([n, x, y, r]) => ({ n, x, y, r }));
     this.links = def.links; this.f = new Float32Array(this.gw * this.gh); this.path = new Float32Array(this.gw * this.gh);
     this.props = []; this.solid = []; this.nodes = []; this.grid = new Map(); this.rand = seeded(def.seed);
-    this.shape(); this.paint(); this.dress(); this.mini();
+    this.shape(); this.paint(); this.dress(); this.plug(); this.mini();
   }
   shape() {
     const { gw, gh, rooms, links, def } = this;
@@ -107,7 +107,7 @@ class Field {
       else if (f > 6 && f < 20 && r() < .16) { const b = r(); if (b < .4) this.prop(T[r() * T.length | 0], px, py, 6); else if (b < .75) this.prop(B[r() * B.length | 0], px, py, 6); else this.prop(K[r() * K.length | 0], px, py, 8); }
     }
     rooms.forEach((R0, i) => { if (!i) return; for (let k = 0; k < 2; k++) { const a = r() * TAU, d = R0.r * (.62 + r() * .2), x = R0.x + Math.cos(a) * d, y = R0.y + Math.sin(a) * d * .8; if (this.at(x, y) > 14) this.prop(K[r() * K.length | 0], x, y, 9); } });
-    const c = rooms[0]; this.camp = { x: c.x, y: c.y }; this.prop(S.tent, c.x - 26, c.y - 22, 15); this.addSolid(c.x - 40, c.y - 24, 11); this.addSolid(c.x - 12, c.y - 24, 11);
+    const c = rooms[0]; this.camp = { x: c.x, y: c.y }; if (!cloud && !water) this.props = this.props.filter(p => !(p.s.height > 34 && p.y > c.y + 20 && p.y - p.s.height < c.y + 44 && Math.abs(p.x - c.x - 8) < 30 + p.s.width / 2)); this.prop(S.tent, c.x - 26, c.y - 22, 15); this.addSolid(c.x - 40, c.y - 24, 11); this.addSolid(c.x - 12, c.y - 24, 11);
     this.box = { x: c.x + 24, y: c.y - 20 }; this.prop(S.box, this.box.x, this.box.y, 8); this.fire = { x: c.x + 4, y: c.y + 14 }; this.addSolid(this.fire.x, this.fire.y - 3, 5);
     let id = 0; const used = [];
     const spot = (lo, hi, gap = 46) => { for (let n = 0; n < 200; n++) { const x = 30 + r() * (W - 60), y = 40 + r() * (H - 70), f = this.at(x, y); if (f > lo && f < hi && this.free(x, y, 7) && used.every(u => Math.hypot(u.x - x, u.y - y) > gap) && Math.hypot(x - c.x, y - c.y) > 60) { const o = { x, y }; used.push(o); return o; } } return null; };
@@ -124,7 +124,7 @@ class Field {
   move(e, dx, dy, r = 5) {
     let hit = false; const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 3)); dx /= n; dy /= n; const l = Math.hypot(dx, dy); if (!l) return false; const px = -dy / l, py = dx / l;
     for (let i = 0; i < n; i++) {
-      if (!this.free(e.x, e.y, r)) { const g = this.push(e.x, e.y); e.x += g[0]; e.y += g[1]; }
+      if (!this.free(e.x, e.y, r)) { const g = this.push(e.x, e.y, r); e.x += g[0]; e.y += g[1]; }
       if (this.free(e.x + dx, e.y + dy, r)) { e.x += dx; e.y += dy; continue; } hit = true;
       if (Math.abs(dx) > l * .3 && this.free(e.x + dx, e.y, r)) { e.x += dx; continue; } if (Math.abs(dy) > l * .3 && this.free(e.x, e.y + dy, r)) { e.y += dy; continue; }
       let s = 0; for (let d = 2; d < 38 && !s; d += 4) for (const q of [1, -1]) if (this.free(e.x + dx + px * d * q, e.y + dy + py * d * q, r)) { s = q; break; }
@@ -132,10 +132,29 @@ class Field {
     }
     return hit;
   }
-  push(x, y) {
-    const gx = this.at(x + 4, y) - this.at(x - 4, y), gy = this.at(x, y + 4) - this.at(x, y - 4), l = Math.hypot(gx, gy) || 1; let a = gx / l, b = gy / l;
-    if (this.at(x, y) > 5) { let best = 1e9, s0; for (const s of this.grid.get((x >> 6) * 1000 + (y >> 6)) || []) { const d = Math.hypot(s.x - x, s.y - y) - s.r; if (d < best) { best = d; s0 = s; } } if (s0) { const d = Math.hypot(x - s0.x, y - s0.y) || 1; a = (x - s0.x) / d; b = (y - s0.y) / d; } }
-    return [a * 1.2, b * 1.2];
+  /* 벽이나 나무 틈에 끼었으면 가장 가까운 빈 곳으로 조금씩 밀어낸다 */
+  push(x, y, r) { for (let q = 2; q < 70; q += 3) for (let i = 0; i < 16; i++) { const X = Math.cos(i * TAU / 16) * q, Y = Math.sin(i * TAU / 16) * q, k = Math.min(1, 1.6 / q); if (this.free(x + X, y + Y, r)) return [X * k, Y * k]; } return [0, 0]; }
+  /* a에서 b까지(마지막 stop만큼은 빼고) 몸집 r로 곧장 걸어갈 수 있는지 */
+  clear(a, b, r, stop = 0) { const d = Math.hypot(b.x - a.x, b.y - a.y); for (let s = 5; s < d - stop; s += 5) if (!this.free(lerp(a.x, b.x, s / d), lerp(a.y, b.y, s / d), r)) return false; return true; }
+  /* C픽셀 칸으로 나눠 몸집 r이 설 수 있는 칸을 찾고, 서로 이어진 덩어리끼리 묶어 큰 것부터 돌려준다 */
+  lumps(C, r) {
+    const w = Math.ceil(this.W / C), ok = Uint8Array.from({ length: w * Math.ceil(this.H / C) }, (_, i) => i % w && +this.free((i % w + .5) * C, ((i / w | 0) + .5) * C, r)), out = [];
+    for (let i = 0; i < ok.length; i++) if (ok[i]) { const Q = [i]; ok[i] = 0; for (let k = 0; k < Q.length; k++) for (const d of [1, -1, w, -w]) if (ok[Q[k] + d]) { ok[Q[k] + d] = 0; Q.push(Q[k] + d); } out.push(Q); } return out.sort((a, b) => b.length - a.length);
+  }
+  /* 본길과 이어지지 않은 좁은 틈은 메운다. 떠밀린 사냥꾼이 갇히는 일이 없게 */
+  plug() { const w = Math.ceil(this.W / 4); for (const Q of this.lumps(4, 5).slice(1)) for (const i of Q) this.addSolid((i % w + .5) * 4, ((i / w | 0) + .5) * 4, 4); }
+  /* 몸집 r이 돌아다닐 수 있는 14픽셀 칸들, p에서 가장 가까운 그런 칸, 그 칸의 한가운데 */
+  cells(r) { const K = this.open || (this.open = {}); if (!K[r]) { K[r] = new Uint8Array(Math.ceil(this.W / 14) * Math.ceil(this.H / 14)); for (const i of this.lumps(14, r)[0] || []) K[r][i] = 1; } return K[r]; }
+  cell(p, r) {
+    const C = 14, w = Math.ceil(this.W / C), h = Math.ceil(this.H / C), ok = this.cells(r), x = p.x / C | 0, y = p.y / C | 0; let b = -1, bd = 1e9;
+    for (const q of [6, 200]) { for (let j = Math.max(0, y - q); j <= Math.min(h - 1, y + q); j++) for (let i = Math.max(0, x - q); i <= Math.min(w - 1, x + q); i++) if (ok[j * w + i]) { const d = Math.hypot((i + .5) * C - p.x, (j + .5) * C - p.y); if (d < bd) { bd = d; b = j * w + i; } } if (b >= 0) break; } return b;
+  }
+  spot(i) { const C = 14, w = Math.ceil(this.W / C); return { x: (i % w + .5) * C, y: ((i / w | 0) + .5) * C }; }
+  /* 길 찾기: b에서부터 물이 퍼지듯 칸을 채운 뒤, a가 곧장 갈 수 있는 가장 먼 칸을 돌려준다 */
+  way(a, b, r) {
+    const w = Math.ceil(this.W / 14), ok = this.cells(r), s = this.cell(b, r), e = this.cell(a, r); if (s < 0 || e < 0) return b; const from = new Int32Array(ok.length).fill(-1), Q = [s]; from[s] = s;
+    for (let i = 0; i < Q.length && from[e] < 0; i++) for (const [dx, dy] of [[1, 0], [-1, 0], [0, w], [0, -w], [1, w], [-1, w], [1, -w], [-1, -w]]) { const c = Q[i], n = c + dx + dy; if (ok[n] && from[n] < 0 && ok[c + dx] && ok[c + dy]) { from[n] = c; Q.push(n); } }
+    if (from[e] < 0) return b; let best = this.spot(e); if (Math.hypot(best.x - a.x, best.y - a.y) < 11) best = this.spot(from[e]); for (let c = e, miss = 0; c !== s && miss < 9;) { c = from[c]; const p = this.spot(c); if (this.clear(a, p, r)) { best = p; miss = 0; } else miss++; } return best;
   }
   roomAt(x, y) { let b = 0, bd = 1e9; this.rooms.forEach((r, i) => { const d = Math.hypot(r.x - x, r.y - y) - r.r; if (d < bd) { bd = d; b = i; } }); return b; }
   route(a, b) {

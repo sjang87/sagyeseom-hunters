@@ -20,6 +20,7 @@ S.crysBig = cluster(3).spr(13, 22);
 S.crysMid = cluster(2).spr(13, 22);
 S.crysSmall = shard(7, 11).spr(4, 12);
 S.crysOne = shard(10, 20).spr(6, 21);
+S.crysHead = shard(8, 14).spr(5, 15);
 
 /* ── 나무와 자연물 ── */
 function tree(kind, seed) {
@@ -116,6 +117,8 @@ S.fire = [0, 1, 2].map(i => { const p = P(20, 22); p.line(4, 19, 16, 16, R.bark[
 S.keg = (() => { const p = P(18, 20); p.ell(9, 11, 7, 8, R.red).rect(2, 7, 14, 2, R.gold[1]).rect(2, 14, 14, 2, R.gold[1]).line(9, 3, 12, 0, R.cream[2]).set(12, 0, R.ember[3]); return p.outline().spr(9, 19); })();
 S.kegBig = (() => { const p = P(26, 28); p.ell(13, 16, 10, 11, R.red).rect(3, 10, 20, 3, R.gold[1]).rect(3, 20, 20, 3, R.gold[1]).flower(13, 17, '#fff', '#ffd166').line(13, 5, 17, 1, R.cream[2]).set(17, 1, R.ember[3]).set(18, 0, R.ember[3]); return p.outline().spr(13, 27); })();
 S.trapVine = (() => { const p = P(44, 30); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; p.line(22, 15, 22 + Math.cos(a) * 19, 15 + Math.sin(a) * 12, R.moss[1], 2); } for (const k of [.4, .7, 1]) for (let a = 0; a < TAU; a += .05) p.set(22 + Math.cos(a) * 19 * k, 15 + Math.sin(a) * 12 * k, R.leaf[2]); return p.outline().spr(22, 15); })();
+/* 덩굴 함정에 걸린 몬스터를 붙잡는 덩굴 */
+S.hold = [[[5, 41, 3.2], [6, 28, 3], [11, 15, 2.8], [20, 11, 2.6], [27, 18, 2.4], [25, 26, 2], [20, 25, 1.4]], [[8, 41, 3.2], [5, 27, 3], [7, 13, 2.7], [15, 6, 2.5], [23, 9, 2.2], [24, 17, 1.7], [19, 18, 1.2]], [[14, 41, 3.4], [18, 30, 3], [16, 19, 2.7], [9, 13, 2.4], [6, 19, 2], [10, 23, 1.4]]].map((L, i) => { const p = P(32, 44); p.tube(L, [R.moss[0], R.moss[1], R.leaf[1], R.leaf[2]]); for (const [n, d] of [[1, -1], [2, 1], [3, -1], [4, 1]]) if (L[n]) { const [x, y] = L[n]; p.ell(x + d * 4.5, y - 1, 3, 2, R.leaf[2]).ell(x + d * 5, y - 1.6, 1.6, 1, R.leaf[3]); } const q = L[3]; if (i < 2) p.ell(q[0], q[1] - 3, 2.6, 2.4, '#fff').ell(q[0], q[1] - 3, 1, 1, R.gold[2]); return p.outline().spr(L[0][0], 42); });
 S.trapZap = (() => { const p = P(34, 24); p.ell(17, 12, 15, 10, R.iron[0]).ell(17, 12, 12, 7.5, R.gold[1]).ell(17, 12, 9, 5.5, R.iron[0]).poly([[18, 6], [13, 13], [17, 13], [15, 18], [22, 11], [18, 11]], R.gold[3]); return p.outline().spr(17, 12); })();
 S.slice = (() => { const p = P(14, 12); p.poly([[1, 2], [13, 2], [7, 11]], R.red[2]).rect(1, 1, 12, 2, R.melon[2]).set(5, 5, INK).set(8, 5, INK).set(7, 8, INK); return p.outline().spr(7, 11); })();
 S.boomfruit = (() => { const p = P(26, 28); p.line(13, 27, 13, 14, R.moss[0], 2).ell(6, 22, 5, 3, R.leaf).ell(20, 23, 5, 3, R.leaf).ell(13, 11, 9, 9, R.ember).ell(9, 7, 2, 1.5, '#fff').line(13, 2, 15, 0, R.leaf[1]); return p.outline().spr(13, 27); })();
@@ -232,149 +235,172 @@ S.sheep = [0, 1].map(f => { const p = P(30, 24); p.rect(8 - f, 18, 2, 4, R.bark[
 S.sheepBald = [0, 1].map(f => { const p = P(30, 24); p.rect(9 - f, 17, 2, 5, R.bark[0]).rect(13 + f, 17, 2, 5, R.bark[0]).rect(18 - f, 17, 2, 5, R.bark[0]); p.ell(14, 13, 8, 5, R.peach).ell(24, 11, 4, 4.4, R.peach).set(25, 11, INK).set(23, 13, '#f79a94').ell(22, 7, 2.5, 2, R.cloud); return p.outline().spr(15, 22); });
 S.bee = [0, 1].map(f => { const p = P(20, 18); p.ell(8, f ? 4 : 6, 4, 3, R.aqua[3]).ell(12, f ? 5 : 3, 3.5, 3, '#ffffff').ell(10, 11, 6.5, 5, R.gold).rect(8, 7, 2, 9, R.bark[0]).rect(12, 7, 1, 9, R.bark[0]).line(3, 11, 1, 12, INK).rect(14, 10, 1, 2, INK).set(13, 13, '#f79a94'); return p.outline().spr(10, 17); });
 
-/* ── 몬스터 1: 꽃등팽이 ── */
+/* ── 몬스터 그림 조각 ──
+   테두리 없이 그려 둔다. 움직일 때 draw.js가 조각들을 이어 붙인 다음 바깥에만 테두리를 둘러서, 목이나 꼬리가 휘어도 이음매가 보이지 않는다. */
+const MOODS = ['open', 'angry', 'roar', 'shut', 'weak', 'ouch', 'dizzy'], moods = f => Object.fromEntries(MOODS.map(k => [k, f(k)]));
+/* 눈꺼풀: 눈 위쪽을 f(가로 위치)까지 살색으로 덮고 선을 긋는다 */
+const lidded = (p, x, y, rx, ry, f, skin, ink) => { for (let i = -Math.ceil(rx); i <= rx; i++) { const X = Math.floor(x + i), q = Math.round(y + f(i)); for (let Y = Math.floor(y - ry - 1); Y <= q; Y++) if (((X + .5 - x) / (rx + .6)) ** 2 + ((Y + .5 - y) / (ry + .6)) ** 2 <= 1) p.set(X, Y, Y < q ? skin : ink); } return p; };
+/* 까만 눈 하나. s는 코 쪽이 어느 방향인지 */
+function inkEye(p, x, y, rx, ry, k, s, skin) {
+  if (k === 'shut') return p.line(x - 3, y, x - 1, y + 2, INK).line(x - 1, y + 2, x + 1, y + 2, INK).line(x + 1, y + 2, x + 3, y, INK);
+  if (k === 'ouch') return p.line(x - 3 * s, y - 3, x + 2 * s, y, INK).line(x + 2 * s, y, x - 3 * s, y + 3, INK);
+  if (k === 'dizzy') { for (let a = 0; a < 10; a += .12) p.set(x + Math.cos(a) * a * .36, y + Math.sin(a) * a * .36, INK); return p; }
+  p.ell(x, y, rx, ry, INK).set(x - 1, y - ry * .55, '#fff'); if (rx > 2.4) p.set(x, y - ry * .55, '#fff');
+  if (k === 'weak') { lidded(p, x, y, rx, ry, i => .5 - i * s * .45, skin[2], INK); if (rx > 2.4) p.line(x - 3 * s, y - ry - 1, x + 1 * s, y - ry - 3, skin[0]); }
+  if (k === 'angry' || k === 'roar') p.line(x - 4 * s, y - ry - 3, x + 3 * s, y - ry + .5, skin[0], 2);
+  return p;
+}
+const wavy = (p, x, y, n = 9) => { for (let i = 0; i < n; i++) p.set(x + i, y + (i >> 1) % 2, INK); return p; };
+const maw = (p, x, y, rx, ry) => p.ell(x, y, rx, ry, '#7c2340').ell(x, y + ry * .55, rx * .62, ry * .42, '#f07a86');
+
+/* 꽃등팽이 */
 (() => {
   const B = R.peach;
-  const eye = (p, x, y, st) => {
-    p.ell(x, y, 4, 4, R.white);
-    if (st === 'shut') p.rect(x - 4, y - 4, 8, 4, B[2]).rect(x - 3, y, 6, 1, INK);
-    else { p.ell(x + 1, y + .5, 2.3, 2.6, INK).set(x, y - 1, '#fff'); if (st === 'angry') p.rect(x - 4, y - 4, 8, 2, B[1]).line(x - 3, y - 3, x + 3, y - 1, INK); }
-  };
-  const head = st => {
-    const p = P(46, 52);
-    p.line(17, 26, 13, 10, B[2], 4).line(26, 25, 31, 9, B[2], 4).line(18, 26, 15, 12, B[1]).line(28, 24, 33, 11, B[1]);
-    p.ell(10, 42, 12, 8, B).ell(22, 32, 13, 12, B); eye(p, 12, 7, st); eye(p, 32, 6, st);
-    p.ell(16, 36, 2.6, 1.6, '#f79a94').ell(31, 35, 2.2, 1.6, '#f79a94');
-    if (st === 'shut') p.line(22, 36, 26, 36, B[0]); else p.line(21, 35, 23, 37, INK).line(23, 37, 27, 37, INK).line(27, 37, 29, 35, INK);
-    p.cut((x, y) => y > 48); return p.outline().spr(8, 47);
-  };
-  S.snHead = { open: head('open'), shut: head('shut'), angry: head('angry') };
-  let p = P(86, 20); p.ell(43, 13, 41, 10, B).cut((x, y) => y > 17); for (let i = 6; i < 80; i += 7) p.set(i, 16, B[1]).set(i + 1, 16, B[1]).set(i + 3, 9 + (i % 3), B[3]); S.snFoot = p.outline().spr(43, 18);
-  p = P(36, 26); p.poly([[34, 10], [34, 24], [2, 24], [10, 18]], B[2]).poly([[34, 18], [34, 24], [2, 24]], B[1]); p.line(8, 20, 6, 10, R.leaf[1], 1).ell(3, 9, 3.4, 2.2, R.leaf).ell(9.5, 8, 3.6, 2.2, R.leaf); S.snTail = p.outline().spr(33, 24);
-  p = P(36, 26); p.poly([[34, 10], [34, 24], [20, 24], [20, 15]], B[2]).poly([[34, 18], [34, 24], [20, 24]], B[1]).ell(20, 20, 2, 4, R.pink[2]); S.snTailCut = p.outline().spr(33, 24);
-  p = P(20, 24); p.poly([[17, 12], [17, 21], [3, 21], [7, 17]], B[2]).line(7, 17, 6, 9, R.leaf[1]).ell(3.5, 8, 3, 2, R.leaf).ell(9, 7, 3, 2, R.leaf); S.snTailDrop = p.outline().spr(10, 21);
+  S.snHead = moods(k => {
+    const p = P(32, 30).ell(15, 14, 13, 12, B).ell(7, 18, 2.6, 1.6, '#f79a94').ell(25, 17, 2.2, 1.6, '#f79a94');
+    if (k === 'roar') maw(p, 17, 19, 5, 4.6); else if (k === 'angry') p.line(12, 20, 14, 18, INK).line(14, 18, 19, 18, INK).line(19, 18, 21, 20, INK); else if (k === 'shut') p.line(15, 18, 19, 18, B[0]); else if (k === 'weak' || k === 'dizzy') wavy(p, 12, 18); else if (k === 'ouch') maw(p, 17, 19, 2.6, 2.4); else p.line(12, 17, 14, 19, INK).line(14, 19, 19, 19, INK).line(19, 19, 21, 17, INK);
+    return p.spr(15, 14);
+  });
+  S.snEye = moods(k => [1, -1].map(s => {
+    const p = P(12, 12).ell(6, 6, 4.6, 4.6, k === 'shut' ? B : R.white); if (k === 'shut') return p.line(3, 6, 5, 7, INK).line(5, 7, 7, 7, INK).line(7, 7, 9, 6, INK).spr(6, 6);
+    if (k === 'ouch') return p.line(6 - 3 * s, 3, 6 + 2 * s, 6, INK).line(6 + 2 * s, 6, 6 - 3 * s, 9, INK).spr(6, 6); if (k === 'dizzy') { for (let a = 0; a < 9; a += .12) p.set(6 + Math.cos(a) * a * .36, 6 + Math.sin(a) * a * .36, INK); return p.spr(6, 6); }
+    p.ell(7, k === 'weak' ? 7.6 : 6.5, 2.4, 2.8, INK).set(6, k === 'weak' ? 7 : 5, '#fff'); const lid = f => { for (let x = 0; x < 12; x++) { const q = Math.floor(f(x)); for (let y = 0; y <= q; y++) if (p.at(x, y)) p.set(x, y, y < q ? B[2] : INK); } };
+    if (k === 'angry' || k === 'roar') lid(x => 3.6 + (x - 6) * .42 * s); if (k === 'weak') lid(x => 5 - (x - 6) * .2 * s); return p.spr(6, 6);
+  }));
+  let p = P(96, 24); p.tube([[14, 15, 5], [30, 13, 7.5], [52, 11, 9.5], [74, 11, 9.5], [84, 12, 8]], B).cut((x, y) => y > 19);
+  for (let x = 8; x < 92; x++) if (p.at(x, 19)) { p.set(x, 19, B[1]); if (x % 7 < 2) p.set(x, 18, B[1]).set(x, 19, B[0]); } for (let x = 18; x < 84; x += 9) p.set(x, 10 + x % 3, B[3]).set(x + 3, 14, B[1]); S.snFoot = p.spr(48, 20);
+  p = P(24, 20); p.line(12, 18, 11, 8, R.leaf[1], 1).line(12, 18, 12, 8, R.leaf[0], 1).ell(6, 6, 5, 3, R.leaf).ell(17, 5, 5.2, 3, R.leaf).line(3, 6, 10, 7, R.leaf[1]).line(13, 6, 20, 5, R.leaf[1]); S.snSprout = p.spr(12, 18);
+  S.snCut = P(8, 14).ell(4, 7, 2.6, 5.6, R.pink[1]).ell(4, 7, 1.6, 3.8, R.pink[2]).ell(4, 7, .8, 1.6, '#fff').spr(4, 7);
   const shell = broken => {
-    const p = P(70, 66); p.ell(35, 35, 31, 28, R.pink);
-    let px = 0, py = 0; for (let a = 0; a < TAU * 2.35; a += .02) { const r = 25 - a * 1.62, x = 35 + Math.cos(a + .4) * r, y = 37 + Math.sin(a + .4) * r * .9; p.set(x, y, R.pink[0]); if (r > 6) p.set(x, y + 1, R.pink[0]); if (r > 12) p.set(x + .8, y - 1.4, R.pink[3]); px = x; py = y; } void px; void py;
-    const r = seeded(4);
-    for (let x = 4; x < 66; x++) { const k = Math.sqrt(Math.max(0, 1 - ((x - 35) / 31) ** 2)) * 28, t = 35 - k, d = 9 + Math.sin(x * .7) * 2.5 + r() * 3 - Math.abs(x - 35) * .1; for (let y = t; y < t + d; y++) p.set(x, y, y < t + 2 ? R.leaf[3] : y > t + d - 2.5 ? R.leaf[0] : r() < .25 ? R.leaf[1] : R.leaf[2]); }
+    const p = P(70, 66).ell(35, 35, 31, 28, R.pink), on = (x, y) => p.at(x, y);
+    for (let a = 0; a < TAU * 2.35; a += .02) { const r = 25 - a * 1.62, x = 35 + Math.cos(a + .4) * r, y = 37 + Math.sin(a + .4) * r * .9; if (!on(x, y)) continue; p.set(x, y, R.pink[0]); if (r > 6) p.set(x, y + 1, R.pink[0]); if (r > 12 && on(x + .8, y - 1.4)) p.set(x + .8, y - 1.4, R.pink[3]); }
+    const r = seeded(4); for (let x = 5; x < 66; x++) { let t = 0; while (t < 66 && !on(x, t)) t++; const e = Math.abs(x - 35) / 31, d = (9 + Math.sin(x * .7) * 2.5 + r() * 3) * (1 - e * e * .5); for (let y = t; y < t + d; y++) if (on(x, y)) p.set(x, y, y < t + 2 ? R.leaf[3] : y > t + d - 2.5 ? R.leaf[0] : r() < .25 ? R.leaf[1] : R.leaf[2]); }
     if (!broken) [[14, 17, '#fff'], [23, 11, '#ff8fb4'], [33, 7, '#fff'], [43, 10, '#ffd166'], [52, 14, '#ff8fb4'], [57, 21, '#fff'], [28, 14, '#c59bff'], [47, 17, '#fff']].forEach(([x, y, c]) => { p.flower(x, y, c, c === '#ffd166' ? '#fff' : '#ffd84f'); p.set(x - 1, y - 1, c).set(x + 1, y - 1, c).set(x - 1, y + 1, c).set(x + 1, y + 1, c); });
-    else { p.line(20, 22, 30, 36, R.pink[0], 2).line(30, 36, 26, 48, R.pink[0], 2).line(30, 36, 44, 40, R.pink[0], 2).poly([[38, 4], [52, 8], [46, 20], [36, 16]], R.pink[1]).line(38, 14, 47, 19, R.pink[0]); }
-    return p.outline().spr(35, 35);
+    else {
+      const cr = pts => pts.forEach(([x, y], i) => { if (i) p.line(pts[i - 1][0], pts[i - 1][1], x, y, R.pink[0], 1.6); }); cr([[36, 18], [30, 25], [33, 32], [25, 39], [27, 47]]); cr([[43, 24], [46, 33], [41, 41]]); cr([[54, 20], [59, 28], [57, 36]]); cr([[30, 25], [20, 27]]);
+      p.poly([[33, 5], [41, 9], [47, 6], [57, 15], [55, 23], [48, 21], [44, 27], [38, 22], [32, 20], [35, 13]], R.pink[3], on).poly([[35, 7], [41, 11], [47, 8], [55, 16], [53, 21], [47, 19], [43, 24], [39, 20], [34, 18], [37, 13]], '#6d2350', on).poly([[40, 13], [47, 11], [52, 16], [46, 17], [42, 20], [39, 17]], '#4a1638', on);
+    }
+    return p.spr(35, 35);
   };
   S.snShell = shell(false); S.snShellB = shell(true);
 })();
 
-/* ── 몬스터 2: 통박거북 ── */
+/* 통박거북 */
 (() => {
   const G = R.lime;
-  const head = st => {
-    const p = P(38, 38); p.ell(8, 25, 9, 7, G).ell(20, 20, 13, 12, G);
-    p.line(18, 9, 17, 4, R.leaf[0], 2); for (let a = 0; a < 5; a += .1) p.set(21 + Math.cos(a) * (4 - a * .5), 5 + Math.sin(a) * (3.4 - a * .5), R.leaf[1]);
-    if (st === 'shut') p.rect(20, 19, 6, 1, INK).rect(28, 19, 4, 1, INK);
-    else { p.ell(23, 18, 2.6, 3.6, INK).ell(30, 18, 2, 3.4, INK).set(22, 16, '#fff').set(29, 16, '#fff'); if (st === 'angry') p.line(18, 12, 25, 15, G[0], 2).line(33, 13, 28, 15, G[0], 2); }
-    p.ell(18, 24, 2.6, 1.6, '#f79a94').ell(31, 24, 1.8, 1.4, '#f79a94').line(23, 26, 29, 26, G[0]); if (st === 'angry') p.rect(23, 26, 6, 3, R.red[0]).rect(24, 26, 4, 1, '#fff');
-    return p.outline().spr(6, 27);
-  };
-  S.ttHead = { open: head('open'), shut: head('shut'), angry: head('angry') };
+  S.ttHead = moods(k => {
+    const p = P(36, 38).ell(17, 23, 13, 12, G); p.line(15, 12, 14, 6, R.leaf[0], 2); for (let a = 0; a < 5; a += .1) p.set(19 + Math.cos(a) * (4 - a * .5), 7 + Math.sin(a) * (3.4 - a * .5), R.leaf[1]);
+    p.ell(14, 28, 2.6, 1.6, '#f79a94').ell(28, 27, 1.6, 1.4, '#f79a94'); inkEye(p, 20, 21, 2.6, 3.6, k, 1, G); inkEye(p, 27, 21, 2, 3.4, k, -1, G);
+    if (k === 'roar') maw(p, 24, 29, 4.4, 3.6); else if (k === 'angry') p.rect(20, 28, 7, 3, R.red[0]).rect(21, 28, 5, 1, '#fff'); else if (k === 'ouch') maw(p, 24, 28.5, 2.2, 2); else if (k === 'weak' || k === 'dizzy') wavy(p, 20, 28, 8); else if (k === 'shut') p.line(22, 29, 26, 29, G[0]); else p.line(20, 28, 22, 30, INK).line(22, 30, 26, 30, INK).line(26, 30, 28, 28, INK);
+    return p.spr(17, 23);
+  });
   const shell = broken => {
-    const p = P(84, 58); const dome = (x, y) => y < 43; p.ell(42, 42, 38, 37, R.melon, dome);
+    const p = P(84, 58), dome = (x, y) => y < 43; p.ell(42, 42, 38, 37, R.melon, dome);
     for (let k = -3; k <= 3; k++) for (let y = 5; y < 43; y++) { const w = Math.sqrt(Math.max(0, 1 - ((y - 42) / 37) ** 2)), x = 42 + k * 11.5 * w + Math.sin(y * .8 + k) * 1.8, t = 2 + w * 1.6; for (let i = 0; i < t; i++) if (p.at(x + i, y)) p.set(x + i, y, k > 0 ? '#195a3a' : R.melon[0]); }
-    if (broken) { p.ell(26, 17, 14, 11, '#f3ffe0', (x, y) => p.at(x, y)).ell(26, 16, 12, 9.4, R.red, (x, y) => p.at(x, y)); [[20, 14], [26, 19], [31, 13], [24, 11]].forEach(([x, y]) => p.set(x, y, INK).set(x, y + 1, INK)); }
-    p.ell(42, 43, 40, 6, R.lime, (x, y) => y >= 40).rect(4, 43, 76, 1, R.lime[1]);
-    return p.outline().spr(42, 48);
+    if (broken) { const on = (x, y) => p.at(x, y); p.ell(26, 17, 15, 12, '#f3ffe0', on).ell(26, 16, 13, 10, R.red, on); [[20, 13], [26, 19], [31, 12], [24, 10], [33, 18], [19, 19]].forEach(([x, y]) => p.set(x, y, INK).set(x, y + 1, INK)); const cr = pts => pts.forEach(([x, y], i) => { if (i) p.line(pts[i - 1][0], pts[i - 1][1], x, y, '#dff7b8', 1); }); cr([[40, 20], [46, 24], [45, 30], [51, 34]]); cr([[17, 28], [19, 34], [15, 39]]); }
+    p.ell(42, 43, 40, 6, R.lime, (x, y) => y >= 40).rect(4, 43, 76, 1, R.lime[1]); return p.spr(42, 48);
   };
   S.ttShell = shell(false); S.ttShellB = shell(true);
-  let p = P(20, 20); p.ell(10, 9, 7, 9, G).rect(3, 14, 3, 3, R.cream[3]).rect(8, 15, 3, 3, R.cream[3]).rect(13, 14, 3, 3, R.cream[3]).cut((x, y) => y > 17); S.ttLeg = p.outline().spr(10, 6);
-  p = P(20, 20); p.ell(10, 9, 7, 9, ['#4a6a2a', '#6f9a35', '#8bb23f', '#a3cc4a']).cut((x, y) => y > 17); S.ttLegB = p.outline().spr(10, 6);
-  p = P(34, 30); for (let a = 0; a < 8.4; a += .04) { const r = 11 - a * 1.15; p.ell(14 + Math.cos(a + .6) * r, 13 + Math.sin(a + .6) * r, 1.6, 1.6, R.leaf[a > 4 ? 2 : 1]); } p.line(20, 20, 32, 25, R.leaf[1], 4).ell(6, 3, 4, 2.5, R.leaf); S.ttTail = p.outline().spr(32, 25);
-  p = P(34, 30); p.line(24, 22, 32, 25, R.leaf[1], 4).ell(23, 21.5, 2, 2, R.leaf[3]); S.ttTailCut = p.outline().spr(32, 25);
+  const leg = (r, toe) => P(20, 20).ell(10, 9, 7, 9, r).rect(3, 14, 3, 3, toe).rect(8, 15, 3, 3, toe).rect(13, 14, 3, 3, toe).cut((x, y) => y > 17).spr(10, 6); S.ttLeg = leg(G, R.cream[3]); S.ttLegB = leg(['#4a6a2a', '#6f9a35', '#8bb23f', '#a3cc4a'], R.cream[1]);
+  let p = P(38, 32); for (let a = 0; a < 8.4; a += .04) { const r = 11 - a * 1.15; p.ell(15 + Math.cos(a + .6) * r, 13 + Math.sin(a + .6) * r, 1.8, 1.8, R.leaf[a > 4 ? 2 : 1]); } p.tube([[22, 20, 2.6], [30, 24, 3.2], [36, 25, 3.6]], R.moss).ell(7, 4, 4.6, 2.8, R.leaf).line(4, 4, 10, 4, R.leaf[1]); S.ttTail = p.spr(36, 25);
+  p = P(38, 32); p.tube([[27, 23, 3], [36, 25, 3.6]], R.moss).ell(26, 22.6, 1.8, 3.2, R.leaf[3]).ell(26, 22.6, .8, 1.6, '#fff'); S.ttTailCut = p.spr(36, 25);
   p = P(16, 16); p.ell(8, 9, 6, 5.6, R.melon).line(6, 4, 5, 13, R.melon[0]).line(10, 4, 11, 13, R.melon[0]).line(8, 3, 9, 1, R.leaf[1]); S.miniMelon = p.outline().spr(8, 14);
   p = P(10, 8); p.ell(5, 4, 3.6, 2.4, ['#1c1524', '#3a2c40', '#5d4a5d']); S.seed = p.outline().spr(5, 4);
 })();
 
-/* ── 몬스터 3: 알밤도치 ── */
+/* 알밤도치 */
 (() => {
   const F = R.cream, B = R.burr;
   const spikes = (p, cx, cy, rx, ry, a0, a1, len, step, seed) => { const r = seeded(seed); for (let k = .55; k <= 1.01; k += .15) for (let a = a0; a < a1; a += step) { const j = a + r() * step, x = cx + Math.cos(j) * rx * k, y = cy + Math.sin(j) * ry * k, L = len * (.7 + r() * .5); p.line(x, y, x + Math.cos(j) * L, y + Math.sin(j) * L, r() < .5 ? B[3] : B[2]).set(x, y, B[0]).set(x + Math.cos(j) * L, y + Math.sin(j) * L, '#fff2c4'); } };
-  const head = st => {
-    const p = P(48, 40); p.ell(12, 9, 5, 5, R.nut).ell(12, 10, 3, 3, R.pink[2]).ell(18, 21, 15, 14, F).ell(34, 25, 9, 7, F).ell(42, 23, 3, 2.6, ['#2b1d33', '#4a3350', '#8a6a86']);
-    if (st === 'shut') p.rect(21, 19, 7, 1, INK); else { p.ell(24, 18, 2.8, 4, INK).set(23, 16, '#fff').set(24, 16, '#fff'); if (st === 'angry') p.line(18, 11, 28, 15, B[0], 2); }
-    p.ell(20, 27, 3.4, 2, '#f79a94').line(33, 31, 39, 29, F[0]); if (st === 'angry') p.rect(33, 29, 5, 2, '#fff');
-    return p.outline().spr(8, 28);
-  };
-  S.hgHead = { open: head('open'), shut: head('shut'), angry: head('angry') };
-  const body = broken => { const p = P(92, 78); p.ell(44, 60, 28, 11, F); p.ell(43, 44, 30, 23, B, (x, y) => y < 62); spikes(p, 43, 46, 30, 24, Math.PI * .92, TAU + .12, broken ? 5 : 13, .15, 7); if (!broken) [[26, 28], [44, 21], [60, 30]].forEach(([x, y]) => p.ell(x, y, 5.4, 5, R.nut).rect(x - 3, y + 2, 6, 2, R.cream[2])); return p.outline().spr(44, 72); };
+  S.hgHead = moods(k => {
+    const p = P(48, 40).ell(11, 9, 5.4, 5.4, R.nut).ell(11, 10, 3.2, 3.2, R.pink[2]); p.ell(17, 21, 15, 14, F).ell(33, 25, 9, 7, F).ell(41, 23, 3.2, 2.8, ['#2b1d33', '#4a3350', '#8a6a86']).ell(19, 28, 3.6, 2, '#f79a94'); inkEye(p, 23, 18, 2.8, 4, k, 1, [B[0], F[1], F[2], F[3]]);
+    if (k === 'roar') maw(p, 32, 31, 5, 3.6).rect(35, 28, 2, 2, '#fff'); else if (k === 'angry') p.line(30, 31, 38, 29, INK).rect(33, 30, 2, 2, '#fff').rect(36, 29, 2, 2, '#fff'); else if (k === 'ouch') maw(p, 33, 30.5, 2.6, 2.2); else if (k === 'weak' || k === 'dizzy') wavy(p, 29, 30, 9); else p.line(31, 30, 34, 31, INK).line(34, 31, 38, 29, INK);
+    return p.spr(17, 21);
+  });
+  const body = broken => { const p = P(92, 78); p.ell(44, 60, 28, 11, F); p.ell(43, 44, 30, 23, B, (x, y) => y < 62); spikes(p, 43, 46, 30, 24, Math.PI * .92, TAU + .12, broken ? 5 : 13, .15, 7); if (!broken) [[26, 28], [44, 21], [60, 30]].forEach(([x, y]) => p.ell(x, y, 5.4, 5, R.nut).rect(x - 3, y + 2, 6, 2, R.cream[2]).set(x - 2, y - 2, R.nut[3])); return p.spr(44, 72); };
   S.hgBody = body(false); S.hgBodyB = body(true);
-  let p = P(76, 76); p.ell(38, 38, 24, 24, B); spikes(p, 38, 38, 24, 24, 0, TAU, 11, .17, 3); p.ell(30, 28, 5, 5, R.nut).ell(47, 45, 5, 5, R.nut); S.hgBall = p.outline().spr(38, 38);
-  p = P(18, 16); p.ell(8, 8, 6.4, 6, F).rect(11, 11, 4, 2, R.nut[0]).rect(10, 13, 4, 1, R.nut[0]).cut((x, y) => y > 13); S.hgPaw = p.outline().spr(8, 5);
-  p = P(30, 24); p.poly([[29, 14], [20, 6], [14, 9], [9, 2], [8, 10], [1, 12], [8, 15], [6, 22], [14, 17], [21, 20]], R.maple).line(28, 14, 6, 12, R.maple[0]); S.hgTail = p.outline().spr(28, 14);
-  p = P(30, 24); p.line(20, 14, 28, 14, R.maple[0], 2); S.hgTailCut = p.outline().spr(28, 14);
+  let p = P(80, 80); p.ell(40, 40, 24, 24, B); spikes(p, 40, 40, 24, 24, 0, TAU, 11, .17, 3); p.ell(32, 30, 5, 5, R.nut).ell(49, 47, 5, 5, R.nut); S.hgBall = p.spr(40, 40);
+  p = P(18, 16); p.ell(8, 7, 6.4, 6, F).rect(3, 11, 3, 2, R.nut[0]).rect(7, 12, 3, 2, R.nut[0]).rect(11, 11, 3, 2, R.nut[0]); S.hgPaw = p.spr(8, 7);
+  /* 단풍잎 꼬리 */
+  const leaf = (p, x, y, s) => { const L = [[3.14, 14], [2.2, 12.5], [4.08, 12.5], [1.35, 9], [4.93, 9]]; for (const [a, n] of L) { const c = Math.cos(a), d = Math.sin(a), w = 4.2 * s; p.poly([[x - d * w, y + c * w], [x + c * n * .55 * s - d * 3.4 * s, y + d * n * .55 * s + c * 3.4 * s], [x + c * n * s, y + d * n * s], [x + c * n * .55 * s + d * 3.4 * s, y + d * n * .55 * s - c * 3.4 * s], [x + d * w, y - c * w]], R.maple[2]); } p.ell(x, y, 4.6 * s, 4.6 * s, R.maple[2]); for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) if (p.at(i, j) === R.maple[2]) { const v = (i - x) * .5 + (j - y); if (v > 5 * s) p.set(i, j, R.maple[1]); else if (v < -5 * s) p.set(i, j, R.maple[3]); } for (const [a, n] of L) p.line(x, y, x + Math.cos(a) * n * .72 * s, y + Math.sin(a) * n * .72 * s, R.maple[0]); return p; };
+  p = P(40, 38); leaf(p, 19, 18, 1.2); p.line(19, 18, 38, 20, R.maple[0], 2.6).line(24, 18, 36, 19, R.maple[1]); S.hgTail = p.spr(34, 20);
+  p = P(40, 38); p.line(27, 20, 38, 20, R.maple[0], 3.4).line(28, 19, 37, 19, R.maple[1]).ell(26.5, 20.5, 1.8, 2.8, R.maple[3]); S.hgTailCut = p.spr(34, 20); S.hgLeaf = leaf;
   p = P(16, 6); p.line(1, 3, 13, 3, B[2], 2).rect(11, 2, 4, 1, '#fff2c4'); S.spine = p.outline().spr(8, 3);
   p = P(20, 20); p.ell(10, 11, 5.4, 5, B); spikes(p, 10, 11, 5, 5, 0, TAU, 4, .5, 2); S.burr = p.outline().spr(10, 15);
   p = P(16, 14); p.ell(8, 7, 6, 5.4, R.nut).rect(4, 9, 8, 2, R.cream[2]).set(6, 4, '#fff'); S.chestnut = p.outline().spr(8, 12);
 })();
 
-/* ── 몬스터 4: 솜눈빼미 ── */
+/* 솜눈빼미 */
 (() => {
   const W = R.snow, F = R.frost;
-  const body = broken => {
-    const p = P(76, 84); p.ell(38, 48, 29, 31, W); for (let j = 0; j < 5; j++) for (let i = -3; i <= 3; i++) { const x = 38 + i * 8 + (j % 2) * 4, y = 46 + j * 7; if ((x - 38) ** 2 / 600 + (y - 48) ** 2 / 800 < 1) p.set(x - 1, y, F[1]).set(x, y + 1, F[1]).set(x + 1, y, F[1]); }
-    for (let i = 0; i < 9; i++) { const x = 12 + i * 6.4; p.poly([[x - 4, 70], [x + 5, 70], [x + .5, 82]], i % 2 ? W[2] : W[1], (a, b) => (a - 38) ** 2 / 900 + (b - 48) ** 2 / 1150 < 1); }
-    void broken; return p.outline().spr(38, 80);
-  };
-  S.owBody = body(false);
-  const face = st => {
-    const p = P(72, 52); p.line(14, 14, 7, 2, F[1], 4).line(57, 14, 64, 2, F[1], 4).ell(36, 28, 28, 20, W).ell(25, 28, 12.5, 12.5, '#ffffff').ell(47, 28, 12.5, 12.5, '#ffffff');
-    for (let a = 0; a < TAU; a += .09) p.set(25 + Math.cos(a) * 12, 28 + Math.sin(a) * 12, F[2]).set(47 + Math.cos(a) * 12, 28 + Math.sin(a) * 12, F[2]);
-    for (const x of [26, 48]) {
-      if (st === 'shut') { p.line(x - 7, 28, x - 3, 31, INK).line(x - 3, 31, x + 3, 31, INK).line(x + 3, 31, x + 7, 28, INK); }
-      else { p.ell(x, 28, 8, 8, st === 'angry' ? R.ember : R.gold).ell(x + 1, 28, 4.4, 5, INK).ell(x - 1, 25.5, 1.6, 1.6, '#fff'); if (st === 'angry') p.poly(x < 36 ? [[x - 9, 17], [x + 9, 20], [x + 8, 24], [x - 9, 20]] : [[x + 9, 17], [x - 9, 20], [x - 8, 24], [x + 9, 20]], F[1]); }
+  let p = P(76, 84); p.ell(38, 48, 29, 31, W); for (let j = 0; j < 5; j++) for (let i = -3; i <= 3; i++) { const x = 38 + i * 8 + (j % 2) * 4, y = 46 + j * 7; if ((x - 38) ** 2 / 600 + (y - 48) ** 2 / 800 < 1) p.set(x - 1, y, F[1]).set(x, y + 1, F[1]).set(x + 1, y, F[1]); }
+  for (let i = 0; i < 9; i++) { const x = 12 + i * 6.4; p.poly([[x - 4, 70], [x + 5, 70], [x + .5, 82]], i % 2 ? W[2] : W[1], (a, b) => (a - 38) ** 2 / 900 + (b - 48) ** 2 / 1150 < 1); } S.owBody = p.spr(38, 80);
+  S.owFace = moods(k => {
+    const p = P(76, 60), hot = k === 'angry' || k === 'roar', up = hot ? -3 : k === 'weak' ? 5 : 0;
+    /* 귀깃 */
+    for (const s of [-1, 1]) { const X = q => 38 + s * q; p.poly([[X(10), 18], [X(25), 24], [X(28), 14 + up], [X(27), 6 + up], [X(20), 9 + up * .6], [X(14), 14]], F[1]).poly([[X(12), 17], [X(20), 20], [X(25), 14 + up], [X(25), 8 + up], [X(19), 11 + up * .6]], F[2]).line(X(17), 17, X(25), 9 + up, F[3]); }
+    p.ell(38, 34, 28, 20, W).ell(27, 34, 12.5, 12.5, '#ffffff').ell(49, 34, 12.5, 12.5, '#ffffff'); for (let a = 0; a < TAU; a += .09) p.set(27 + Math.cos(a) * 12, 34 + Math.sin(a) * 12, F[2]).set(49 + Math.cos(a) * 12, 34 + Math.sin(a) * 12, F[2]);
+    for (const [x, s] of [[28, 1], [50, -1]]) {
+      if (k === 'shut') { p.line(x - 7, 34, x - 3, 37, INK).line(x - 3, 37, x + 3, 37, INK).line(x + 3, 37, x + 7, 34, INK); continue; }
+      if (k === 'ouch') { p.line(x - 6 * s, 28, x + 4 * s, 34, INK, 1.6).line(x + 4 * s, 34, x - 6 * s, 40, INK, 1.6); continue; }
+      if (k === 'dizzy') { for (let a = 0; a < 15; a += .06) { const r = a * .5; p.set(x + Math.cos(a) * r, 34 + Math.sin(a) * r, INK); } continue; }
+      p.ell(x, 34, 8, 8, hot ? R.ember : R.gold).ell(x + 1, k === 'weak' ? 36 : 34, 4.4, 5, INK).ell(x - 1, k === 'weak' ? 34 : 31.5, 1.6, 1.6, '#fff');
+      if (hot) p.poly([[x - 9 * s, 23], [x + 9 * s, 26], [x + 8 * s, 31], [x - 9 * s, 26]], F[1]); if (k === 'weak') lidded(p, x, 34, 8, 8, i => -.5 - i * s * .22, W[2], F[0]);
     }
-    p.poly([[33, 30], [41, 30], [37, 39]], R.ember[2]).poly([[37, 30], [41, 30], [37, 39]], R.ember[1]);
-    p.ell(14, 36, 3, 1.8, '#f7b0b8').ell(58, 36, 3, 1.8, '#f7b0b8');
-    for (let x = 9; x < 64; x++) { const t = 28 - Math.sqrt(Math.max(0, 1 - ((x - 36) / 28) ** 2)) * 20, d = 5 + Math.sin(x * .5) * 2; for (let y = t; y < t + d; y++) p.set(x, y, y > t + d - 2 ? W[1] : '#ffffff'); if (x % 9 === 4) p.line(x, t + d, x, t + d + 3, F[2]); }
-    return p.outline().spr(36, 34);
-  };
-  S.owFace = { open: face('open'), shut: face('shut'), angry: face('angry') };
-  const wing = broken => { const p = P(44, 58); p.ell(18, 18, 14, 15, F); [[10, 50, 5], [17, 54, 5], [24, 51, 5], [31, 44, 5], [36, 34, 5]].slice(0, broken ? 3 : 5).forEach(([x, y, w], i) => { p.line(18, 18, x, y, i % 2 ? F[1] : F[2], w + 3).line(18, 20, x, y, F[0]); }); p.ell(18, 15, 11, 10, W); return p.outline().spr(18, 12); };
-  S.owWing = wing(false); S.owWingB = wing(true);
-  let p = P(18, 14); p.ell(9, 5, 5, 4, R.gold).rect(3, 7, 3, 5, F[0]).rect(8, 8, 3, 5, F[0]).rect(13, 7, 3, 5, F[0]); S.owFoot = p.outline().spr(9, 4);
-  p = P(40, 30); [[2, 10], [4, 20], [12, 27]].forEach(([x, y], i) => p.line(36, 8, x + 4, y, i % 2 ? F[2] : F[1], 7).line(36, 8, x + 4, y, F[0])); S.owTail = p.outline().spr(36, 8);
-  p = P(40, 30); p.line(36, 8, 28, 13, F[1], 6); S.owTailCut = p.outline().spr(36, 8);
+    if (k === 'roar') p.poly([[33, 35], [45, 35], [39, 41]], R.ember[2]).poly([[34, 41], [44, 41], [39, 49]], '#7c2340').poly([[36, 45], [42, 45], [39, 50]], R.ember[1]); else p.poly([[35, 36], [43, 36], [39, 45]], R.ember[2]).poly([[39, 36], [43, 36], [39, 45]], R.ember[1]);
+    p.ell(16, 42, 3, 1.8, '#f7b0b8').ell(60, 42, 3, 1.8, '#f7b0b8');
+    for (let x = 11; x < 66; x++) { const t = 34 - Math.sqrt(Math.max(0, 1 - ((x - 38) / 28) ** 2)) * 20, d = 5 + Math.sin(x * .5) * 2; for (let y = t; y < t + d; y++) if (p.at(x, y)) p.set(x, y, y > t + d - 2 ? W[1] : '#ffffff'); }
+    return p.spr(38, 40);
+  });
+  p = P(18, 14); p.ell(9, 5, 5, 4, R.gold).rect(3, 7, 3, 5, F[0]).rect(8, 8, 3, 5, F[0]).rect(13, 7, 3, 5, F[0]); S.owFoot = p.spr(9, 4);
+  /* 부채처럼 겹친 꽁지깃 */
+  S.owFan = (p, x, y, L, n, a0, a1) => { for (const i of Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2))) { const a = lerp(a0, a1, i / (n - 1)), l = L - Math.abs(i - (n - 1) / 2) * 1.7, X = x - Math.cos(a) * l, Y = y + Math.sin(a) * l, at = k => [lerp(x, X, k), lerp(y, Y, k)]; p.tube([[x, y, 3.4], [...at(.6), 4.8], [X, Y, 3.8]], [F[0], F[1], i % 2 ? F[1] : F[2], F[2]]); if (L > 20) p.ell(X, Y, 3.4, 3.4, i % 2 ? F[2] : F[3]).ell(...at(.8), 3.6, 3.6, i % 2 ? F[1] : F[2]); p.line(...at(.2), ...at(.9), F[0]); } return p; };
+  S.owTail = S.owFan(P(48, 40), 42, 10, 35, 5, -.02, .82).spr(40, 10); S.owTailCut = S.owFan(P(48, 40), 42, 10, 12, 4, .05, .85).spr(40, 10);
   p = P(15, 15); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; p.line(7, 7, 7 + Math.cos(a) * 5.5, 7 + Math.sin(a) * 5.5, '#ffffff').set(7 + Math.cos(a + .35) * 4, 7 + Math.sin(a + .35) * 4, F[2]).set(7 + Math.cos(a - .35) * 4, 7 + Math.sin(a - .35) * 4, F[2]); } S.flake = p.outline(F[0]).spr(7, 7);
   p = P(16, 36); p.poly([[2, 2], [14, 2], [8, 34]], F[2]).poly([[8, 2], [14, 2], [8, 34]], F[1]).line(5, 4, 7, 24, '#ffffff'); S.icicle = p.outline().spr(8, 34);
 })();
 
-/* ── 마지막 몬스터: 온철고래 ── */
+/* 온철고래 */
 (() => {
   const N = R.night, B = R.belly;
-  const mini = (p, x, y, kind) => {
-    p.rect(x - 1, y - 6, 2, 6, R.bark[1]);
-    if (kind === 'pine') { p.poly([[x - 7, y - 4], [x + 7, y - 4], [x, y - 20]], R.pine[2]).poly([[x - 4, y - 13], [x + 4, y - 13], [x, y - 20]], '#ffffff'); }
-    else if (kind === 'palm') { p.rect(x - 1, y - 13, 2, 12, R.wood[2]); [[-8, -10], [8, -10], [-6, -16], [6, -16]].forEach(([a, b]) => p.line(x, y - 13, x + a, y + b, R.leaf[2], 3)); }
-    else p.ell(x, y - 11, 8, 7, kind === 'cherry' ? R.cherry : R.maple);
+  /* 등에 자라는 네 계절의 나무 */
+  const plant = (p, x, y, kind) => {
+    if (kind === 'pine') { p.rect(x - 1, y - 4, 2, 5, R.bark[1]); [[8, 4, 9], [14, 9, 8], [20, 14, 6]].forEach(([a, b, w]) => p.poly([[x - w, y - b + 1], [x + w, y - b + 1], [x, y - a - 3]], R.pine).line(x - w * .5, y - a + 2, x, y - a - 3, '#ffffff', 2)); }
+    else if (kind === 'palm') { p.line(x - 1, y, x + 1, y - 13, R.wood[1], 2.4).line(x - 1, y, x + 1, y - 13, R.wood[2], 1); for (const [a, b, c, d] of [[-7, -17, -11, -11], [-5, -12, -8, -6], [8, -17, 12, -11], [6, -12, 9, -6], [1, -20, -3, -22]]) p.line(x + 1, y - 14, x + a, y + b, R.moss[2], 3).line(x + a, y + b, x + c, y + d, R.moss[1], 2.2); p.ell(x + 1, y - 13, 2, 2, R.nut); }
+    else { const r = kind === 'cherry' ? R.cherry : R.maple; p.rect(x - 1, y - 6, 3, 7, R.bark[1]).ell(x - 5, y - 9, 5, 4.4, r).ell(x + 6, y - 9, 5, 4.4, r).ell(x, y - 13, 7.5, 6.5, r); for (const [a, b] of [[-3, -15], [3, -12], [-6, -9], [6, -8]]) p.set(x + a, y + b, kind === 'cherry' ? '#fff' : '#fff3c0'); }
   };
-  const body = () => {
-    const p = P(172, 104);
-    p.poly([[2, 42], [52, 30], [52, 84], [8, 60]], N[1]).poly([[4, 52], [52, 62], [52, 84], [8, 60]], N[0]); p.ell(88, 57, 70, 34, N);
-    p.ell(100, 74, 52, 20, B, (x, y) => p.at(x, y) && y > 62); for (let k = 0; k < 6; k++) p.line(66 + k * 11, 68 + Math.abs(k - 3), 74 + k * 12, 88 - Math.abs(k - 3) * 2, B[1]);
-    const r = seeded(9); for (let i = 0; i < 40; i++) { const x = 14 + r() * 130, y = 32 + r() * 28; if (N.includes(p.at(x, y))) p.set(x, y, r() < .3 ? '#ffe9a8' : '#a9bff0'); }
-    for (let x = 34; x < 118; x++) { const t = 57 - Math.sqrt(Math.max(0, 1 - ((x - 88) / 70) ** 2)) * 34, d = 6 + Math.sin(x * .6) * 1.6; for (let y = t - 1; y < t + d; y++) p.set(x, y, y < t + 1 ? R.leaf[3] : y > t + d - 2 ? R.leaf[0] : R.leaf[2]); }
-    mini(p, 44, 32, 'cherry'); mini(p, 65, 28, 'palm'); mini(p, 86, 28, 'maple'); mini(p, 106, 29, 'pine');
-    return p.outline().spr(82, 92);
-  };
-  S.whBody = body();
-  const face = st => { const p = P(48, 34); if (st === 'shut') p.line(10, 12, 16, 15, INK, 2).line(16, 15, 24, 12, INK, 2); else { p.ell(17, 13, 5.6, 6.4, INK).ell(15, 10.5, 2, 2, '#fff').set(19, 16, '#fff'); if (st === 'angry') p.line(8, 4, 24, 9, N[0], 3); } p.ell(9, 22, 4, 2, '#f79a94').line(18, 26, 34, 26, N[0], 1).line(34, 26, 44, 22, N[0], 1); return p.spr(17, 13); };
-  S.whFace = { open: face('open'), shut: face('shut'), angry: face('angry') };
-  const fin = br => { const p = P(50, 38); p.poly([[44, 4], [48, 14], [br ? 26 : 4, br ? 24 : 34], [br ? 24 : 10, 16]], N).line(44, 8, br ? 28 : 10, br ? 20 : 28, N[0]); return p.outline().spr(43, 9); };
-  S.whFin = fin(false); S.whFinB = fin(true);
-  let p = P(62, 62); p.poly([[60, 28], [60, 40], [30, 34], [6, 58], [12, 32], [2, 6], [30, 24]], R.night).line(56, 33, 14, 14, N[0]).line(56, 35, 14, 48, N[0]); [[14, 14, R.cherry[2]], [10, 26, R.aqua[2]], [12, 42, R.maple[2]], [16, 48, '#ffffff']].forEach(([x, y, c]) => p.flower(x, y, c)); S.whTail = p.outline().spr(58, 34);
-  p = P(62, 62); p.poly([[60, 28], [60, 40], [40, 36], [40, 28]], N); S.whTailCut = p.outline().spr(58, 34);
+  const low = x => 65 + (160 - x) ** 2 * .0023;
+  let p = P(176, 112); p.tube([[8, 58, 5.5], [22, 59, 8.5], [40, 62, 16], [60, 66, 26], [84, 69, 33], [110, 70, 34], [132, 72, 28], [146, 74, 20]], N); const skin = (x, y) => N.includes(p.at(x, y)), r = seeded(9);
+  for (let i = 0; i < 46; i++) { const x = 20 + r() * 124, y = 42 + r() * 36; if (skin(x, y)) p.set(x, y, r() < .3 ? '#ffe9a8' : '#a9bff0'); }
+  p.ell(108, 82, 60, 24, B, (x, y) => skin(x, y) && y > low(x) + 12); for (let k = 1; k < 5; k++) for (let x = 82 + k * 5; x < 156 - k * 5; x++) { const y = low(x) + 12 + k * 5 - Math.abs(x - 122) * .02; if (B.includes(p.at(x, y))) p.set(x, y, k < 4 ? B[1] : B[0]); }
+  for (let x = 38; x < 122; x++) { let t = 0; while (t < 112 && !p.at(x, t)) t++; const e = Math.min(1, (x - 36) / 10, (124 - x) / 10), d = (6.5 + Math.sin(x * .6) * 1.8) * e; for (let y = t - 1; y < t + d; y++) p.set(x, y, y < t + 1 ? R.leaf[3] : y > t + d - 2 ? R.leaf[0] : R.leaf[2]); }
+  const top = x => { let t = 0; while (!R.leaf.includes(p.at(x, t)) && t < 111) t++; return t + 1; }, spots = [[48, 'cherry'], [69, 'palm'], [90, 'maple'], [110, 'pine']].map(([x, k]) => [x, top(x), k]); spots.forEach(([x, y, k]) => plant(p, x, y, k)); for (const [x, c] of [[57, '#fff'], [79, '#ffd0de'], [100, '#ffd166'], [119, '#fff']]) p.flower(x, top(x) + 1, c, c === '#ffd166' ? '#fff' : '#ffd84f');
+  S.whBody = p.spr(86, 104);
+  S.whFace = moods(k => {
+    const p = P(56, 44); p.ell(10, 25, 4.2, 2.2, '#f79a94');
+    if (k === 'shut') p.line(11, 14, 16, 18, INK, 2).line(16, 18, 21, 18, INK, 2).line(21, 18, 26, 14, INK, 2); else if (k === 'ouch') p.line(13, 9, 22, 15, INK, 2).line(22, 15, 13, 21, INK, 2); else if (k === 'dizzy') for (let a = 0; a < 13; a += .06) p.set(18 + Math.cos(a) * a * .52, 15 + Math.sin(a) * a * .52, INK);
+    else { p.ell(18, 15, 5.8, 6.6, INK).ell(16, 12, 2.2, 2.2, '#fff').set(20, 18, '#fff').set(21, 18, '#fff'); if (k === 'weak') lidded(p, 18, 15, 5.8, 6.6, i => -.5 - i * .2, N[2], N[0]); if (k === 'angry' || k === 'roar') p.line(9, 5, 25, 11, N[0], 3); }
+    if (k === 'roar') p.poly([[20, 29], [34, 25], [48, 22], [48, 28], [38, 35], [28, 36]], '#7c2340').poly([[26, 33], [36, 30], [42, 31], [34, 36]], '#f07a86'); else if (k === 'ouch' || k === 'weak' || k === 'dizzy') p.line(20, 32, 30, 29, N[0], 1.6).line(30, 29, 40, 30, N[0], 1.6).line(40, 30, 48, 27, N[0], 1.6); else p.line(17, 27, 21, 31, N[0], 1.6).line(21, 31, 34, 30, N[0], 1.6).line(34, 30, 48, 25, N[0], 1.6);
+    return p.spr(18, 15);
+  });
+  const fin = (r, br) => { const p = P(60, 50); p.tube(br ? [[50, 9, 8], [38, 17, 8.5], [28, 24, 6.5]] : [[50, 9, 8], [38, 17, 9], [24, 28, 8], [12, 38, 5], [5, 44, 2]], r); if (br) p.cut((x, y) => x + y * .35 < 33 + [0, 3, 1, 4, 2][y % 5]); else for (let i = 0; i < 4; i++) p.line(40 - i * 8, 15 + i * 7, 30 - i * 7, 26 + i * 5, r[0]); return p.spr(50, 9); };
+  S.whFin = fin(N, 0); S.whFinB = fin(N, 1); const D = ['#1d2449', '#27305e', '#33447f', '#4a62a6']; S.whFinF = fin(D, 0); S.whFinFB = fin(D, 1);
+  const fluke = p => { p.tube([[60, 40, 6], [46, 34, 9], [28, 20, 9.5], [14, 8, 5], [7, 3, 1.6]], N).tube([[60, 40, 6], [46, 46, 9], [30, 58, 9], [17, 69, 4.6], [11, 74, 1.6]], N).tube([[62, 40, 6], [48, 40, 8]], N).line(56, 38, 22, 14, N[0]).line(56, 42, 25, 64, N[0]); [[26, 17, R.cherry[2]], [36, 28, R.aqua[2]], [28, 58, R.maple[2]], [38, 50, '#ffffff'], [17, 9, '#ffffff'], [19, 67, R.cherry[2]]].forEach(([x, y, c]) => p.flower(x, y, c)); return p; };
+  S.whTail = fluke(P(68, 80)).spr(62, 40); p = P(68, 80); p.tube([[62, 40, 6], [50, 40, 6.5]], N).ell(47, 40, 2.6, 6, B[1]).ell(47, 40, 1.4, 3.6, B[3]); S.whTailCut = p.spr(62, 40); S.whFluke = fluke;
   p = P(24, 30); p.blit(shard(14, 26), 4, 1).blit(shard(8, 14), 0, 13); S.whHorn = p.spr(12, 28);
   p = P(24, 14); p.poly([[2, 13], [22, 13], [18, 6], [13, 9], [8, 5]], R.crystal[1]); S.whHornB = p.outline('#3d1f70').spr(12, 13);
   S.petal = ['#ffb3cd', '#ff8fb4', '#ffdce8'].map(c => { const q = P(9, 8); q.ell(4.5, 4, 3.4, 2.4, c).set(3, 3, '#fff'); return q.outline().spr(4, 4); });
   S.leafs = [R.maple, R.yellowleaf].map(r => { const q = P(12, 10); q.ell(6, 5, 4.6, 3, r).line(2, 5, 10, 5, r[0]); return q.outline().spr(6, 5); });
+})();
+
+S.knife = P(12, 7).poly([[0, 3], [7, 1], [8, 5], [3, 5.4]], '#dfe8f5').line(1, 3, 7, 1.4, '#ffffff').rect(7, 1, 1, 5, R.gold[2]).rect(8, 2, 3, 3, R.bark[1]).outline().spr(9, 3);
+/* 잘려서 땅에 떨어진 꼬리. 단면이 오른쪽에 보인다 */
+S.tailDrop = (() => {
+  const B = R.peach, F = R.frost, o = {}; let p = P(46, 32); p.tube([[37, 21, 8], [26, 22, 6.6], [15, 23, 4.4], [5, 24, 1.8]], B).ell(38, 21, 3.4, 7.4, R.pink[1]).ell(38, 21, 2.2, 5.2, R.pink[2]).ell(38, 21, 1, 2.2, '#fff').line(13, 20, 12, 10, R.leaf[1]).ell(7, 8, 5, 3, R.leaf).ell(18, 7, 5.2, 3, R.leaf).line(4, 8, 11, 9, R.leaf[1]).line(14, 8, 21, 7, R.leaf[1]); o.snail = p.outline().spr(23, 27);
+  p = P(46, 34); for (let a = 0; a < 8.4; a += .04) { const r = 11 - a * 1.15; p.ell(15 + Math.cos(a + .6) * r, 15 + Math.sin(a + .6) * r, 2, 2, R.leaf[a > 4 ? 2 : 1]); } p.tube([[22, 23, 2.8], [30, 27, 3.4], [39, 27, 4]], R.moss).ell(40, 27, 2, 4, R.leaf[3]).ell(40, 27, .9, 1.8, '#fff').ell(7, 5, 4.6, 2.8, R.leaf).line(4, 5, 10, 5, R.leaf[1]); o.turtle = p.outline().spr(22, 26);
+  p = P(46, 38); S.hgLeaf(p, 19, 18, 1.15); p.line(19, 18, 40, 22, R.maple[0], 3).line(24, 19, 38, 21, R.maple[1]).ell(40, 22.5, 1.8, 2.6, R.maple[3]); o.hedge = p.outline().spr(22, 26);
+  p = S.owFan(P(50, 38), 43, 19, 37, 5, -.4, .4); p.ell(43, 19, 2.4, 4.4, R.snow[1]).ell(43, 19, 1.2, 2.2, '#fff'); o.owl = p.outline().spr(24, 27);
+  p = P(76, 82); S.whFluke(p); p.tube([[60, 40, 6], [68, 40, 6.5]], R.night).ell(69, 40, 2.8, 6, R.belly[1]).ell(69, 40, 1.5, 3.6, R.belly[3]); o.whale = p.outline().spr(38, 62); return o;
 })();
 
 /* ── 무기 ── 갈래(line)마다 모양이 다르다 */
@@ -382,8 +408,8 @@ const LINE = {
   base: { r: R.wood, a: R.leather }, iron: { r: R.iron, a: R.leather }, steel: { r: ['#3d4a78', '#6577a8', '#9db0d6', '#e6f0ff'], a: R.red },
   snail: { r: R.pink, a: R.leaf }, turtle: { r: R.melon, a: R.red }, hedge: { r: R.burr, a: R.nut }, ember: { r: R.ember, a: R.iron }, owl: { r: R.frost, a: R.snow }, whale: { r: R.night, a: R.gold },
 };
-S.weapon = (type, line) => {
-  const id = type + line; if (S.weapon.c[id]) return S.weapon.c[id];
+S.weapon = (type, line, pull = 0) => {
+  const id = type + line + (pull || ''); if (S.weapon.c[id]) return S.weapon.c[id];
   const { r, a } = LINE[line]; let p;
   if (type === 'sword') {
     p = P(13, 32); p.poly([[6.5, 0], [10, 5], [9, 22], [4, 22], [3, 5]], r[2]).poly([[6.5, 0], [10, 5], [9, 22], [6.5, 22]], r[1]).line(5, 5, 5, 19, r[3]);
@@ -401,9 +427,10 @@ S.weapon = (type, line) => {
     else { p.rect(3, 3, 26, 15, r[2]).rect(3, 13, 26, 5, r[1]).rect(3, 3, 26, 2, r[3]).rect(8, 3, 3, 15, a[2]).rect(21, 3, 3, 15, a[2]); if (line === 'ember') p.ell(16, 11, 4, 5, R.ember[3]); if (line === 'whale') [[5, R.cherry], [14, R.aqua], [17, R.maple], [26, R.snow]].forEach(([x, k]) => p.rect(x, 8, 2, 4, k[2])); }
     p.outline(); p = p.spr(16, 34);
   } else {
-    p = P(16, 38); for (let t = -1; t <= 1; t += .02) { const x = 3 + Math.cos(t * 1.45) * 9, y = 19 + t * 17; p.ell(x, y, 1.9, 1.6, Math.abs(t) < .25 ? a[1] : t < 0 ? r[2] : r[1]); } p.line(4, 2, 4, 36, '#e9e4f2');
-    if (line === 'snail') p.flower(10, 9, '#fff').flower(10, 29, '#ff8fb4'); if (line === 'turtle') p.ell(6, 3, 2.6, 2, R.leaf).ell(6, 35, 2.6, 2, R.leaf); if (line === 'hedge') [8, 14, 24, 30].forEach(y => p.line(12, y, 15, y, '#fff2c4')); if (line === 'owl') p.ell(7, 4, 3, 2.4, R.snow).ell(7, 34, 3, 2.4, R.snow); if (line === 'ember') p.ell(12, 19, 2.4, 3, R.ember[3]);
-    if (line === 'whale') p.flower(9, 8, R.cherry[2]).flower(9, 30, '#fff').set(12, 14, R.aqua[2]).set(12, 24, R.maple[2]); p.outline(); p = p.spr(9, 19);
+    /* pull: 시위를 당긴 정도 */
+    const o = Math.ceil(pull * 2.5); p = P(16 + o, 38); for (let t = -1; t <= 1; t += .02) { const x = 3 + o + Math.cos(t * 1.45) * 9, y = 19 + t * 17; p.ell(x, y, 1.9, 1.6, Math.abs(t) < .25 ? a[1] : t < 0 ? r[2] : r[1]); } p.line(4 + o, 2, 4 + o - pull * 2.5, 19, '#e9e4f2').line(4 + o - pull * 2.5, 19, 4 + o, 36, '#e9e4f2');
+    if (line === 'snail') p.flower(10 + o, 9, '#fff').flower(10 + o, 29, '#ff8fb4'); if (line === 'turtle') p.ell(6 + o, 3, 2.6, 2, R.leaf).ell(6 + o, 35, 2.6, 2, R.leaf); if (line === 'hedge') [8, 14, 24, 30].forEach(y => p.line(12 + o, y, 15 + o, y, '#fff2c4')); if (line === 'owl') p.ell(7 + o, 4, 3, 2.4, R.snow).ell(7 + o, 34, 3, 2.4, R.snow); if (line === 'ember') p.ell(12 + o, 19, 2.4, 3, R.ember[3]);
+    if (line === 'whale') p.flower(9 + o, 8, R.cherry[2]).flower(9 + o, 30, '#fff').set(12 + o, 14, R.aqua[2]).set(12 + o, 24, R.maple[2]); p.outline(); p = p.spr(9 + o, 19);
   }
   return S.weapon.c[id] = p;
 };

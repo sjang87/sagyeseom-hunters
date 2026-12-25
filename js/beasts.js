@@ -31,7 +31,10 @@ function doEv(e) {
     case 'R': { const x = N(1), y = N(2), far = N(3), lv = G.stat.S('ear'); Snd.play('roar'); quake(6); fx({ k: 'ring', x, y: y - 20, s: far, life: 26, c: '#fff' }); fx({ k: 'ring', x, y: y - 20, s: far * .7, life: 20, c: '#ffd166' }); if (gdist({ x, y }, h) < far && lv < 2 && !h.inv && ['', 'atk', 'charge', 'draw', 'drink', 'whet', 'gather', 'shoot'].includes(h.act)) { h.fin = null; h.start('cover', lv ? 24 : 50, { kx: 0, ky: 0 }); word(h.x, h.y - 36, '으악!', '#fff'); } break; }
     case 'F': fxEv(e[1], N(2), N(3), e[4]); break;
     case 'B': { const m = uidMon(e[1]); if (!m || !MON[m.kind].parts[e[2]]) break; m.brk[e[2]] = 1; const c = circles(m).find(q => q[0] === e[2]) || [0, m.x, m.y - 30]; Snd.play('break'); freeze(9); if (!Net.on) G.slow = 14; quake(8); G.white = .25; burst(c[1], c[2] + 14, 40, R.crystal.concat('#fff'), 4.4, { z: 14, up: 1.6, life: 46 }); word(c[1], c[2] - 26, MON[m.kind].parts[e[2]].n + ' 결정 부수기!', '#e6b8ff', 1); const dr = MON[m.kind].parts[e[2]].drop; if (dr) { G.breaks.push([m.kind, dr]); if (Math.random() < .5) G.shines.push({ k: 'drop', id: dr, x: c[1] + rnd(-20, 20), y: m.y + rnd(8, 20), t: 0 }); } break; }
-    case 'C': { const m = uidMon(e[1]); if (!m) break; m.sev = true; const x = N(2), y = N(3); Snd.play('cutoff'); freeze(11); if (!Net.on) G.slow = 18; quake(9); G.white = .3; burst(x, y, 26, R.crystal.concat('#fff', '#ffe9a0'), 3.6); word(x, y - 34, '꼬리 자르기!', '#ffe45e', 1); G.shines.push({ k: 'tail', id: Object.values(MON[m.kind].parts).find(p => p.cut).cut, spr: { snail: S.snTailDrop, turtle: S.ttTail, hedge: S.hgTail, owl: S.owTail, whale: S.whTail }[m.kind], x, y: y + 4, t: 0, vz: 3.4, z: 8 }); break; }
+    case 'C': {
+      const m = uidMon(e[1]); if (!m) break; m.sev = true; const c = MON[m.kind].parts.tail.c[0], x = m.x + m.face * c[0] * m.scale, z = m.z - c[1] * m.scale; Snd.play('cutoff'); freeze(11); if (!Net.on) G.slow = 18; quake(9); G.white = .3; burst(x, m.y - z, 26, R.crystal.concat('#fff', '#ffe9a0'), 3.6); word(x, m.y - z - 34, '꼬리 자르기!', '#ffe45e', 1);
+      const [tx, ty] = Number.isFinite(e[4]) && Number.isFinite(e[5]) ? [N(4), N(5)] : tailSpot(m); addTail({ uid: m.uid, kind: m.kind, x: tx, y: ty, x0: x, y0: m.y, z0: z, f: m.face, s: r2(m.scale), t: 0 }); break;
+    }
     case 'D': { const m = uidMon(e[1]); if (!m) break; m.st = 'dead'; m.eye = 'shut'; m.nc = 1; m.cv = e[2] === 'nap' ? 0 : 3; m.touch = m.beam = null; Snd.play('break'); Snd.play('boom'); freeze(16); G.slow = 46; G.white = .6; quake(12); for (let i = 0; i < 3; i++) setTimeout(() => burst(m.x + rnd(-30, 30), m.y - 6, 34, R.crystal.concat('#fff'), 4.6, { z: rnd(10, 46), up: 1.5, life: 60 }), i * 130); word(m.x, m.y - 94, e[2] === 'nap' ? '새근새근…' : '진정했다!', '#fff', 1); if (window.onMonDown) onMonDown(m, e[2]); break; }
     case 'M': UI.beastNote(e[1], e[2]); break;
     case 'Z': { const m = uidMon(e[1]); if (m) word(m.x, m.y - 96, '화났다!', '#ff7a4d', 1); Snd.play('warn'); break; }
@@ -63,8 +66,37 @@ function updHaz() {
   for (const w of G.tides) { w.x += w.dir * w.sp; w.go += w.sp; if (!w.hit && Math.abs(h.x - w.x) < 10) { w.hit = 1; if (Math.abs(h.y - w.gy) > w.gh / 2) hitMe(w.dmg, 1, w.x - w.dir * 20, h.y, 'wet'); } if (G.t % 2 === 0) fx({ x: w.x, y: rnd(w.y0, w.y1), z: rnd(4, 26), vx: w.dir * 1.5, vz: 1, g: .1, c: pick(['#fff', '#a9f0ea']), life: 16 }); } G.tides = G.tides.filter(w => w.go < w.len);
   for (const o of G.objs) { o.t++; if ((o.k === 'keg' || o.k === 'bigkeg') && o.own && o.t > 420) detonate(o, 1); if (o.dead && o.back && --o.back <= 0) { o.dead = 0; o.back = 0; o.t = 0; } if (Net.host && !o.dead && (o.k === 'vtrap' || o.k === 'ztrap') && o.t > 26) for (const m of G.mons) if (m.st !== 'dead' && m.st !== 'trap' && m.st !== 'zap' && m.z < 8 && m.kind !== 'whale' && Math.hypot(m.x - o.x, (m.y - o.y) * FLAT) < 27) { o.dead = 1; Net.ev(['ox', o.id]); const z = o.k === 'ztrap', d = Math.round((z ? 420 : 500) / (1 + m.nTrap++ * .4)); m.ball(0); m.knock(z ? 'zap' : 'trap', d); m.x = lerp(m.x, o.x, .7); m.y = lerp(m.y, o.y, .7); cast('F', z ? 'zap' : 'trap', o.x, o.y, 0); break; } }
   G.objs = G.objs.filter(o => !o.dead || o.back);
-  for (const s of G.shines) { s.t++; if (s.vz !== undefined) { s.z = Math.max(0, s.z + s.vz); s.vz -= .2; if (s.z <= 0) s.vz = 0; } if (s.t > 20 && Math.hypot(h.x - s.x, h.y - s.y) < 14 && h.act !== 'down') { if (s.k === 'slice') { s.t = 1e9; heal(12); } if (s.k === 'drop') { s.t = 1e9; pickup(s.id, 1, s.x, s.y); } } } G.shines = G.shines.filter(s => s.t < 9000);
+  for (const s of G.shines) { s.t++; if (s.vz !== undefined) { s.z = Math.max(0, s.z + s.vz); s.vz -= .2; if (s.z <= 0) s.vz = 0; } if (s.t > 20 && Math.hypot(h.x - s.x, h.y - s.y) < 14 && h.act !== 'down') { if (s.k === 'slice') { s.t = 1e9; heal(12); } if (s.k === 'drop') { s.t = 1e9; pickup(s.id, 1, s.x, s.y); } } } G.shines = G.shines.filter(s => s.t < 9000); updTails();
 }
+
+/* ── 잘린 꼬리 ── 날아가 땅에 떨어진 뒤, 의뢰가 끝날 때까지 그 자리에 남는다. 갈무리는 각자 자기 몫으로 두 번 */
+const TAILN = 2, TAILF = 46, tailGot = new Map(), tailKey = t => [t.uid, t.kind, Math.round(t.x), Math.round(t.y)].join();
+const isMon = k => typeof k === 'string' && Object.hasOwn(MON, k);
+/* 몬스터에게 가려지지 않는, 뒤쪽 앞자리에 떨어뜨린다 */
+function tailSpot(m) {
+  const F = G.field, far = (Math.abs(MON[m.kind].parts.tail.c[0][0]) + 15) * m.scale; let b = null, bs = -1e9;
+  for (const [k, w] of [[1, 9], [1.35, 6], [.6, 4], [1.8, 0], [-1, -8], [-1.4, -10], [0, -12]]) for (const dy of [20, 30, 12, 44, 2, -14, -34]) {
+    const x = Math.round(m.x - m.face * far * k), y = Math.round(m.y + dy); if (!F.free(x, y, 14) || !sees(m, { x, y })) continue;
+    let v = w - Math.abs(dy - 22) * .3; for (const n of F.nodes) if (n.n > 0 && Math.hypot(n.x - x, n.y - y) < 40) v -= 9; for (const t of G.tails) if (Math.hypot(t.x - x, t.y - y) < 50) v -= 12; if (F.box && Math.hypot(F.box.x - x, F.box.y - y) < 60) v -= 20; for (const p of F.props) if (p.y > y && p.y - p.s.height < y + 4 && Math.abs(p.x - x) < p.s.width / 2 + 18) v -= 14; /* 나무 뒤는 피한다 */ if (v > bs) { bs = v; b = [x, y]; }
+  }
+  return b || [Math.round(m.x), Math.round(m.y + 4)];
+}
+function addTail(o) { const t = { x0: o.x, y0: o.y, z0: 0, out: 0, ...o }; t.n = TAILN - (tailGot.get(tailKey(t)) || 0); G.tails = G.tails.filter(q => q.uid !== t.uid); G.tails.push(t); }
+/* 지금 위치와 높이와 기울기 */
+function tailAt(t) {
+  if (t.t < TAILF) { const k = t.t / TAILF; return [lerp(t.x0, t.x, k), lerp(t.y0, t.y, k), t.z0 * (1 - k) + Math.sin(k * Math.PI) * 54, -(1 - k) * TAU * t.f * (t.kind === 'whale' ? 1 : 2)]; }
+  const k = t.t - TAILF, z = k < 15 ? Math.sin(k / 15 * Math.PI) * 11 : k < 24 ? Math.sin((k - 15) / 9 * Math.PI) * 4 : 0; return [t.x, t.y, z, k > 24 && k < 200 ? Math.sin(k * .55) * .13 * (1 - k / 200) : 0];
+}
+function updTails() {
+  for (const t of G.tails) {
+    t.t++; if (t.out > 0) t.out--; if (t.t < TAILF && t.t % 2 === 0) { const [x, y, z] = tailAt(t); fx({ x: x + rnd(-8, 8), y, z: z + 8, vz: .3, life: 22, c: pick(R.crystal.concat('#fff')) }); }
+    if (t.t === TAILF) { Snd.play('land'); quake(t.kind === 'whale' ? 6 : 3); dust(t.x, t.y, 12); fx({ k: 'ring', x: t.x, y: t.y, s: 30, life: 16, c: '#fff' }); } if (t.t === TAILF + 15) { Snd.play('step'); dust(t.x, t.y, 5); }
+    if (t.n > 0 && t.t > TAILF && t.t % 26 === 0) fx({ k: 'plus', x: t.x + rnd(-16, 16), y: t.y, z: rnd(4, 20), vz: .25, life: 26, c: pick(['#fff', '#ffe45e', '#e6b8ff']) });
+  }
+}
+/* 첫 번째는 꼭 꼬리, 두 번째는 여러 가지 */
+function tailLoot(t) { const c = MON[t.kind].carve, id = MON[t.kind].parts.tail.cut; return t.n >= TAILN ? id : roll1([[id, 52], [c[0][0], 18], [c[1][0], 24], [c[c.length - 1][0], 6]]); }
+function carveTail(t, h) { if (t.n <= 0) return; const id = tailLoot(t); t.n--; tailGot.set(tailKey(t), TAILN - t.n); pickup(id, 1, t.x, t.y - 6); if (ITEM[id].r > 4) rare(h); if (!t.n) { t.out = 46; dust(t.x, t.y, 10); burst(t.x, t.y, 14, R.crystal.concat('#fff'), 1.6, { z: 6 }); } }
 function landLob(l) {
   const { x1: x, y1: y } = l, h = G.me; if (l.r > 0 && l.k !== 'melon' && inShape('c', x, y, l.r, 0, 0, h.x, h.y)) hitMe(l.dmg, l.kind, x, y, l.bad);
   if (l.k === 'slime') { G.areas.push({ k: 'slime', x, y, r: 21, life: 330, t: 0 }); Snd.play('pop'); burst(x, y, 8, R.leaf, 1.6); } if (l.k === 'melon') { G.areas.push({ k: 'melon', x, y, r: 34, life: 52, t: 0, dmg: l.dmg }); G.tele.push({ s: 'c', x, y, a: 34, b: 0, c: 0, d: 52, t: 0 }); Snd.play('land'); dust(x, y, 4); }
@@ -76,12 +108,7 @@ function landLob(l) {
 
 /* 언덕이나 물 너머에 있으면 길을 돌아간다 */
 const sees = (m, t) => { const n = Math.ceil(Math.hypot(t.x - m.x, t.y - m.y) / 12); for (let i = 1; i < n; i++) if (G.field.at(lerp(m.x, t.x, i / n), lerp(m.y, t.y, i / n)) < -3) return false; return true; };
-function* detour(m) {
-  const F = G.field, s = Math.random() < .5 ? 1.25 : -1.25; for (let i = 0; i < 300; i++) {
-    const t = m.tg(); if (i % 12 === 0 && sees(m, t)) return; const a = F.roomAt(m.x, m.y), b = F.roomAt(t.x, t.y), to = a === b ? null : F.route(a, b).find((p, k, W) => gdist(p, m) > 34 && !(W[k + 1] && gdist(W[k + 1], m) < gdist(p, W[k + 1]))) || t;
-    if (to) m.look(to); if (m.go(to ? gang(m, to) : gang(m, t) + s * (i < 150 ? 1 : -1), MON[m.kind].spd * 1.7 * m.sp) && a !== b) m.go(gang(m, t) + s, 1); yield;
-  }
-}
+function* detour(m) { for (let i = 0; i < 300; i++) { const t = m.tg(); if (i % 12 === 0 && (sees(m, t) || (i && m.end))) return; m.stride(t, MON[m.kind].spd * 1.7 * m.sp); m.look(m.wp || t); yield; } }
 
 /* ── 몬스터 하나 ── */
 let monUid = 1;
@@ -95,7 +122,19 @@ class Beast {
   pose(o = {}) { for (const k of POSE) if (k !== 'md' && k !== 'sp') this.pt[k] = o[k] || 0; }
   ball(v) { if (this.p.md !== v) { this.p.md = this.pt.md = v; this.p.sp = 0; this.spv = 0; if (!v) this.touch = null; } }
   look(t) { if (Math.abs(t.x - this.x) > 7) this.face = t.x > this.x ? 1 : -1; }
-  go(a, v) { const ox = this.x, oy = this.y, b = G.field.move(this, Math.cos(a) * v, Math.sin(a) * v / FLAT, MON[this.kind].rad); this.walk += Math.hypot(this.x - ox, this.y - oy) * .16; return b; }
+  /* 뛰다가 벽 틈에 끼었으면 가까운 넓은 곳으로 미끄러져 나온다 */
+  slip(p, v) { const d = Math.hypot(p.x - this.x, p.y - this.y) || 1, s = Math.min(d, Math.max(1.2, v)); this.x += (p.x - this.x) / d * s; this.y += (p.y - this.y) / d * s; this.walk += s * .16; }
+  go(a, v) {
+    const F = G.field, r = MON[this.kind].rad, ox = this.x, oy = this.y; if (!F.free(ox, oy, r)) { const i = F.cell(this, r); if (i >= 0) { this.slip(F.spot(i), v); return false; } }
+    const b = F.move(this, Math.cos(a) * v, Math.sin(a) * v / FLAT, r); this.walk += Math.hypot(this.x - ox, this.y - oy) * .16; return b;
+  }
+  /* t 쪽으로 걷는다. 곧장 갈 수 없으면 길을 찾아 돌아간다 */
+  stride(t, v) {
+    if (!(this.wpT > this.t) || (this.wp && gdist(this, this.wp) < 6)) {
+      const F = G.field, r = MON[this.kind].rad, i = F.cell(this, r), p = i >= 0 && F.spot(i), still = this.wpT === this.t && Math.hypot(this.x - this.ox, this.y - this.oy) < 3; this.ox = this.x; this.oy = this.y; this.wpT = this.t + 12; this.wp = F.clear(this, t, r, 44) && sees(this, t) ? null : F.way(this, t, r); this.esc = still ? this.wp || t : p && !F.clear(this, p, r) ? p : null; /* 좁은 목에 걸려 제자리면 그대로 비집고 지나간다 */ this.end = i >= 0 && gdist(this, F.spot(F.cell(t, r))) < 18;
+    }
+    if (this.esc) this.slip(this.esc, v); else this.go(gang(this, this.wp || t), v);
+  }
   reach(tx, ty, max) { const d = Math.hypot(tx - this.x, ty - this.y), n = Math.ceil(Math.min(d, max) / 6); let x = this.x, y = this.y; for (let i = 1; i <= n; i++) { const k = Math.min(max, d) / (d || 1) * i / n, a = this.x + (tx - this.x) * k, b = this.y + (ty - this.y) * k; if (!G.field.free(a, b, 15)) break; x = a; y = b; } return [x, y]; }
   foes() { const o = []; if (G.me && G.me.act !== 'down' && !G.over) o.push(G.me); for (const p of G.pals.values()) if (p.map === G.me.map && !p.down) o.push(p); return o; }
   tg() { if (this.tgt && (this.tgt.act === 'down' || this.tgt.down || (this.tgt !== G.me && this.tgt !== G.bean && !G.pals.has(this.tgt.id)))) this.tgt = null; return this.tgt || this.choose() || { x: this.x + this.face * 60, y: this.y }; }
@@ -104,11 +143,13 @@ class Beast {
     if (this.st === 'dead') return; this.act = null; this.touch = null; this.beam = null; this.fade = 1; if (this.z > 6) this.z = Math.min(this.z, 30); this.st = st; this.sT = Math.round(d); this.pose(); if (st !== 'flinch') this.ball(0); this.eye = ['stun', 'sleep', 'zap', 'dizzy'].includes(st) ? 'shut' : st === 'blind' ? 'shut' : 'open'; this.cool = 26; if (st === 'down') this.rode = 0;
   }
   die(how) { if (this.st === 'dead') return; this.act = null; this.ball(0); this.pose({ hy: 5, hr: .12 }); this.hp = 0; this.rage = this.tired = this.pois = 0; this.z = 0; this.fade = 1; this.st = 'dead'; this.eye = 'shut'; cast('D', this.uid, how || 'calm'); }
+  ridden() { const h = G.me; if (h && h.act === 'ride' && h.rm === this) return true; for (const p of G.pals.values()) if (p.act === 'ride' && p.map === G.me.map && Math.hypot(p.x - this.x, p.y - this.y) < 60) return true; return false; }
   /* 모두의 화면에서 매 순간 */
   animate() {
     const vx = clamp(this.x - (this.lx ?? this.x), -6, 6), vy = clamp(this.y - (this.ly ?? this.y), -6, 6); this.vx = (this.vx || 0) + (vx - (this.vx || 0)) * .25; this.vy = (this.vy || 0) + (vy - (this.vy || 0)) * .25; this.lx = this.x; this.ly = this.y;
     this.t++; if (this.flash > 0) this.flash--; for (const k of POSE) if (k !== 'sp' && k !== 'md') this.p[k] += (this.pt[k] - this.p[k]) * .24; if (this.p.md > .5) this.p.sp += this.spv;
-    const tl = this.st === 'down' ? -.62 + Math.sin(this.t * .35) * .07 : this.st === 'trap' ? Math.sin(this.t * .5) * .06 : this.st === 'zap' ? Math.sin(this.t * 1.6) * .05 : this.st === 'dizzy' || this.st === 'stun' ? Math.sin(this.t * .09) * .09 : this.st === 'flinch' ? -.14 : 0; this.tilt += (tl - this.tilt) * .2; if (Math.abs(this.tilt) < .004) this.tilt = 0;
+    const S0 = this.st, on = (k, v, s) => { this[k] = (this[k] || 0) + (v - (this[k] || 0)) * s; if (Math.abs(this[k] - v) < .01) this[k] = v; }, rd = S0 === 'down' && this.ridden(); on('flopK', S0 === 'down' && !rd ? 1 : 0, .17); on('sitK', S0 === 'sleep' || S0 === 'dead' ? 1 : 0, .09); on('limK', S0 === 'travel' && this.limp ? 1 : 0, .12); on('weakK', S0 === 'travel' && this.limp || this.tired > 0 && S0 === 'fight' && !this.act ? 1 : 0, .12); this.buck = rd ? Math.abs(Math.sin(this.t * .34)) * 7 : 0;
+    const tl = rd ? Math.sin(this.t * .34) * .17 : S0 === 'trap' ? Math.sin(this.t * .5) * .06 : this.st === 'zap' ? Math.sin(this.t * 1.6) * .05 : this.st === 'dizzy' || this.st === 'stun' ? Math.sin(this.t * .09) * .09 : this.st === 'flinch' ? -.14 : 0; this.tilt += (tl - this.tilt) * .2; if (Math.abs(this.tilt) < .004) this.tilt = 0;
     if (this.touch && this.p.md > .5 && this.t % 4 === 0) dust(this.x, this.y + 2, 1); if (this.st === 'zap' && this.t % 9 === 0) burst(this.x + rnd(-20, 20), this.y, 3, ['#ffe45e', '#fff'], 1.6, { z: rnd(10, 40) }); if (this.pois > 0 && this.t % 14 === 0) fx({ k: 'puff', x: this.x + rnd(-26, 26), y: this.y, z: rnd(20, 50), vz: .5, life: 26, s: 4, c: '#bd74db' }); if (this.rage > 0 && this.t % 10 === 0) fx({ k: 'puff', x: this.x + this.face * 30 + rnd(-6, 6), y: this.y, z: 44, vz: .7, life: 22, s: 4, c: '#ffd9cf' });
     if (this.st === 'sleep' && this.t % 40 === 0 || this.st === 'dead' && this.t % 80 === 0) fx({ k: 'z', x: this.x + this.face * 24, y: this.y, z: 54, vx: .2, vz: .4, life: 60, c: this.st === 'dead' && this.t % 160 ? '#ff8fb4' : '#fff', heart: this.st === 'dead' && this.t % 160 === 0 ? 1 : 0 });
     const h = G.me; if (this.touch && this.z < 20 && h && Math.hypot(h.x - this.x, (h.y - this.y) * FLAT) < this.touch[0] * this.scale) hitMe(this.touch[1], this.touch[2], this.x, this.y); if (this.touch && G.bean && this.z < 20 && gdist(G.bean, this) < this.touch[0]) G.bean.hit();
@@ -134,8 +175,8 @@ class Beast {
     if (this.kind === 'whale') { const ph = this.hp > this.max * .75 ? 0 : this.hp > this.max * .5 ? 1 : this.hp > this.max * .25 ? 2 : 3; if (ph > this.phase) { this.phase = ph; cast('M', 'phase' + ph, 'whale'); this.act = roar(this, 1); return; } }
     else if (this.hp < this.max * .22 && !this.limped) { this.limped = 1; this.rage = 0; cast('M', 'weak', this.kind); if (G.field.def.nest !== undefined && !this.stayPut) { this.leave(G.field.def.nest, 1); return; } }
     else if (--this.stay < 0 && !this.rage && !this.limped) { this.leave(); return; }
-    const t = this.tg(), d = gdist(this, t); if (--this.cool > 0) { if (this.cool % 24 === 12) this.look(t); this.pose(this.tired ? { hy: 5 + Math.sin(this.t * .12) * 2, hr: .14 } : {}); if (!this.tired && d > 80) this.go(gang(this, t), D.spd * .8); return; }
-    if (this.kind !== 'whale' && this.kind !== 'owl' && !sees(this, t)) { this.act = detour(this); return; }
+    const t = this.tg(), d = gdist(this, t); if (--this.cool > 0) { if (this.cool % 24 === 12) this.look(t); this.pose(this.tired ? { hy: 5 + Math.sin(this.t * .12) * 2, hr: .14 } : {}); if (!this.tired && d > 80) this.stride(t, D.spd * .8); return; }
+    if (this.kind !== 'whale' && this.kind !== 'owl' && !sees(this, t) && !this.end) { this.act = detour(this); return; }
     this.look(t); const L = BRAIN[this.kind](this, t, d, (t.x - this.x) * this.face < -12).filter(x => x && x[1] > 0).map(x => [x[0], x[0] === this.last ? x[1] * .3 : x[1]]); let s = L.reduce((a, b) => a + b[1], 0) * Math.random(), f = L[0][0]; for (const [g, w] of L) if ((s -= w) < 0) { f = g; break; } this.last = f; this.act = f(this, t);
   }
   leave(to, limp) { const F = G.field, now = F.roomAt(this.x, this.y), c = F.rooms.map((_, i) => i).filter(i => i !== now && i !== 0 && i !== F.def.nest); this.goal = to ?? pick(c); if (this.goal === undefined || F.rooms.length < 3 || this.goal === now) { if (limp) { this.nest = 1; this.st = 'sleep'; this.eye = 'shut'; this.sT = 3600; } this.stay = 5000; return; } this.way = F.route(now, this.goal); this.limp = limp; this.st = 'travel'; this.act = null; this.touch = null; this.pose(); cast('M', limp ? 'limp' : 'move', this.kind); }
@@ -145,7 +186,7 @@ class Beast {
 function hurtMon(m, pid, dmg, pd, ki, stun, sta, stv, top, x, y, from) {
   if (!m || m.st === 'dead') return; const P0 = MON[m.kind].parts[pid]; if (!P0) return; dmg = num(dmg, 0, 9000); pd = num(pd, 0, 12000); if (m.st === 'sleep') { m.nest = 0; m.st = 'flinch'; m.sT = 50; m.eye = 'angry'; cast('F', 'growl', m.x, m.y, 0); } if (m.st === 'calm') m.alert = 1; if (m.st === 'travel' && !m.limp) m.alert = 1;
   m.hp -= dmg; if (G.q && G.q.def.type === 'capture') m.hp = Math.max(m.hp, m.max * .04); m.mad[from] = (m.mad[from] || 0) + dmg; for (const k in m.mad) m.mad[k] *= .995; if (m.hp <= 0) { m.die(); return; } m.pd[pid] = (m.pd[pid] || 0) + pd; const free = !['down', 'stun', 'trap', 'zap'].includes(m.st), solid = m.p.md > .5 && !top;
-  if (P0.brk && !P0.cut && !m.brk[pid] && m.pd[pid] >= P0.brk * m.max) { cast('B', m.uid, pid); if (free && !solid) m.knock('flinch', 56); } if (P0.cut && !m.sev && ki !== 1 && m.pd[pid] >= P0.brk * m.max) { m.sev = true; cast('C', m.uid, x, y); if (free) { m.ball(0); m.knock('down', 170); } }
+  if (P0.brk && !P0.cut && !m.brk[pid] && m.pd[pid] >= P0.brk * m.max) { cast('B', m.uid, pid); if (free && !solid) m.knock('flinch', 56); } if (P0.cut && !m.sev && ki !== 1 && m.pd[pid] >= P0.brk * m.max) { cast('C', m.uid, x, y, ...tailSpot(m)); m.sev = true; if (free) { m.ball(0); m.knock('down', 170); } }
   m.fl += dmg; if (['foot', 'paw', 'claw', 'fin'].includes(pid)) m.leg += dmg; if (free && !solid) { if (top || m.leg > m.legMax) { m.leg = 0; m.legMax *= 1.22; const fly = m.z > 8; m.knock('down', m.kind === 'whale' ? 210 : 240); cast('F', 'land', m.x, m.y, 44); void fly; } else if (m.fl > m.flMax) { m.fl = 0; m.flMax *= 1.08; m.knock(m.z > 14 ? 'down' : 'flinch', m.z > 14 ? 230 : 34); } }
   if (stun) { m.stn += num(stun, 0, 300); if (m.stn > m.stnMax && free) { m.stn = 0; m.stnMax *= 1.55; m.ball(0); m.knock('stun', 250); cast('M', 'stun', m.kind); } } if ((sta === 'poison' || sta === 'sleep') && stv > 0) { m.bu[sta] += num(stv, 0, 90); if (m.bu[sta] > m.buMax[sta]) { m.bu[sta] = 0; m.buMax[sta] *= 1.5; if (sta === 'poison') { m.pois = 900; cast('M', 'poison', m.kind); } else if (free) { m.ball(0); m.knock('sleep', 560); cast('M', 'sleepy', m.kind); } } }
   m.ang += dmg; if (!m.rage && !m.tired && m.ang > m.max * .16) m.wantRage = 1;
@@ -154,7 +195,7 @@ function hurtMon(m, pid, dmg, pd, ki, stun, sta, stv, top, x, y, from) {
 /* ── 공격 동작들 ── function* 은 한 장면씩 이어지는 연기라고 생각하면 된다 */
 function* hold(m, f) { for (let i = m.q(f); i > 0; i--) yield; }
 function* roar(m, big) { const t = m.tg(); m.look(t); m.pose({ hy: 4, hr: .2, sq: .2 }); yield* hold(m, 18); m.pose({ hy: -9, hx: 3, hr: -.32, w: .9, sq: -.15 }); cast('R', m.x, m.y, big ? 175 : 150); yield* hold(m, 60); m.pose(); yield* hold(m, 8); }
-function* walkTo(m, stop, max) { for (let i = 0; i < max; i++) { const t = m.tg(), d = gdist(m, t); if (d < stop) return; m.look(t); m.go(gang(m, t), MON[m.kind].spd * 1.5 * m.sp); yield; } }
+function* walkTo(m, stop, max) { for (let i = 0; i < max; i++) { const t = m.tg(), d = gdist(m, t); if (d < stop) return; m.stride(t, MON[m.kind].spd * 1.5 * m.sp); m.look(m.wp || t); yield; } }
 function* leap(m, x1, y1, f, H) { const x0 = m.x, y0 = m.y, n = m.q(f); if (Math.abs(x1 - x0) > 6) m.face = x1 > x0 ? 1 : -1; for (let i = 1; i <= n; i++) { const k = i / n; m.x = lerp(x0, x1, k); m.y = lerp(y0, y1, k); m.z = Math.sin(k * Math.PI) * H; yield; } m.z = 0; }
 const front = (m, d = 14) => [m.x + m.face * d, m.y];
 const openUp = (m, f) => { m.st = 'dizzy'; m.sT = Math.round(f / (m.rage ? 1.3 : 1)); m.eye = 'shut'; m.pose({ hy: 5 }); };
@@ -163,7 +204,7 @@ function* swipe(m, o) { const t = m.tg(); m.look(t); const a = gang(m, t), [x, y
 /* 꽃등팽이 */
 const snButt = m => swipe(m, { w: 27, sp: 1.5, len: 58, k: 1, kind: 1, r: 26, step: 10, p1: { hx: -11, hr: -.3 }, p2: { hx: 15, hr: .3 } });
 const snWalk = function* (m) { yield* walkTo(m, 56, 110); };
-function* snTail(m) { const a = m.face > 0 ? Math.PI : 0; m.pose({ tr: .7 }); cast('T', 'n', m.x - m.face * 16, m.y, a, 1.9, 56, m.q(22)); yield* hold(m, 22); m.pose({ tr: -.8 }); cast('S', 'n', m.x - m.face * 16, m.y, a, 1.9, 56, m.pw(.7), 0); cast('F', 'whoosh', m.x, m.y, a); yield* hold(m, 20); }
+function* snTail(m) { const a = m.face > 0 ? Math.PI : 0, L = m.sev ? 34 : 56; /* 잘린 뒤에는 짧다 */ m.pose({ tr: .7 }); cast('T', 'n', m.x - m.face * 16, m.y, a, 1.9, L, m.q(22)); yield* hold(m, 22); m.pose({ tr: -.8 }); cast('S', 'n', m.x - m.face * 16, m.y, a, 1.9, L, m.pw(.7), 0); cast('F', 'whoosh', m.x, m.y, a); yield* hold(m, 20); }
 function* snSpit(m) { const t = m.tg(); m.look(t); m.pose({ hy: -7, hr: -.35 }); yield* hold(m, 26); m.pose({ hx: 8, hy: 3, hr: .2 }); const n = m.rage ? 5 : 3; for (let i = 0; i < n; i++) { const x = t.x + (i ? rnd(-54, 54) : 0), y = t.y + (i ? rnd(-42, 42) : 0); cast('L', 'slime', m.x + m.face * 40, m.y - 20, x, y, m.q(40), 46, 22, m.pw(.55), 0, 'slow'); cast('F', 'spit', m.x, m.y, 0); yield* hold(m, 6); } yield* hold(m, 26); }
 function* snBloom(m) { m.pose({ by: 4, sq: .3 }); cast('T', 'c', m.x, m.y, 82, 0, 0, m.q(46)); cast('F', 'growl', m.x, m.y, 0); yield* hold(m, 46); m.pose({ by: -5, sq: -.3 }); cast('S', 'c', m.x, m.y, 82, 0, 0, m.pw(1.05), 1); cast('F', 'bloom', m.x, m.y, 0); yield* hold(m, 16); m.pose({ hy: 6, hr: .2 }); yield* hold(m, 52); }
 function* snRoll(m) {
@@ -210,7 +251,7 @@ const owWalk = function* (m) { yield* walkTo(m, 60, 80); };
 /* 온철고래 */
 const arena = () => { const r = G.field.rooms[1]; return { x: r.x, y: r.y, r: r.r }; };
 function* whSlam(m) { const n = m.rage ? 3 : 2; for (let k = 0; k < n; k++) { m.pose({ hr: -.5, w: .8 }); for (let i = 0; i < m.q(k ? 38 : 56); i++) { const t = m.tg(), a = gang(m, t), d = gdist(m, t); m.z += (84 - m.z) * .08; m.x += Math.cos(a) * Math.min(d, 2.2 * m.sp); m.y += Math.sin(a) * Math.min(d, 2.2 * m.sp) / FLAT; m.look(t); yield; } cast('T', 'c', m.x, m.y, 80, 0, 0, m.q(24)); cast('F', 'warn', m.x, m.y, 0); yield* hold(m, 16); m.pose({ hr: .2 }); const z = m.z, f = m.q(8); for (let i = 1; i <= f; i++) { m.z = z * (1 - i / f); yield; } cast('S', 'c', m.x, m.y, 80, 0, 0, m.pw(1.2), 1); cast('F', 'land', m.x, m.y, 80); cast('W', m.x, m.y, 60, 2.8, 210, m.pw(.6)); yield* hold(m, 14); } openUp(m, 110); }
-function* whTail(m) { const a = m.face > 0 ? Math.PI : 0; m.pose({ tr: .6, br: -.06 }); cast('T', 'n', m.x - m.face * 20, m.y, a, 2.7, 116, m.q(32)); yield* hold(m, 32); m.pose({ tr: -.7, br: .1 }); cast('S', 'n', m.x - m.face * 20, m.y, a, 2.7, 116, m.pw(.95), 1); cast('F', 'gust', m.x - m.face * 40, m.y, a); yield* hold(m, 28); }
+function* whTail(m) { const a = m.face > 0 ? Math.PI : 0, L = m.sev ? 74 : 116; m.pose({ tr: .6, br: -.06 }); cast('T', 'n', m.x - m.face * 20, m.y, a, 2.7, L, m.q(32)); yield* hold(m, 32); m.pose({ tr: -.7, br: .1 }); cast('S', 'n', m.x - m.face * 20, m.y, a, 2.7, L, m.pw(.95), 1); cast('F', 'gust', m.x - m.face * 40, m.y, a); yield* hold(m, 28); }
 function* whSwipe(m) { const t = m.tg(); m.look(t); const x = m.x + m.face * 44, y = m.y + clamp(t.y - m.y, -30, 30); m.pose({ w: -1, hr: -.3 }); cast('T', 'c', x, y, 60, 0, 0, m.q(30)); yield* hold(m, 30); m.pose({ w: .9, hr: .4 }); cast('S', 'c', x, y, 60, 0, 0, m.pw(.95), 1); cast('F', 'land', x, y, 60); yield* hold(m, 30); }
 function* whRush(m) { const n = m.rage ? 2 : 1; for (let k = 0; k <= n; k++) { const t = m.tg(); m.look(t); const a = gang(m, t); m.pose({ hx: 0, br: -.1, tr: .4 }); cast('T', 'l', m.x, m.y, a, 400, 38, m.q(k ? 28 : 42)); yield* hold(m, k ? 28 : 42); m.touch = [44, m.pw(1.05), 1]; cast('F', 'gust', m.x, m.y, a); for (let i = 0; i < 58; i++) { if (m.go(a, 6 * m.sp)) break; yield; } m.touch = null; m.pose(); yield* hold(m, 14); } openUp(m, 80); }
 function* whPetal(m) { m.pose({ hr: -.35 }); cast('F', 'song', m.x, m.y, 0); yield* hold(m, 34); const n = m.phase > 0 ? 3 : 2; cast('Y', m.x, m.y, rnd(TAU), 1.55, 34, 6, .3 * (Math.random() < .5 ? 1 : -1), n, m.pw(.48), 'petal'); yield* hold(m, 200); m.pose({ hy: 5 }); yield* hold(m, 60); }

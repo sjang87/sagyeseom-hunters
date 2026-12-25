@@ -1,7 +1,7 @@
 'use strict';
 /* 사냥꾼의 움직임과 전투 */
 const G = {
-  mode: 'boot', field: null, me: null, stat: null, pals: new Map(), mons: [], small: [], shots: [], tele: [], areas: [], waves: [], lobs: [], emits: [], tides: [], fx: [], nums: [], objs: [], shines: [], slashes: [],
+  mode: 'boot', field: null, me: null, stat: null, pals: new Map(), mons: [], small: [], shots: [], tele: [], areas: [], waves: [], lobs: [], emits: [], tides: [], fx: [], nums: [], objs: [], shines: [], tails: [], slashes: [],
   bean: null, cam: { x: 0, y: 0 }, view: { w: 480, h: 270, k: 3 }, t: 0, stop: 0, slow: 0, shake: 0, white: 0, q: null, carry: {}, sel: 0, menu: false, combo: 0, comboT: 0, done: false,
 };
 let SAVE = null;
@@ -68,7 +68,7 @@ function dressMe() { const h = G.me; G.stat = calcStat(); h.look = playerLook(SA
 /* 몬스터 부위의 화면 위치 (웅크리면 껍데기만) */
 function circles(m) {
   const out = [], D = MON[m.kind]; if (m.p.md > .5) { const id = m.kind === 'hedge' ? 'back' : 'shell'; return [[id, m.x, m.y - m.z - 28, 27 * m.scale]]; }
-  for (const id in D.parts) { if (id === 'tail' && m.sev) continue; for (const [x, y, r] of D.parts[id].c) out.push([id, m.x + m.face * x * m.scale, m.y - m.z + y * m.scale, r * m.scale]); } return out;
+  const fall = m.kind === 'owl' && (m.flopK || 0) > .5, [A, X, Y] = OWLFALL, C = Math.cos(A), N = Math.sin(A); for (const id in D.parts) { if (id === 'tail' && m.sev) continue; for (let [x, y, r] of D.parts[id].c) { if (fall) [x, y] = [x * C - y * N + X, x * N + y * C + Y]; out.push([id, m.x + m.face * x * m.scale, m.y - m.z + y * m.scale, r * m.scale]); } } return out;
 }
 const hittable = m => m.st !== 'dead' && (m.fade ?? 1) > .3;
 function nearMon(x, y, max = 1e9) { let b = null, d = max; for (const m of G.mons) if (hittable(m)) { const q = Math.hypot(m.x - x, m.y - y); if (q < d) { d = q; b = m; } } return b; }
@@ -122,7 +122,7 @@ function updMe() {
     case 'shoot': go(.7, 1); if (h.at > 7 && In.has('roll')) { end(); roll(h, ix, iy); break; } if (h.at >= h.ad) end(); break;
     case 'rain': if (h.at === 15) { Snd.play('shoot'); const a = { x: h.tx, y: h.ty }; G.areas.push({ k: 'rain', x: a.x, y: a.y, r: 30, t: 0, life: 112, own: 1 }); Net.ev(['ra', a.x | 0, a.y | 0]); for (let i = 0; i < 5; i++) fx({ k: 'spr', spr: S.arrow, r: -Math.PI / 2, x: h.x + rnd(-8, 8), y: h.y, z: 20, vz: 6, life: 22 }); } if (h.at >= h.ad) end(); break;
     case 'drink': case 'whet': case 'gather': case 'carve': case 'revive': {
-      if (h.act === 'drink') go(.72, 0); else h.mv = 0; if (h.act === 'whet' && h.at % 14 === 6) { Snd.play('whet'); burst(h.x + 8 * h.face, h.y, 3, ['#fff', '#ffe9a0'], 1.2); } if (h.act === 'gather' && h.at % 15 === 8) Snd.play(h.gt === 'ore' ? 'mine' : 'step');
+      if (h.act === 'drink') go(.72, 0); else h.mv = 0; if (h.act === 'whet' && h.at % 14 === 6) { Snd.play('whet'); burst(h.x + 8 * h.face, h.y, 3, ['#fff', '#ffe9a0'], 1.2); } if (h.act === 'gather' && h.at % 15 === 8) Snd.play(h.gt === 'ore' ? 'mine' : 'step'); if (h.act === 'carve' && h.at % 14 === 7) { Snd.play('carve'); burst(h.x + (h.dir === 'side' ? 11 * h.face : 0), h.y + (h.dir === 'down' ? 6 : h.dir === 'up' ? -8 : 0), 4, R.crystal.concat('#fff'), 1.1, { z: 5 }); }
       if (In.has('roll') && h.at > 6) { end(); roll(h, ix, iy); break; } if (h.act === 'revive' && !(h.pal && h.pal.down)) { end(); break; } if (h.at >= h.ad) { const f = h.fin; h.fin = null; end(); if (f) f(); } break;
     }
     case 'hurt': case 'cover': h.mv = 0; if (h.kx) { F.move(h, h.kx, h.ky); h.kx *= .86; h.ky *= .86; } if (h.at >= h.ad) end(); break;
@@ -219,9 +219,12 @@ function toCamp() { const h = G.me, c = G.field.camp; UI.fade(() => { h.x = c.x 
 function revive() { const h = G.me; if (h.act !== 'down') return; h.act = ''; h.down = 0; h.hp = h.red = Math.round(G.stat.hp * .5); h.inv = 120; heal(1); word(h.x, h.y - 36, '고마워!', '#ffd0de', 1); }
 
 /* ── 올라타기 ── */
+/* 등에 앉는 자리: 몬스터의 흔들림을 그대로 따라간다 */
+const SEAT = { snail: [-6, 56], turtle: [-2, 52], hedge: [-4, 46], owl: [0, 81], whale: [-16, 76] };
+function seat(m) { const [sx, sz] = SEAT[m.kind], k = m.scale, a = m.tilt || 0, y = 22 - sz - Math.abs(a) * 6; return [(sx * Math.cos(a) - y * Math.sin(a)) * k * m.face, (22 - sx * Math.sin(a) - y * Math.cos(a)) * k + (m.buck || 0) + (m.z || 0)]; }
 function ride(h) {
   const m = h.rm; if (!m || !hittable(m) || (m.st !== 'down' && m.st !== 'ridden' && h.at > 25)) { h.act = ''; h.z = 0; h.inv = 30; if (m) h.y = m.y + 16; return; }
-  h.x = m.x - m.face * 4; h.y = m.y + 1; h.z = 50 * m.scale + Math.abs(Math.sin(h.at * .34)) * 4; h.dir = 'side'; h.face = m.face; if (h.at < 150 && h.at - (h.rt || 0) >= 6 && (In.take('atk') || (In.down('atk') && h.at % 14 === 0))) { h.rt = h.at; const id = Object.keys(MON[m.kind].parts).find(k => ['shell', 'back', 'wing', 'horn'].includes(k)); strikeMon(m, id, { fixed: Math.round(G.stat.atk * .17), kind: WTYPE[h.wt].kind, x: h.x + rnd(-14, 14), y: h.y - h.z + 4, hs: 1, stun: 0 }); }
+  const sp = seat(m); h.x = m.x + sp[0]; h.y = m.y + 1; h.z = sp[1]; h.dir = 'side'; h.face = m.face; if (h.at < 150 && h.at - (h.rt || 0) >= 6 && (In.take('atk') || (In.down('atk') && h.at % 14 === 0))) { h.rt = h.at; const id = Object.keys(MON[m.kind].parts).find(k => ['shell', 'back', 'wing', 'horn'].includes(k)); strikeMon(m, id, { fixed: Math.round(G.stat.atk * .17), kind: WTYPE[h.wt].kind, x: h.x + rnd(-14, 14), y: h.y - h.z + 4, hs: 1, stun: 0 }); }
   if (h.at === 150) { const id = Object.keys(MON[m.kind].parts).find(k => ['shell', 'back', 'wing', 'horn'].includes(k)); strikeMon(m, id, { fixed: Math.round(G.stat.atk * 2.2), kind: 'blunt', x: h.x, y: h.y - h.z + 8, hs: 12, big: 3, stun: 0 }); h.act = ''; h.start('hurt', 20, { kx: -m.face * 1.6, ky: 1.4 }); h.inv = 50; h.z = 0; h.y = m.y + 14; word(h.x, h.y - 60, '내려찍기!', '#ffe45e', 1); }
 }
 
@@ -262,19 +265,20 @@ const beside = (h, m) => Math.hypot((h.x - m.x) * .7, (h.y - m.y) * 1.05) < MON[
 function target(h) {
   if (G.mode === 'village') { let b = null, d = 40; for (const n of NPCS) { const q = Math.hypot(h.x - n.x, h.y - n.y); if (q < d) { d = q; b = { k: 'npc', o: n, n: n.n + '에게 말 걸기', x: n.x, y: n.y - 36 }; } } if (b) return b; for (const s of SPOTS) if (s.r && near(h, s.x, s.y, s.r)) return { k: 'spot', o: s, n: s.id === 'gate' ? '사냥 떠나기' : s.id === 'fire' ? '모닥불 쬐기' : s.n + ' 보기', x: s.x, y: s.y - (s.id === 'gate' ? 84 : s.id === 'board' ? 66 : 44) }; for (const p of G.pals.values()) if (p.map === h.map && near(h, p.x, p.y, 24)) return { k: 'five', o: p, n: p.name + '님과 하이파이브', x: p.x, y: p.y - 40 }; return null; }
   for (const p of G.pals.values()) if (p.map === h.map && p.down && near(h, p.x, p.y, 26)) return { k: 'revive', o: p, n: p.name + '님 일으키기', x: p.x, y: p.y - 26 };
-  for (const m of G.mons) { if (m.st === 'down' && !m.rode && beside(h, m)) return { k: 'ride', o: m, n: '올라타기!', x: m.x, y: m.y - 78 }; if (m.st === 'dead' && (m.cv ?? 3) > 0 && beside(h, m)) return { k: 'carve', o: m, n: `결정 조각 모으기 (${m.cv ?? 3})`, x: m.x, y: m.y - 70 }; }
-  for (const s of G.shines) if (s.k === 'tail' && near(h, s.x, s.y, 22)) return { k: 'tail', o: s, n: '꼬리에서 재료 얻기', x: s.x, y: s.y - 22 };
-  const F = G.field; if (near(h, F.box.x, F.box.y, 26)) return { k: 'box', n: '보급 상자 열기', x: F.box.x, y: F.box.y - 28 }; if (F.traces) for (const t of F.traces) if (!t.got && G.q && G.q.def.mon.length && near(h, t.x, t.y, 18)) return { k: 'trace', o: t, n: '흔적 살피기', x: t.x, y: t.y - 18 };
-  for (const n of F.nodes) if (n.n > 0 && near(h, n.x, n.y, 21)) return { k: 'node', o: n, n: NODE[n.t][0] + ' 채집', x: n.x, y: n.y - 26 }; return null;
+  /* 꼬리 바로 곁이면 꼬리가 먼저 */
+  let tl = null, td = 32; for (const s of G.tails) if (s.n > 0 && s.t > TAILF + 10) { const d = Math.hypot(h.x - s.x, (h.y - s.y) * 1.15); if (d < td) { td = d; tl = { k: 'tail', o: s, n: `잘린 꼬리 갈무리하기 (${s.n})`, x: s.x, y: s.y - (s.kind === 'whale' ? 62 : 40) }; } } if (tl && td < 13) return tl;
+  for (const m of G.mons) { if (m.st === 'down' && !m.rode && beside(h, m)) return { k: 'ride', o: m, n: '올라타기!', x: m.x, y: m.y - 78 }; if (tl && td < 27) return tl; if (m.st === 'dead' && (m.cv ?? 3) > 0 && beside(h, m)) return { k: 'carve', o: m, n: `갈무리하기 (${m.cv ?? 3})`, x: m.x, y: m.y - 70 }; } if (tl) return tl;
+  const F = G.field; if (near(h, F.box.x, F.box.y, 26)) return { k: 'box', n: '보급 상자 열기', x: F.box.x, y: F.box.y - 28 }; if (F.traces) for (const t of F.traces) if (!t.got && G.q && G.q.def.mon.length && near(h, t.x, t.y, 22)) return { k: 'trace', o: t, n: '흔적 살피기', x: t.x, y: t.y - 18 };
+  let nb = null, nd = 25; for (const n of F.nodes) if (n.n > 0) { const d = Math.hypot(h.x - n.x, h.y - n.y); if (d < nd) { nd = d; nb = n; } } return nb && { k: 'node', o: nb, n: NODE[nb.t][0] + ' 채집', x: nb.x, y: nb.y - 26 };
 }
 function interact(h) {
   const t = target(h); if (!t) return false; const o = t.o;
   if (t.k === 'npc') { UI.npc(o.id); return true; } if (t.k === 'spot') { UI.spot(o.id); return true; } if (t.k === 'box') { UI.camp(); return true; }
   if (t.k === 'five') { h.look2(Math.atan2(o.y - h.y, o.x - h.x)); h.start('emote', 40); word((h.x + o.x) / 2, h.y - 40, '짝!', '#ffe45e', 1); Snd.play('hi'); burst((h.x + o.x) / 2, h.y, 16, ['#ffd0de', '#ff8fb4', '#ffe45e'], 2, { z: 16 }); Net.ev(['hf', o.id]); return true; }
   if (t.k === 'revive') { h.look2(Math.atan2(o.y - h.y, o.x - h.x)); h.start('revive', 70, { pal: o, fin: () => { Net.ev(['rv', o.id]); Snd.play('heal'); burst(o.x, o.y, 14, R.pink, 1.6); } }); return true; }
-  if (t.k === 'ride') { o.rode = 1; h.start('ride', 0, { rm: o, rt: 0, hs: new Set() }); Snd.play('ride'); word(o.x, o.y - 84, '연타!', '#ffe45e', 1); if (Net.host) o.sT = Math.max(o.sT, 190); Net.ev(['rd', o.uid]); return true; }
+  if (t.k === 'ride') { o.rode = 1; h.start('ride', 0, { rm: o, rt: 0, hs: new Set() }); Snd.play('ride'); word(o.x, o.y - seat(o)[1] - 50, '연타!', '#ffe45e', 1); if (Net.host) o.sT = Math.max(o.sT, 190); Net.ev(['rd', o.uid]); return true; }
   if (t.k === 'carve') { h.look2(Math.atan2(o.y - h.y, o.x - h.x)); h.start('carve', 48, { fin: () => { o.cv = (o.cv ?? 3) - 1; const id = roll1(MON[o.kind].carve); pickup(id, 1, h.x, h.y); if (ITEM[id].r > 4) rare(h); } }); return true; }
-  if (t.k === 'tail') { h.start('carve', 48, { fin: () => { G.shines = G.shines.filter(s => s !== o); pickup(o.id, 1, h.x, h.y); } }); return true; }
+  if (t.k === 'tail') { h.look2(Math.atan2(o.y - h.y, o.x - h.x)); h.start('carve', 48, { fin: () => carveTail(o, h) }); return true; }
   if (t.k === 'trace') { h.start('gather', 24, { gt: 'x', fin: () => { if (o.got) return; o.got = 1; Net.ev(['tc', o.id]); addTrace(o); } }); return true; }
   if (t.k === 'node') { h.look2(Math.atan2(o.y - h.y, o.x - h.x)); h.start('gather', NODE[o.t][1], { gt: o.t, fin: () => { if (o.n <= 0) return; o.n--; const [id, n] = drawNode(o.t), more = Math.random() < G.stat.S('gather') * .35 ? 1 : 0; pickup(id, n + more, o.x, o.y); if (o.t === 'hive' && Math.random() < .4) G.small.push(newSmall('bee', o.x, o.y - 6, 1)); if (Math.random() < .035) pickup('raw1', 1, o.x, o.y); } }); return true; }
   return false;
