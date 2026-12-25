@@ -2,7 +2,7 @@
 /* 사냥꾼의 움직임과 전투 */
 const G = {
   mode: 'boot', field: null, me: null, stat: null, pals: new Map(), mons: [], small: [], shots: [], tele: [], areas: [], waves: [], lobs: [], emits: [], tides: [], fx: [], nums: [], objs: [], shines: [], tails: [], slashes: [],
-  bean: null, cam: { x: 0, y: 0 }, view: { w: 480, h: 270, k: 3 }, t: 0, stop: 0, slow: 0, shake: 0, white: 0, q: null, carry: {}, sel: 0, menu: false, combo: 0, comboT: 0, done: false,
+  bean: null, cam: { x: 0, y: 0 }, view: { w: 480, h: 270, k: 3 }, t: 0, stop: 0, slow: 0, shake: 0, white: 0, fin: 0, conf: [], q: null, carry: {}, selId: '', turned: 0, menu: false, combo: 0, comboT: 0, done: false,
 };
 let SAVE = null;
 const newSave = () => ({
@@ -230,8 +230,9 @@ function ride(h) {
 
 /* ── 아이템 ── */
 const pouch = () => Object.keys(ITEM).filter(k => ITEM[k].use && (G.carry[k] || 0) > 0);
-function curItem() { const p = pouch(); if (!p.length) return null; if (!p.includes(G.selId)) G.selId = p[0]; return G.selId; }
-function nextItem(d) { const p = pouch(); if (!p.length) return; const i = p.indexOf(curItem()); G.selId = p[(i + d + p.length) % p.length]; Snd.play('ui'); }
+/* 다 쓰면 오른쪽에 보이던 아이템이 그 자리로 온다 */
+function curItem() { const p = pouch(); if (!p.length) return null; if (!p.includes(G.selId)) { const K = Object.keys(ITEM), i = K.indexOf(G.selId); G.selId = (i >= 0 && p.find(k => K.indexOf(k) > i)) || p[0]; } return G.selId; }
+function nextItem(d) { const p = pouch(); if (G.mode !== 'field' || p.length < 2) return; const i = p.indexOf(curItem()); G.selId = p[(i + d + p.length) % p.length]; G.turned = d; Snd.play('ui'); }
 function spend(id) { G.carry[id]--; gain(id, -1); }
 function useItem(h) {
   const id = curItem(); if (!id) { word(h.x, h.y - 34, '가방이 비었다'); return; } const I = ITEM[id], T = Math.round(48 * (1 - .25 * G.stat.S('gulp'))), itm = icon(...I.i, false);

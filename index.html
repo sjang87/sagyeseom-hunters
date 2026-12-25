@@ -16,12 +16,13 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACS0lEQVR4AeyVT0uUURTGz1uLiD5AxdAqijYtgqiIQqKwFmULC6MEiaDv4GJa5KKtEES0CoKoSAprUaKQEf1RQ4q2VlA00MLRsMkImfxdPcMd6J1zrimC+DLPPX/uPed57nlfmDWyzM+qgJUxgTPtbdUYza3Hq95Pyz2BmABfSfDPd++SGPuLm0X3LSEuAY1IIP4XyfpzG2TPsaPmJEwBSp5H8urrWNjCKkY//pDPI1NSKc+EvUaLKWD810+hMU2wCiV5cO+bXHs+KsSAGPKZgd/y4U1/Rl0jmAL6eh5nL7tKuSQ0L92YEAXEwENOrSmAQ4hQAiwEgD3AqIeePM0AxIC8By4BNKI52Llxk+zdUQiQ6LnQ0VE91dZifnRRSXDdAjgNSef1Q6J4+KydtGDJnb2yRVJFuAUoeWCMlp7i6SgSSRXhEpBHXsccBdsuihw+ccT1OlwCot6L7poCvLd/XxquE7fu4LTsPtBkTsEUUNd1Pji5/eq8N2cgLza9DsHwpy/BehdTwOR0WSDIa9hoL68mzpsC9HBM1DW4L4iKcy03C6K3f/d2XMtMawq4f7c3u905N9bCralArF0ZO1Bi8pfGmjHyvXetjLwY/P//ArqVK5Vwu8tb+wgDIOXWgAS3Bq0TdwjdMCdAp4FH/dlQdwU3CIE8BLMLpGDWrf28t6fAJYCDKgKyGOzFSCGnzi2Aw5PlP5gaIAO1xAKcJAEL6G+WJAngq+bGCmKgMZbYZI0OJAmgDgIFMdAYS5yCZAEpzT1nVwUs+QSs1/AXAAD//6VKfLsAAAAGSURBVAMAj05iUEX8NRgAAAAASUVORK5CYII=">
-<link rel="stylesheet" href="css/font.css?v=3">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/font.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <canvas id="game" aria-label="사계섬 사냥단 게임 화면"></canvas>
 <div id="ui">
+  <div id="banner" hidden></div>
   <div id="hud" hidden>
     <div id="me">
       <div class="wpf"><img id="wp" class="ic" alt=""></div>
@@ -43,8 +44,11 @@
     </div>
     <button id="act" data-a="doIt" tabindex="-1" hidden><kbd>E</kbd><span></span></button>
     <div id="combo" hidden></div>
-    <div id="gots"></div>
-    <div id="item"></div>
+    <div id="rb">
+      <div id="gots"></div>
+      <div id="itd" hidden></div>
+      <div id="item"></div>
+    </div>
     <div id="hint"></div>
     <div id="invite" hidden></div>
   </div>
@@ -60,7 +64,6 @@
     <button data-k="next" class="p-next">다음</button>
     <button data-k="whet" class="p-whet">갈기</button>
   </div>
-  <div id="banner" hidden></div>
   <div id="map" hidden></div>
   <div id="title" hidden></div>
   <div id="panel" hidden></div>
@@ -70,18 +73,18 @@
   <div id="fade" class="on"><span>불러오는 중</span></div>
 </div>
 <noscript>이 게임은 자바스크립트를 켜야 할 수 있어요.</noscript>
-<script src="js/px.js?v=3"></script>
-<script src="js/art.js?v=3"></script>
-<script src="js/data.js?v=3"></script>
-<script src="js/world.js?v=3"></script>
-<script src="js/draw.js?v=3"></script>
-<script src="js/audio.js?v=3"></script>
-<script src="js/net.js?v=3"></script>
-<script src="js/fight.js?v=3"></script>
-<script src="js/beasts.js?v=3"></script>
-<script src="js/ui.js?v=3"></script>
-<script src="js/menu.js?v=3"></script>
-<script src="js/main.js?v=3"></script>
-<script src="js/boot.js?v=3"></script>
+<script src="js/px.js?v=4"></script>
+<script src="js/art.js?v=4"></script>
+<script src="js/data.js?v=4"></script>
+<script src="js/world.js?v=4"></script>
+<script src="js/draw.js?v=4"></script>
+<script src="js/audio.js?v=4"></script>
+<script src="js/net.js?v=4"></script>
+<script src="js/fight.js?v=4"></script>
+<script src="js/beasts.js?v=4"></script>
+<script src="js/ui.js?v=4"></script>
+<script src="js/menu.js?v=4"></script>
+<script src="js/main.js?v=4"></script>
+<script src="js/boot.js?v=4"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
 'use strict';
 /* 게임 숫자와 글은 모두 여기에 모았다. 난이도를 바꾸고 싶으면 이 파일만 고치면 된다. */
 
-/* ── 아이템과 재료 ── n 이름, i 그림, d 설명, max 가방 한도, buy 값, sell 되팔기 */
+/* ── 아이템과 재료 ── n 이름, i 그림, d 설명, max 가방 한도, buy 값, sell 되팔기, use 쓰는 법 */
+const VERB = { heal: '마시기', food: '먹기', cure: '마시기', buffAtk: '먹기', buffDef: '먹기', place: '놓기', throw: '던지기', oil: '바르기', smoke: '쓰기' };
 const ITEM = {
-  herb: { n: '약초', i: ['leaf', R.leaf], d: '체력을 조금 회복한다.', max: 10, sell: 2, use: 'heal', v: 20 },
+  herb: { n: '약초', i: ['leaf', R.leaf], d: '체력을 조금 회복한다.', max: 10, sell: 2, use: 'heal', v: 20, vb: '먹기' },
   potion: { n: '약초물', i: ['jar', R.leaf], d: '체력을 회복한다.', max: 10, buy: 12, sell: 4, use: 'heal', v: 45 },
   hpotion: { n: '꿀약초물', i: ['jar', R.gold], d: '체력을 많이 회복한다.', max: 8, sell: 12, use: 'heal', v: 90 },
   rice: { n: '주먹밥', i: ['rice', R.white], d: '줄어든 스태미나 최대치를 되돌린다.', max: 8, buy: 15, sell: 4, use: 'food', v: 60 },
