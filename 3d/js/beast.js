@@ -19,7 +19,7 @@ export const MICRO = `float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);re
 /* o: coat 젖은 막, coatR, trans 비치는 살 [r,g,b,뾰족함], thin 얇은 곳 식, micro 잔결 크기, bump, tint, spec */
 export function skinMat(t, o = {}) {
   const uni = { tC: v(t.c), tN: v(t.n), tM: v(t.m), uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, mi = o.micro || 70;
-  const m = phys({ roughness: 1, metalness: 0, clearcoat: o.coat ?? 0, clearcoatRoughness: o.coatR ?? .2, specularIntensity: o.spec ?? 1, iridescence: o.iri ?? 0, iridescenceIOR: 1.3 }, { key: 'skin' + (o.key || ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .45, .3, 2.5])), trK: `trK=${o.thin || 'kM.b*.35'};`,
+  const m = phys({ roughness: 1, metalness: 0, clearcoat: o.coat ?? 0, clearcoatRoughness: o.coatR ?? .2, specularIntensity: o.spec ?? 1, iridescence: o.iri ?? 0, iridescenceIOR: 1.3 }, { see: 2, key: 'skin' + (o.key || ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .45, .3, 2.5])), trK: `trK=${o.thin || 'kM.b*.35'};`,
     vPars: SKV + (o.vPars || ''), vPos: o.vPos, vEnd: SKE + (o.vEnd || ''), fPars: SKF + MICRO + (o.fPars || ''),
     fMap: `kC=texture2D(tC,vT);kM=texture2D(tM,vT).rgb;diffuseColor.rgb=kC.rgb*uTin;${o.fMap || ''}`,
     fRough: `roughnessFactor=clamp(kM.g+(n3(vB*${(mi * .6).toFixed(1)})-.5)*.16,.06,1.);${o.fRough || ''}`,
@@ -36,7 +36,7 @@ reflectedLight.directDiffuse*=mix(.72,1.,kM.r);reflectedLight.directSpecular*=sm
 /* 털·이끼: 얇은 껍질을 여러 겹 겹쳐 그린다 */
 export function furMat(t, o = {}) {
   const uni = { tC: v(t.c), tN: v(t.n), tM: v(t.m), tF: v(furTex()), uFur: v(new THREE.Vector4(o.len || .07, o.rep || 60, o.droop ?? .35, 0)), uN: v(16), uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])), uTip: v(C3(o.tip || [1.25, 1.2, 1.1])) };
-  const m = std({ roughness: .92, metalness: 0, alphaTest: 0 }, { key: 'fur' + (o.key || ''), uni, trans: new THREE.Vector4(...(o.trans || [.9, 1, .5, 3])), trK: 'trK=vH*kM.r;',
+  const m = std({ roughness: .92, metalness: 0, alphaTest: 0 }, { see: 2, key: 'fur' + (o.key || ''), uni, trans: new THREE.Vector4(...(o.trans || [.9, 1, .5, 3])), trK: 'trK=vH*kM.r;',
     vPars: SKV + `uniform vec4 uFur;uniform float uN;varying float vH;`, vEnd: SKE, vPos: 'vH=(float(gl_InstanceID)+1.)/uN;',
     fPars: SKF + `uniform sampler2D tF;uniform vec4 uFur;uniform float uN;uniform vec3 uTip;varying float vH;vec4 kF;`,
     fMap: `{kC=texture2D(tC,vT);kM=texture2D(tM,vT).rgb;kF=texture2D(tF,vT*uFur.y);float ln=kC.a;if(ln<.06)discard;vec2 q=vT*uFur.y*256.;vec2 a=dFdx(q),b=dFdy(q);float mp=max(0.,.5*log2(max(dot(a,a),dot(b,b))));float t=kF.r*(1.+mp*.16)+mp*.03;float hh=vH/max(ln,.1);if(t<hh*.82+.02)discard;diffuseColor.rgb=kC.rgb*uTin*mix(vec3(.32),uTip,smoothstep(0.,1.,hh))*(.72+.56*kF.g);}`,
@@ -56,7 +56,7 @@ export function partMat(o = {}) {
 }
 /* 결이 있는 부위(나무껍질, 잎 카드): 엔진의 보통 질감 방식 */
 export function texMat(map, nor, o = {}) {
-  return std({ map, normalMap: nor, normalScale: new THREE.Vector2(o.ns ?? 1.2, o.ns ?? 1.2), roughness: o.rough ?? .9, side: o.cut ? THREE.DoubleSide : THREE.FrontSide, ...(o.cut ? { alphaTest: .42, alphaToCoverage: true } : {}) }, { key: 'tex' + (o.key || '') + (o.cut ? 'c' : ''), uni: { uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, trans: new THREE.Vector4(...(o.trans || [.4, .4, .3, 3])), trK: `trK=${o.cut ? 'vA.g' : '0.'};`,
+  return std({ map, normalMap: nor, normalScale: new THREE.Vector2(o.ns ?? 1.2, o.ns ?? 1.2), roughness: o.rough ?? .9, side: o.cut ? THREE.DoubleSide : THREE.FrontSide, ...(o.cut ? { alphaTest: .42, alphaToCoverage: true } : {}) }, { see: o.cut ? 1 : 2, key: 'tex' + (o.key || '') + (o.cut ? 'c' : ''), uni: { uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, trans: new THREE.Vector4(...(o.trans || [.4, .4, .3, 3])), trK: `trK=${o.cut ? 'vA.g' : '0.'};`,
     vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;', fPars: `centroid varying vec4 vA;varying vec3 vB;uniform vec4 uHit;uniform vec3 uTin;${MICRO}`,
     fMap: `{vec4 k=texture2D(map,vMapUv);${o.cut ? 'vec2 px=vMapUv*1024.;vec2 dx=dFdx(px),dy=dFdy(px);k.a*=1.+max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))))*.28;' : ''}diffuseColor=vec4(k.rgb*uTin*vA.rgb*vA.rgb,k.a);${o.fMap || ''}}`, fLit: `irradiance*=mix(.5,1.,vA.g);radiance*=${o.cut ? '.4' : '.7'};`, fEnd: `gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;`,
     after: s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `{float w=.05*aC.a*uWind.z;transformed+=vec3(sin(uTime*2.1+position.x*3.+position.y*2.),.4*sin(uTime*2.7+position.z*3.),cos(uTime*1.8+position.z*2.5+position.x))*w;}\n#include <project_vertex>`); if (o.cut) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;\nmat3 tbn=getTangentFrame(-vViewPosition,normal,vNormalMapUv);'); } });

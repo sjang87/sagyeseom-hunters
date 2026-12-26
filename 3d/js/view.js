@@ -6,7 +6,12 @@ const nz = (t, s) => Math.sin(t * 1.7 + s * 3.1) * .5 + Math.sin(t * 3.3 + s * 7
 export class View {
   constructor(cam) { this.cam = cam; this.yaw = 0; this.pitch = .16; this.dist = 4.6; this.dk = 4.6; this.p = V(); this.fov = 58; this.shk = 0; this.kick = 0; this.lock = null; this.t = 0; this.side = 0; this.lift = 0; this.free = 0; this.sh = V(); this.cine = null; this.pull = 1; this.idle = 0; }
   shake(p) { const o = S.v?.opt; if (o && !o.shake) return; this.shk = Math.min(1.25, Math.max(this.shk, p) + p * .15); }
-  snap(yaw) { const h = G.me; if (yaw !== undefined) this.yaw = yaw; this.pitch = .16; this.p.set(h.x, h.y + 1.42, h.z); this.pull = 1; this.lift = h.y; this.lock = null; this.cine = null; }
+  /* 등 뒤가 막혀 있으면 가장 가까운 트인 쪽으로 */
+  open(yaw) {
+    const h = G.me, L = G.land, f = y => { let n = 0; for (let i = 1; i <= 10; i++) { const e = i * .46, X = h.x - Math.sin(y) * e, Z = h.z - Math.cos(y) * e, Y = h.y + 1.58 + .16 * e; if (Y < L.h(X, Z) + .28 || G.area && this.block(X, Y, Z)) break; n++; } return n; };
+    let b = yaw, bn = f(yaw); for (let i = 1; bn < 10 && i <= 12; i++) for (const s of [1, -1]) { const n = f(yaw + s * i * .26); if (n > bn) { bn = n; b = yaw + s * i * .26; } } return wrap(b);
+  }
+  snap(yaw) { const h = G.me; if (yaw !== undefined) this.yaw = this.open(yaw); this.pitch = .16; this.p.set(h.x, h.y + 1.42, h.z); this.pull = 1; this.lift = h.y; this.lock = null; this.cine = null; }
   /* 마우스·자동 방향. 1초에 60번 */
   look(dt) {
     const h = G.me, sen = (S.v?.opt.sens ?? 1) * .0023 * (h?.act === 'draw' ? .7 : 1), iv = S.v?.opt.inv ? -1 : 1; if (In.dx || In.dy) { this.yaw = wrap(this.yaw - In.dx * sen); this.pitch = clamp(this.pitch + In.dy * sen * iv, -.62, 1.15); if (Math.abs(In.dx) + Math.abs(In.dy) > 1.5) this.free = 90; In.dx = In.dy = 0; } if (this.free > 0) this.free--; if (!h) return;
