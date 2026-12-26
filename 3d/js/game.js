@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, TAU, PI, clamp, lerp, rnd, pick, roll1, angDiff, dirTo, gdist, ease, smooth, calmMotion } from './core.js';
 import { MON, QMAP, QTYPE, ITEM, FIELD, WEAPON, ARMOR } from './data.js'; import { Gfx } from './gfx.js'; import { U } from './mat.js'; import { World, dump } from './world.js'; import { View } from './view.js'; import { Area } from './area.js'; import { Lag } from './lag.js';
-import { In } from './input.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString } from './body.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
+import { In } from './input.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString, animate } from './body.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
 import { newSmall, updSmall, Bean } from './small.js'; import { fxInit, fxField, fxClear, fxStep, fxFrame, uFx, put } from './fx.js'; import { initProps, loadProps, buildCamp, propFrame, clearProps, hideTail } from './props.js'; import { Folk } from './folk.js'; import { wear, bare } from './wear.js'; import { weapon } from './arms.js'; import { Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { LOOK } from './fields.js';
 const DT = 1 / 60;
 /* 그림 쪽에서 들고 있는 것 */
@@ -14,7 +14,7 @@ export async function dressUp(h, o) {
   const k = JSON.stringify(o); if (h.lookK === k) return h.lookP; h.lookK = k; const n = h.lookN = (h.lookN || 0) + 1, job = async () => {
     let f = h.body; const same = f && f.id === o.id && f.toneK === String(o.tone); if (!same) { f = await Folk.load(o.id, { hair: o.hair, hairColor: o.hc, tone: o.tone }); f.toneK = String(o.tone); f.wk = {}; } if (n !== h.lookN) return; if (same && (f.hairN !== o.hair || f.hairK !== String(o.hc))) await f.hairSet(o.hair, o.hc); f.hairK = String(o.hc);
     await Promise.all(['hat', 'coat', 'glove', 'shoe'].map(p => { if (f.wk[p] === o[p]) return 0; f.wk[p] = o[p]; return o[p] ? wear(f, p, o[p], o.dye) : bare(f, p); })); f.dye?.value.setRGB(...o.dye); const wk = o.wt + '_' + o.node; if (f.wpk !== wk) { const w = await weapon(o.wt, o.node); if (n !== h.lookN) return; f.wpk = wk; f.arm(w); h.wt = o.wt; h.wid = o.node; h.str = null; h.body = f; bowString(h); f.wield(!!h.drawn); }
-    if (n !== h.lookN) return; if (h.shown !== f) { h.shown?.root.removeFromParent(); h.shown = f; } h.body = f; if (!f.root.parent) W.g.scene.add(f.root); h.lag = new Lag(f.root, f.list);
+    if (n !== h.lookN) return; if (h.shown !== f) { h.shown?.root.removeFromParent(); h.shown = f; } h.body = f; if (!f.root.parent) W.g.scene.add(f.root); if (G.land) animate(h, DT); h.lag = new Lag(f.root, f.list); h.lag.push();
   }; return h.lookP = job();
 }
 export async function dressMe() { G.stat = calcStat(); const h = G.me; if (!h) return; await dressUp(h, lookOf()); h.staMax = Math.min(h.staMax, G.stat.sta); }
@@ -109,14 +109,14 @@ function guide() {
 function traceTick() { const F = G.area, h = G.me; if (!G.q?.def.mon.length || G.over) return; for (const t of F.traces) if (!t.got && Math.hypot(t.x - h.x, t.z - h.z) < 55 && (G.t + t.id * 7) % 6 === 0) put(2, t.x + rnd(-.6, .6), t.y + rnd(.02, .2), t.z + rnd(-.6, .6), 0, rnd(.3, .9), 0, rnd(.7, 1.4), [.62, 1, .42], 2.4, .034, .01, 0, .3); }
 /* ── 1/60초마다 ── */
 export function step(only) {
-  In.tick(); if (G.mode !== 'field' && G.mode !== 'village' && G.mode !== 'pose' && G.mode !== 'result' && !only) return; const solo = !NET.on; if (solo && G.menu && G.mode === 'field') return; G.cam.look(DT); let hold = false; if (G.stop > 0) { G.stop--; if (solo) return; hold = true; } G.t++; const h = G.me; if (!hold) { if (In.take('lock')) lockOn(); updMe(); } UI.pals?.(); G.bean?.update();
+  In.tick(); if (G.mode !== 'field' && G.mode !== 'village' && G.mode !== 'pose' && G.mode !== 'result' && !only) return; const solo = !NET.on; if (solo && G.menu && G.mode === 'field') { /* 장비를 입어 보는 동안에는 사냥꾼만 움직인다 */ if (G.live && h0()) { const h = G.me; gaze(h); animate(h, DT); h.lag.push(); } return; } G.cam.look(DT); let hold = false; if (G.stop > 0) { G.stop--; if (solo) return; hold = true; } G.t++; const h = G.me; if (!hold) { if (In.take('lock')) lockOn(); updMe(); } UI.pals?.(); G.bean?.update();
   if (G.mode !== 'village') { updSmall(); for (const m of G.mons) m.update(); updHaz(); if (G.mode === 'field' && !only) { questTick(); guide(); traceTick(); } } else light(); if (h.body) moveBody(h); for (const p of G.pals.values()) if (p.body && p.map === h.map) moveBody(p); fxStep(); h.lag?.push(); for (const p of G.pals.values()) p.lag?.push(); for (const m of G.mons) if (m.lag) { if (m.sev) hideTail(m); m.rig.apply(); m.lag.push(); }
   if (G.comboT > 0 && --G.comboT === 0) G.combo = 0; if (G.dummyHit > 0) G.dummyHit--; if (G.fin) G.fin++; if (G.mode === 'village' && G.t % 3600 === 0) save(); gaze(h);
 }
 /* 마을에서는 화살과 바닥 무늬만 움직인다 */
 function light() { G.tele.length = 0; }
 /* 고개: 겨눈 몬스터나 가까운 몬스터를 바라본다 */
-const LK = V(); function gaze(h) { const m = G.cam.lock || G.fightM; if (m?.aimPt && m.st !== 'dead' && gdist(m, h) < 24) h.lookAt = m.aimPt(LK); else h.lookAt = h.gz || null; }
+const LK = V(), h0 = () => G.me?.body && G.me.lag; function gaze(h) { if (G.live) { h.lookAt = LK.copy(W.g.cam.position); return; } const m = G.cam.lock || G.fightM; if (m?.aimPt && m.st !== 'dead' && gdist(m, h) < 24) h.lookAt = m.aimPt(LK); else h.lookAt = h.gz || null; }
 function lockOn() { const c = G.cam; if (c.lock) { c.lock = null; SND.play('ui'); return; } let b = null, s = 1e9; for (const m of G.mons) if (hittable(m)) { const d = gdist(m, G.me); if (d > 44) continue; const v = d + Math.abs(angDiff(c.yaw, dirTo(G.me, m))) * 14; if (v < s) { s = v; b = m; } } if (b) { c.lock = b; c.free = 0; SND.play('ui'); } else { c.yaw = G.me.ry; c.pitch = .16; } }
 /* ── 그리기 ── */
 const PUSH = Array.from({ length: 6 }, () => [0, 0, 0, 0]);

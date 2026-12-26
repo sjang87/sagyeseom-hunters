@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>사계섬 사냥단</title>
+<meta name="description" content="멈춰 버린 계절을 깨우러 떠나는 3D 사냥 액션 게임">
+<meta name="theme-color" content="#0b0f14">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-14 -14 28 28'%3E%3Cg id='p'%3E%3Cpath fill='%23ffb4cd' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3Cpath fill='%238fe0c0' transform='rotate(90)' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3Cpath fill='%23ffb067' transform='rotate(180)' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3Cpath fill='%23bcdcff' transform='rotate(270)' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="ui.css?v=1">
+</head>
+<body>
+<canvas id="cv" aria-label="게임 화면"></canvas>
+<div id="words" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div id="vit"><div id="wp"><i></i><b></b></div><div class="bars"><div class="bar" id="hp"><div><i class="red"></i><i class="cur"></i></div></div><div class="bar" id="sta"><div><i class="cur"></i><i class="lost"></i></div></div><div id="buffs"></div></div></div>
+  <div id="pals"></div>
+  <div id="quest"><div id="clock"><div id="faint"></div><div id="time"></div></div><div id="coin" class="won"></div><div id="goal"></div><div id="hint"></div></div>
+  <div id="mons"></div>
+  <div id="mini"><canvas></canvas><span></span></div>
+  <div id="item"></div>
+  <div id="combo" hidden></div>
+  <div id="lock" hidden></div>
+  <div id="way" hidden><span></span></div>
+  <div id="act" hidden><kbd>E</kbd><span></span></div>
+  <div id="invite" hidden></div>
+</div>
+<div id="toasts" role="status"></div><div id="gots"></div><div id="tips" role="status"></div>
+<div id="pad" hidden></div>
+<div id="map" hidden></div>
+<div id="lbx" aria-hidden="true"><i></i><i></i><span><kbd>Space</kbd> 건너뛰기</span></div>
+<div id="banner" hidden></div><div id="finish" hidden></div><div id="mtitle" hidden></div>
+<div id="talk" hidden></div>
+<div id="title" hidden></div>
+<div id="panel" hidden></div>
+<div id="load"><div class="lt"><h2>사계섬 사냥단</h2><p class="tip">섬을 준비하고 있어요</p></div><div class="pg"><i></i></div></div>
+<div id="fade"></div>
+<div id="oops" hidden></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;z-index:30">이 게임은 자바스크립트를 켜야 할 수 있어요.</p></noscript>
+<script type="module" src="js/boot.js?v=1"></script>
+</body>
+</html>

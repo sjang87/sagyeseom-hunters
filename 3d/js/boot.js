@@ -1,0 +1,22 @@
+/* 시작: 저장을 읽고, 컴퓨터에 맞는 화면 품질을 고르고, 첫 화면을 연다 */
+import { G, S, UI, SND, NET } from './core.js'; import { init, run, W } from './game.js'; import { loadLocal } from './rules.js'; import { loadPics, bigPic, ORN } from './pic.js'; import { loadAnim } from './anim.js'; import { $, esc, X, initUI } from './ui.js'; import { ACT, focusTitle } from './menu.js'; import { isTouch, In } from './input.js'; import './town.js';
+/* 그래픽 장치 이름으로 어림잡은 품질. 실제로 느리면 게임이 그리는 크기를 저절로 줄인다 */
+function guess() {
+  try { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 0; const e = c.getExtension('WEBGL_debug_renderer_info'), n = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; c.getExtension('WEBGL_lose_context')?.loseContext(); if (/swiftshader|llvmpipe|basic render|software/i.test(n)) return 0; if (isTouch()) return /apple/i.test(n) ? 1 : 0; if (/RTX|RX ?[67]\d{3}|RX ?9\d{3}|Arc\W+[AB]\d|M[1-9] (Pro|Max|Ultra)/i.test(n)) return 3; if (/GTX ?(10[678]|16)|RX ?5\d{2,3}|Apple M|Quadro/i.test(n)) return 2; if (/Intel|Radeon\(TM\)|Vega|UHD|Iris/i.test(n)) return 1; return 2; } catch { return 1; }
+}
+let auto = null; const level = () => { const q = (S.v || X.tmp)?.opt.q ?? -1; return q >= 0 ? q : auto ??= guess(); }, lo = l => document.documentElement.toggleAttribute('data-lo', l === 0);
+UI.quality = () => { const l = level(); lo(l); document.body.classList.toggle('lo', l === 0); if (W.g && W.g.level !== l) { W.g.setLevel(l); W.g.scaleDyn = 1; } };
+/* ── 첫 화면 ── */
+let raf = 0; function petals(c) {
+  const x = c.getContext('2d'), N = 46, L = Array.from({ length: N }, () => ({ x: Math.random(), y: Math.random(), z: .35 + Math.random() ** 2 * 1.5, a: Math.random() * 6, s: Math.random() * 2 - 1, p: Math.random() * 6 })); let t0 = performance.now(); cancelAnimationFrame(raf);
+  const f = t => { if (G.mode !== 'title') return; raf = requestAnimationFrame(f); const d = Math.min(.05, (t - t0) / 1000); t0 = t; const k = Math.min(devicePixelRatio || 1, 1.5), w = c.width = Math.round(innerWidth * k), h = c.height = Math.round(innerHeight * k); for (const p of L) { p.y += d * .055 * p.z; p.x += d * (.035 * p.z + Math.sin(t / 900 + p.p) * .018); p.a += d * p.s * 1.6; p.p += d * .8; if (p.y > 1.06 || p.x > 1.08) { p.y = -.06 - Math.random() * .2; p.x = Math.random() * 1.1 - .2; } const r = h * .0085 * p.z, tilt = Math.abs(Math.sin(p.p * 1.7)) * .75 + .25; x.save(); x.translate(p.x * w, p.y * h); x.rotate(p.a); x.scale(1, tilt); const g = x.createLinearGradient(0, -r, 0, r * 1.3); g.addColorStop(0, `rgba(255,236,242,${p.z > 1.3 ? .5 : .92})`); g.addColorStop(1, `rgba(248,170,196,${p.z > 1.3 ? .4 : .88})`); x.fillStyle = g; x.beginPath(); x.moveTo(0, r * 1.3); x.bezierCurveTo(r * 1.25, r * .5, r * .95, -r * .9, r * .18, -r); x.lineTo(0, -r * .72); x.lineTo(-r * .18, -r); x.bezierCurveTo(-r * .95, -r * .9, -r * 1.25, r * .5, 0, r * 1.3); x.fill(); x.restore(); } }; raf = requestAnimationFrame(f);
+}
+UI.front = () => {
+  G.mode = 'title'; G.q = null; In.clear(); In.free(); if (X.scr) UI.close(); UI.mode(); SND.music('calm'); const s = S.v = loadLocal(), hash = /^#join-([A-Z2-9]{5})$/i.exec(location.hash), u = bigPic('hero');
+  $('#title').innerHTML = `<div class="bg"${u ? ` style="background-image:url(${u})"` : ''}></div><canvas id="pet"></canvas><div class="in"><div class="logo">${ORN('', 1)}<h1><span>사계섬</span>사냥단</h1><p>멈춰 버린 계절을 깨우러 떠나는 사냥</p></div><nav>${s ? `<button data-a="play">이어하기<small>${esc(s.name)} · ${s.ch > 5 ? '계절을 되찾은 사냥꾼' : s.ch + 1 + '번째 이야기'}</small></button>` : '<button data-a="newgame">시작하기</button>'}<button data-a="open|net">${hash ? '초대받은 방에 들어가기' : '친구와 같이 하기'}</button>${s ? '<button data-a="newgame">처음부터 새로</button>' : ''}<button data-a="open|help">조작법</button><button data-a="open|opt">설정</button></nav></div><i class="ver">3D판 1</i>`; $('#title').hidden = false; petals($('#pet')); setTimeout(focusTitle, 60);
+};
+async function main() {
+  S.v = loadLocal(); const l = level(); lo(l); if (!document.createElement('canvas').getContext('webgl2')) throw Error('webgl2'); init($('#cv'), $('#words'), l); initUI(ACT); document.body.classList.toggle('lo', l === 0); await Promise.all([loadPics(), loadAnim(), ...['500 16px Pre', '700 16px Pre', '500 16px Ham', '700 16px Ham'].map(f => document.fonts.load(f, '사계섬'))]); UI.front(); UI.load(false); run();
+}
+main().catch(e => { console.error(e); UI.fatal ? UI.fatal(e) : 0; });
+void NET;

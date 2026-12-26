@@ -4,7 +4,7 @@ from sculpt import *
 from parts import *
 import mdl
 from arm import pat, S
-PI = math.pi; NM = 32; L0 = 1 + NM; WC = 48
+PI = math.pi; NM = 64; L0 = 1 + NM; WC = 48
 @njit(fastmath=True, cache=True)
 def cat5(T, i, k, n, t):
     """n 개 값 사이를 부드럽게"""
