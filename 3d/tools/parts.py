@@ -69,7 +69,7 @@ def feather(g, o, d, up, L, w, c0, c1, J, W, rng, curl=.3, sway=.5, seg=3, bar=0
     """깃털: 가운데 깃대에서 양쪽으로 내려앉은 판. uv.x 에 줄무늬 세기(0~3)를 함께 담는다"""
     d = nrm(d); s = nrm(np.cross(up, d)); z = np.cross(d, s); P = []; N = []; C = []; T = []; o = np.asarray(o, float)
     for i in range(seg + 1):
-        u = i / seg; ww = w * (.42 + .58 * min(1, u * 2.6)); a = curl * u; c = o + d * (L * math.sin(a) / max(curl, 1e-3)) - z * (L * (1 - math.cos(a)) / max(curl, 1e-3)) + s * skew * L * u * u; zz = z * math.cos(a) + d * math.sin(a)
+        u = i / seg; ww = w * (.42 + .58 * min(1, u * 2.6)); a = curl * u; k_ = curl if abs(curl) > 1e-3 else 1e-3; c = o + d * (L * math.sin(a) / k_) - z * (L * (1 - math.cos(a)) / k_) + s * skew * L * u * u; zz = z * math.cos(a) + d * math.sin(a)
         for j in (-1, 0, 1): P.append(c + s * j * ww * .5 - zz * abs(j) * ww * cup); N.append(nrm(zz + s * j * .32)); C.append([*mixc(c0, c1, u), sway * u]); T.append((2 * bar + .02 + .96 * (j * .5 + .5), u))
     g.add(P, N, grid_idx(seg + 1, 3), C, J, W, T)
 MAP = [(0, 1.0), (7, .80), (13, .64), (19, .70), (25, .52), (31, .44), (38, .66), (46, .93), (53, .74), (59, .60), (65, .64), (72, .46), (80, .40), (90, .58), (99, .70), (107, .52), (118, .42), (135, .30), (158, .22), (180, .12)]

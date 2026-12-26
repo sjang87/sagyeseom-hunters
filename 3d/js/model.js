@@ -9,6 +9,7 @@ export function bin(u) {
     for (const [k, e] of Object.entries(h.parts)) {
       const g = new THREE.BufferGeometry(), q = get(e.pos), P = new Float32Array(q.length), m = get(e.nor), N = new Float32Array(m.length); for (let i = 0; i < q.length; i++) { const a = i % 3; P[i] = e.lo[a] + q[i] * e.sc[a]; N[i] = m[i] / 127; }
       g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+      if (e.alt) g.userData.alt = [P, ...e.alt.map(x => { const q = get(x.pos), O = new Float32Array(q.length); for (let i = 0; i < q.length; i++) O[i] = x.lo[i % 3] + q[i] * x.sc[i % 3]; return O; })];
       if (e.uv) { const t = get(e.uv), T = new Float32Array(t.length); for (let i = 0; i < t.length; i++) T[i] = e.ul[i & 1] + t[i] * e.us[i & 1]; g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); }
       if (e.col) g.setAttribute('aC', new THREE.BufferAttribute(get(e.col), 4, true));
       if (e.jnt) { g.setAttribute('skinIndex', new THREE.BufferAttribute(get(e.jnt), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(get(e.wgt), 4, true)); }

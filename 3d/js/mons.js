@@ -3,8 +3,10 @@ import * as THREE from '../lib/three.module.js';
 import { skinMat, furMat, partMat, texMat, cryMat } from './beast.js';
 import { std } from './mat.js';
 /* 깃털 결: 가운데 깃대, 비스듬한 깃가지, 해진 가장자리, 짙은 줄무늬 */
-const FEATHER = `{float k=floor(vT.x*.5),u=vT.x-2.*k,v=vT.y,e=abs(u-.5)*2.;float bb=n3(vec3(u*5.,v*78.-e*20.,vA.b*40.));float fr=n3(vec3(v*30.-e*8.,vA.r*60.,k*3.));float tip=smoothstep(.80,1.,v+e*e*.16);if(e+(fr-.5)*.5>1.04-tip*.45||v+(fr-.5)*.10+e*e*.12>1.01)discard;
+export const FEATHER = `{float k=floor(vT.x*.5),u=vT.x-2.*k,v=vT.y,e=abs(u-.5)*2.;float bb=n3(vec3(u*5.,v*78.-e*20.,vA.b*40.));float fr=n3(vec3(v*30.-e*8.,vA.r*60.,k*3.));float tip=smoothstep(.80,1.,v+e*e*.16);if(e+(fr-.5)*.5>1.04-tip*.45||v+(fr-.5)*.10+e*e*.12>1.01)discard;
 diffuseColor.rgb*=.74+.44*bb;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5,smoothstep(.09,.03,e)*.7);float b=smoothstep(.55,.78,sin(v*15.+fr*.9+e*1.5+.6)*.5+.5)*smoothstep(.10,.28,v)*k/3.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.040,.052,.085),b*.88);}`;
+/* 작은 깃털(옷·무기용): 결이 굵고 가장자리가 덜 해졌다 */
+export const PLUME = FEATHER.replace('v*78.-e*20.', 'v*30.-e*10.').replace('(fr-.5)*.5>', '(fr-.5)*.16>').replace('.74+.44*bb', '.86+.22*bb');
 /* 고래 살갗의 별: 구운 별자리 + 반짝이는 잔별 */
 const STARS = `{float g=kM.b;vec3 q=vB*2.6;vec3 id=floor(q),f=fract(q)-.5;float h=h3(id+3.1);vec3 o=(vec3(h3(id+7.),h3(id+11.),h3(id+17.))-.5)*.7;float s=smoothstep(.10,.0,length(f-o))*step(.72,h)*(.4+.6*sin(uTime*(1.+h*2.)+h*40.))*smoothstep(.30,.06,kC.r)*(1.-smoothstep(0.,.05,kC.a));float tw=.75+.25*sin(uTime*1.3+vB.z*1.7+vB.y*2.);gl_FragColor.rgb+=(vec3(.35,.72,1.)*g*g*1.9*tw+vec3(.75,.9,1.)*max(0.,s)*1.6);}`;
 const NOR = { srgb: 0 }, REP = { rep: 1 };

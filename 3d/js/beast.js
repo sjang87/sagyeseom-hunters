@@ -13,7 +13,7 @@ function furTex() {
   }
   const t = FUR = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-const SKV = `attribute vec4 aC;varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;`, SKE = `vA=aC;vT=uv;vB=position;vK=normalMatrix*mat3(skinMatrix);`;
+const SKV = `attribute vec4 aC;varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;`, SKE = `vA=aC;vT=uv;vB=position;\n#ifdef USE_SKINNING\nvK=normalMatrix*mat3(skinMatrix);\n#else\nvK=normalMatrix;\n#endif\n`;
 const SKF = `varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;uniform sampler2D tC,tN,tM;uniform vec4 uHit;uniform vec3 uTin;vec4 kC;vec3 kM;`;
 export const MICRO = `float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 /* o: coat 젖은 막, coatR, trans 비치는 살 [r,g,b,뾰족함], thin 얇은 곳 식, micro 잔결 크기, bump, tint, spec */
@@ -23,7 +23,7 @@ export function skinMat(t, o = {}) {
     vPars: SKV + (o.vPars || ''), vEnd: SKE + (o.vEnd || ''), fPars: SKF + MICRO + (o.fPars || ''),
     fMap: `kC=texture2D(tC,vT);kM=texture2D(tM,vT).rgb;diffuseColor.rgb=kC.rgb*uTin;${o.fMap || ''}`,
     fRough: `roughnessFactor=clamp(kM.g+(n3(vB*${(mi * .6).toFixed(1)})-.5)*.16,.06,1.);${o.fRough || ''}`,
-    fNor: `{vec3 n=texture2D(tN,vT).rgb*2.-1.;float dd=length(vViewPosition),mk=${o.bump ?? .5}*smoothstep(9.,2.5,dd);if(mk>.01){vec3 p=vB*${mi.toFixed(1)};float a=n3(p);vec3 g=vec3(n3(p+vec3(.35,0,0)),n3(p+vec3(0,.35,0)),n3(p+vec3(0,0,.35)))-a;n-=g*mk*(1.-kC.a);}normal=normalize(vK*n);if(!gl_FrontFacing)normal=-normal;}`,
+    fNor: `{vec3 n=texture2D(tN,vT).rgb*2.-1.;float dd=length(vViewPosition),mk=${o.bump ?? .5}*smoothstep(${(o.bfar || 9).toFixed(1)},${((o.bfar || 9) * .28).toFixed(1)},dd);if(mk>.01){vec3 p=vB*${mi.toFixed(1)};float a=n3(p);vec3 g=vec3(n3(p+vec3(.35,0,0)),n3(p+vec3(0,.35,0)),n3(p+vec3(0,0,.35)))-a;n-=g*mk*(1.-kC.a);}normal=normalize(vK*n);if(!gl_FrontFacing)normal=-normal;}`,
     fLit: `irradiance*=kM.r;radiance*=mix(kM.r,1.,.15);
 #ifdef USE_CLEARCOAT
 clearcoatRadiance*=smoothstep(.05,.8,kM.r);
@@ -47,7 +47,7 @@ export function furMat(t, o = {}) {
 /* 점마다 색이 정해진 부위(꽃, 잎, 가시, 깃털): aC.rgb 색, aC.a 바람에 흔들리는 정도 */
 export function partMat(o = {}) {
   const uni = { uHit: o.hit || v(new THREE.Vector4()), uGl: v(o.glow || 0) }; if (o.map) uni.tL = v(o.map);
-  return (o.coat ? phys : std)({ roughness: o.rough ?? .6, metalness: 0, side: o.side ?? THREE.DoubleSide, ...(o.coat ? { clearcoat: o.coat, clearcoatRoughness: o.coatR ?? .2 } : {}), ...(o.map ? { alphaTest: .45, alphaToCoverage: true } : {}) }, { key: 'part' + (o.key || '') + (o.map ? 'm' : ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .9, .8, 3])), trK: `trK=${o.tk ?? '.9'};`,
+  return (o.coat ? phys : std)({ roughness: o.rough ?? .6, metalness: o.metal || 0, side: o.side ?? THREE.DoubleSide, ...(o.coat ? { clearcoat: o.coat, clearcoatRoughness: o.coatR ?? .2 } : {}), ...(o.map ? { alphaTest: .45, alphaToCoverage: true } : {}) }, { key: 'part' + (o.key || '') + (o.map ? 'm' : ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .9, .8, 3])), trK: `trK=${o.tk ?? '.9'};`,
     vPars: `attribute vec4 aC;varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uWind;uniform float uTime;`.replace('uniform vec4 uWind;uniform float uTime;', ''), vEnd: `vA=aC;vT=uv;vB=position;`,
     fPars: `varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uHit;uniform float uGl;${o.map ? 'uniform sampler2D tL;' : ''}` + MICRO + (o.fPars || ''),
     fMap: `${o.map ? 'vec4 kL=texture2D(tL,vT);diffuseColor=vec4(kL.rgb*vA.rgb,kL.a);' : 'diffuseColor.rgb=vA.rgb*vA.rgb*(.62+.52*n3(vB*17.)+.24*n3(vB*51.));'}${o.fMap || ''}`, fRough: o.fRough || '', fNor: o.fNor || '', fLit: `irradiance*=${o.ao || '1.'};` + (o.fLit || ''),

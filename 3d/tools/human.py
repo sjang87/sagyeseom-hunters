@@ -68,6 +68,8 @@ def rest(V):
     h = R['head']; u = np.linalg.norm(J('head', 'tail') - h); R['hr1'] = h + [0, u * .62, -u * .62]; R['hr2'] = R['hr1'] + [0, -u * .75, -u * .32]; R['hr3'] = R['hr2'] + [0, -u * .9, -u * .05]; c = R['chest']; R['cp1'] = R['neck'] + [0, -u * .35, -u * .55]; R['cp2'] = R['cp1'] + [0, -u * 1.7, -u * .35]; R['cp3'] = R['cp2'] + [0, -u * 1.7, -u * .25]; w = R['hips'][1] + u * .55
     for d in ('FL', 'FR', 'BL', 'BR'): sx = 1 if d[1] == 'L' else -1; sz = 1 if d[0] == 'F' else -1; R['sk' + d] = np.array([sx * u * .42, w, R['hips'][2] + sz * u * .40]); R['sl' + d] = R['sk' + d] + [sx * u * .12, -u * 1.35, sz * u * .15]
     return R
+def head_box(V, W, R):
+    m = (W.argmax(1) == BI['head']) & (V[:, 1] > R['head'][1] + .055); P = V[m]; top = P[:, 1].max(); ry = .128 * (top - R['neck'][1]) / .27; c = np.array([0, top - ry, (P[:, 2].max() + P[:, 2].min()) * .5 - .006]); up = P[P[:, 1] > c[1] + .02]; return c, np.array([up[:, 0].max(), ry, (up[:, 2].max() - up[:, 2].min()) * .5])
 def body(id):
     q = PEOPLE[id]; V = mh.morph(q['p']); used = np.unique(mh.base()[1]['faceVerts']); lo, hi = V[used, 1].min(), V[used, 1].max(); k = q['h'] / (hi - lo); V = (V - [0, lo, 0]) * k; return V, k
 HAIR = {'f': ['toigo_curled_under_bob_with_bangs', 'ponytail01', 'elvs_double_mh_braid', 'bob01', 'culturalibre_hair_01'], 'm': ['culturalibre_hair_02', 'short01', 'short03', 'bob01', 'ponytail01'], 'elder': ['rehmanpolanski_hair_bun_brown'], 'smith': ['short04'], 'cook': ['short01'], 'shop': ['elvs_french_braid_variation'], 'gem': ['toigo_inverted_bob_with_bangs']}
@@ -89,7 +91,7 @@ def pack(P, W, x=None):
     i, w = top4(W); return dict(P, jnt=i, wgt=w, x=x)
 def build(id, OUT=OUT):
     q = PEOPLE[id]; V, k = body(id); m, a = mh.base(); FV = a['faceVerts'].reshape(-1, 4); FU = a['faceUVs'].reshape(-1, 4); uv = a['uvs'].reshape(-1, 2); W = weights(); R = rest(V); F = np.concatenate([FV[:, [0, 1, 2]], FV[:, [0, 2, 3]]]); U = np.concatenate([FU[:, [0, 1, 2]], FU[:, [0, 2, 3]]]); N = mh.normals(V, F)
-    dom = W.argmax(1); nm = [b for b, _ in BONES]; keep = np.zeros(len(V), bool); arm = [BI[n] for n in nm if n[:-1] in ('uarm', 'farm', 'ftw', 'hand') or n in FING]; keep |= np.isin(dom, arm + [BI['neck'], BI['head'], BI['eyeL'], BI['eyeR']]); col = np.isin(dom, [BI['clavL'], BI['clavR'], BI['chest']]) & (V[:, 1] > R['neck'][1] - .035 * q['h']); keep |= col; ok = keep[F].all(1); F2, U2 = F[ok], U[ok]
+    dom = W.argmax(1); nm = [b for b, _ in BONES]; keep = np.zeros(len(V), bool); arm = [BI[n] for n in nm if n[:-1] == 'hand' or n in FING]; keep |= np.isin(dom, arm + [BI['neck'], BI['head'], BI['eyeL'], BI['eyeR']]); keep |= np.minimum(np.linalg.norm(V - R['handL'], axis=1), np.linalg.norm(V - R['handR'], axis=1)) < .085; col = np.isin(dom, [BI['clavL'], BI['clavR'], BI['chest']]) & (V[:, 1] > R['neck'][1] - .035 * q['h']); keep |= col; ok = keep[F].all(1); F2, U2 = F[ok], U[ok]
     vi, uv2, I = mh.corners(V, F2, U2, uv); i, w = top4(W[vi]); hand = np.isin(dom, [BI[n] for n in nm if n.startswith('hand') or n in FING]); fin = np.zeros(len(V))
     for s in 'LR':
         for f in FN:
@@ -112,7 +114,7 @@ def build(id, OUT=OUT):
     mo = {}; 
     for n in ('skin', 'brow', 'lash'):
         for a_, D in P[n].pop('mo').items(): j = np.nonzero(np.abs(D).max(1) > 2e-5)[0]; mo[f'{n}:{a_}'] = [j.tolist(), np.round(D[j] * 1e5).astype(int).ravel().tolist()]
-    meta['mo'] = mo; meta['brow'] = q['brow']; meta['lash'] = q['lash']; meta['hair'] = HAIR[id]; n = mdl.save(OUT + id + '.bin', P, meta); print(id, 'h', round(q['h'], 2), {a_: len(np.ravel(p['idx'])) // 3 for a_, p in P.items()}, n // 1024, 'KB', flush=True)
+    meta['mo'] = mo; meta['brow'] = q['brow']; hd = head_box(V, W, R); meta['head'] = dict(c=np.round(hd[0], 5).tolist(), r=np.round(hd[1], 5).tolist()); meta['lash'] = q['lash']; meta['hair'] = HAIR[id]; n = mdl.save(OUT + id + '.bin', P, meta); print(id, 'h', round(q['h'], 2), {a_: len(np.ravel(p['idx'])) // 3 for a_, p in P.items()}, n // 1024, 'KB', flush=True)
     # 피부 그림: 드러나는 곳만 남긴다
     im = Image.open(mh.D + f'textures/skin_{q["skin"]}.jpg').convert('RGB'); S = im.size[0]; M = Image.new('L', im.size, 0); from PIL import ImageDraw, ImageFilter; dr = ImageDraw.Draw(M)
     for t in uv2[I]: dr.polygon([(x * S, y * S) for x, y in t], fill=255)
