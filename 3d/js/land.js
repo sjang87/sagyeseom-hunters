@@ -23,7 +23,7 @@ export class Land {
       const ed = [i => i, i => CH * w + i, i => i * w, i => i * w + CH]; ed.forEach((e, S) => { for (let i = 0; i < CH; i += s) { const A = w * w + S * w + i, B = A + s, p = e(i), r = e(i + s); a.push(p, A, r, r, A, B, p, r, A, r, B, A); } });
       idx.push(new THREE.BufferAttribute(new Uint16Array(a), 1));
     }
-    const mat = this.mat = std({ color: 0xffffff, roughness: 1, metalness: 0 }, {
+    const mat = this.mat = std({ color: 0xffffff, roughness: 1, metalness: 0 }, { still: 1,
       key: 'land' + (ic ? 'i' : '') + (o.spark ? 's' : ''), uni: { tIce: { value: ic }, uUw: { value: new THREE.Color(...(o.deep || [.16, .34, .30])) }, uSpk: { value: o.spark || 0 }, tC: { value: tc }, tN: { value: tn }, tM: this.mask, uSc: { value: new THREE.Vector4(...(o.scale || [.32, .36, .16, .3])) }, uT0: { value: new THREE.Color(...(o.tint?.[0] || [1, 1, 1])) }, uT1: { value: new THREE.Color(...(o.tint?.[1] || [1, 1, 1])) }, uT2: { value: new THREE.Color(...(o.tint?.[2] || [1, 1, 1])) }, uT3: { value: new THREE.Color(...(o.tint?.[3] || [1, 1, 1])) }, uRgh: { value: new THREE.Vector4(...(o.rough || [.95, .9, .82, .95])) }, uWl: { value: this.water }, uGl: { value: o.under || 1 }, uPet: { value: this.pet = new THREE.Vector4(...(o.petal || [1, .8, .86, 0])) }, tLi: { value: li }, tLn: { value: ln }, uLs: { value: o.litterSize || 1 } },
       vPars: 'varying vec3 vNW;', vEnd: 'vNW=objectNormal;',
       fPars: `uniform mediump sampler2DArray tC,tN;uniform sampler2D tM;uniform vec4 uSc,uRgh;uniform vec3 uT0,uT1,uT2,uT3;uniform float uWl,uGl;varying vec3 vNW;vec3 lN;float lR,lH,lWet;uniform vec4 uPet;uniform sampler2D tLi,tLn,tIce;uniform float uLs,uSpk;uniform vec3 uUw;float lIc,lSp;
@@ -72,7 +72,7 @@ ${o.spark ? `{vec2 g=floor(P*95.);vec3 rn=vec3(h12(g),h12(g+17.3),h12(g+41.7))-.
     };
     const S = this.GS = 8, base = Math.round((o.n || 4600) * this.g.q.grass); this.gb = base; const geo = [mk(4, base, 7, 4), mk(3, base, 7, 3), mk(2, base, 7, 2)];
     const uni = { tM: this.mask, uHgt: U.uHgt, uPush: U.uPush, uGa: { value: new THREE.Color(...(o.a || [.028, .06, .012])) }, uGb: { value: new THREE.Color(...(o.b || [.13, .2, .045])) }, uGc: { value: new THREE.Color(...(o.c || [.21, .19, .07])) }, uGh: { value: new THREE.Vector4(o.h || .40, o.hv || .5, o.w || .0062, S) }, uGl: { value: new THREE.Vector4(this.g.q.grass, 13, 40, o.far || 88) }, uGs: { value: o.snow || 0 }, uGcl: { value: o.clump || 0 }, uWl: { value: this.water }, uPet: { value: this.pet }, uLandV: U.uLand };
-    const m = this.gm = std({ color: 0xffffff, roughness: .62, metalness: 0, side: THREE.DoubleSide }, {
+    const m = this.gm = std({ color: 0xffffff, roughness: .62, metalness: 0, side: THREE.DoubleSide }, { still: 1,
       key: 'grass', uni, trans: new THREE.Vector4(1.0, 1.05, .5, 3),
       vPars: `attribute vec4 aI;uniform sampler2D tM,uHgt;uniform vec4 uGh,uGl;uniform vec4 uPush[6];uniform float uWl,uGcl;varying vec4 vG;varying vec2 vGs;varying float vPt;uniform vec4 uPet;uniform sampler2D uLandV;vec3 gP,gN;float gK;${NOISE}`,
       vNor: `{vec2 c=(modelMatrix*vec4(aI.x*uGh.w,0.,aI.y*uGh.w,1.)).xz;vec2 uv=(c-uRect.xy)*uRect.z;vec3 mk=textureLod(tM,uv,0.).rgb;float gh=textureLod(uHgt,uv,0.).r;float D=length(cameraPosition-vec3(c.x,gh,c.y));
@@ -90,8 +90,8 @@ gN=normalize(mix(nn,vec3(0.,1.,0.),mix(.42,.8,smoothstep(8.,40.,D))));vG=vec4(t,
 objectNormal=(vec4(gN,0.)*modelMatrix).xyz;`,
       vPos: 'transformed=(inverse(modelMatrix)*vec4(gP,1.)).xyz;',
       fPars: `uniform vec3 uGa,uGb,uGc;uniform float uGs;uniform vec4 uPet;varying vec4 vG;varying vec2 vGs;varying float vPt;`,
-      fMap: `{float t=vG.x;vec3 b=mix(uGb,uGc,smoothstep(.45,.85,vG.y*.75+vG.z*.45));b*=.72+.55*vG.w;vec3 a=mix(uGa,uGa*1.6,vG.y);vec3 c=mix(a,b,smoothstep(0.,.9,t));c=mix(c,vec3(.82,.88,.96),uGs*smoothstep(.15,.7,t+vG.z*.3));c=mix(c,uPet.rgb*vec3(.95,.78,.84)*(.8+.3*vG.z),min(1.,vPt)*step(.45,t));diffuseColor.rgb=c;}`,
-      trK: 'trK=vG.x;', fLit: '{float ao=mix(.22,1.,smoothstep(0.,.75,vG.x));irradiance*=ao;radiance*=ao*.7;reflectedLight.directDiffuse*=mix(.35,1.,smoothstep(0.,.6,vG.x));reflectedLight.directSpecular*=ao*.6;}',
+      fMap: `float gFk=smoothstep(14.,58.,vGs.x)*.8,gT=mix(vG.x,.66,gFk);{float t=gT;vec3 b=mix(uGb,uGc,smoothstep(.45,.85,vG.y*.75+vG.z*.45));b*=mix(.72+.55*vG.w,1.,gFk);vec3 a=mix(uGa,uGa*1.6,vG.y);vec3 c=mix(a,b,smoothstep(0.,.9,t));c=mix(c,vec3(.82,.88,.96),uGs*smoothstep(.15,.7,t+vG.z*.3));c=mix(c,uPet.rgb*vec3(.95,.78,.84)*(.8+.3*vG.z),min(1.,vPt)*step(.45,t));diffuseColor.rgb=c;}`,
+      trK: 'trK=vG.x;', fLit: '{float ao=mix(.22,1.,smoothstep(0.,.75,gT));irradiance*=ao;radiance*=ao*.7;reflectedLight.directDiffuse*=mix(.35,1.,smoothstep(0.,.6,gT));reflectedLight.directSpecular*=ao*.6;}',
     });
     this.gpool = []; this.ggeo = geo; for (let i = 0; i < 520; i++) { const me = new THREE.Mesh(geo[0], m); me.visible = false; me.receiveShadow = true; me.matrixAutoUpdate = false; me.frustumCulled = false; this.grp.add(me); this.gpool.push(me); }
   }

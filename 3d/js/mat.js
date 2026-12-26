@@ -31,6 +31,7 @@ vec3 wildFog(vec3 c,vec3 p){vec3 V=p-cameraPosition;float d=length(V);V/=d;float
 float a=abs(vy*k)<1e-4?dd:(1.-exp(-dd*vy*k))/(vy*k);float f=1.-exp(-uFogP.x*exp(-(cameraPosition.y-uFogP.z)*k)*max(0.,a));
 float m=max(dot(V,uSunDir),0.);return mix(c,mix(uFogCol,uFogSun,pow(m,6.)*.75+pow(m,48.)*.25),clamp(f,0.,1.));}
 `;
+/* still: 땅과 집처럼 움직이지 않는 것. 화소의 투명도 칸에 0 을 적어 두면, 장면을 겹칠 때 움직이는 몸과 구별된다 */
 /* o: vPars vNor vPos vEnd (꼭짓점) / fPars fMap fNor fRough fLit fEnd (화소) / trans [색, 세기, 뾰족함] / uni / key / noFog */
 export function wild(m, o = {}) {
   m.defines = { ...(m.defines || {}), WILD: '' };
@@ -67,10 +68,10 @@ clearcoatRadiance*=mix(.3,1.,sv);
 #endif
 }` + (o.fLit || ''));
     if (o.trans) { R('varying vec3 vViewPosition;', 'varying vec3 vViewPosition;\nuniform vec4 uTr;uniform vec3 uSunDirV;'); R('#include <lights_physical_fragment>', 'float trK=1.;\n' + (o.trK || '') + '\n#include <lights_physical_fragment>'); s.uniforms.uTr = v(o.trans); s.uniforms.uSunDirV = SUNV; }
-    R('#include <fog_fragment>', (o.fEnd || '') + (o.noFog ? '' : '\ngl_FragColor.rgb=wildFog(gl_FragColor.rgb,vW);'));
+    R('#include <fog_fragment>', (o.fEnd || '') + (o.noFog ? '' : '\ngl_FragColor.rgb=wildFog(gl_FragColor.rgb,vW);') + (o.still ? '\ngl_FragColor.a=0.;' : ''));
     if (o.after) o.after(s);
   };
-  m.customProgramCacheKey = () => 'w' + key + (o.far ? 'f' : '') + (o.trans ? 't' : '') + (o.noFog ? 'n' : '');
+  m.customProgramCacheKey = () => 'w' + key + (o.far ? 'f' : '') + (o.trans ? 't' : '') + (o.noFog ? 'n' : '') + (o.still ? 's' : '');
   return m;
 }
 export const SUNV = v(new THREE.Vector3());

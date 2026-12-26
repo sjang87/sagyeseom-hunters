@@ -46,7 +46,7 @@ export function doEv(e) {
       else { SND.play('break', m); SND.play('boom', m); if (!e[3]) SND.play('dying', { x: m.x, z: m.z, k: m.kind }); G.stop = Math.max(G.stop, 18); G.slow = 60; FX.flash(.7, '#ffffff'); G.cam.shake(1.1); FX.slain(m); }
       UI.monDown(m, e[2]); G.onDown?.(m, e[2]); break;
     }
-    case 'M': UI.beastNote(e[1], e[2]); break;
+    case 'M': { const p = /^phase(\d)$/.exec(e[1]); if (p) for (const m of G.mons) if (m.kind === e[2]) m.phase = +p[1]; UI.beastNote(e[1], e[2]); break; }
     case 'Z': { const m = uidMon(e[1]); if (m) { FX.word(m.x, m.y + (m.topY || 4) + 1, m.z, '화났다!', '#ff7a4d', 1); FX.rage(m); } SND.play('warn'); break; }
   }
 }

@@ -16,12 +16,15 @@ export const LEVEL = {
   3: { n: '최고', res: 1, msaa: 4, shadow: 3072, far: 72, ao: 1, rays: 1, grass: 1.25, tree: 1.25, fx: 1.2, refl: 1 },
 };
 const VS = `varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
-const mk = (f, u, d) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 vUv;\n' + f, uniforms: Object.fromEntries(Object.entries(u).map(([k, x]) => [k, { value: x }])), depthTest: false, depthWrite: false, defines: d || {}, toneMapped: false });
+const JIT = { value: new THREE.Vector2() };
+const mk = (f, u, d) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 vUv;\n' + f, uniforms: { ...Object.fromEntries(Object.entries(u).map(([k, x]) => [k, { value: x }])), uJ: JIT }, depthTest: false, depthWrite: false, defines: d || {}, toneMapped: false });
 const LIN = `uniform highp sampler2D tD;uniform vec4 uP;float lin(float z){return uP.w/(z*2.-1.+uP.z);}vec3 vpos(vec2 u){float d=lin(textureLod(tD,u,0.).x);return vec3((u*2.-1.)/uP.xy*d,-d);}
-float b4(vec2 p){ivec2 i=ivec2(p)&3;const int M[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(M[i.y*4+i.x])+.5)/16.;}`;
+uniform vec2 uJ;float b4(vec2 p){ivec2 i=ivec2(p+uJ)&3;const int M[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(M[i.y*4+i.x])+.5)/16.;}`;
 /* 둘째 번에 그리는 재질이 함께 쓰는 값 */
 export const V2 = { tScene: { value: null }, tDepth: { value: null }, uProj: { value: new THREE.Vector4() }, uRes: { value: new THREE.Vector2() }, uSS: { value: 1 }, uVP: { value: new THREE.Matrix4() } };
 export const V2G = `uniform highp sampler2D tDepth;uniform sampler2D tScene;uniform vec4 uProj;uniform vec2 uRes;uniform float uSS;float linZ(float z){return uProj.w/(z*2.-1.+uProj.z);}`;
+/* 화소 안의 어디를 볼지 장면마다 조금씩 옮긴다 */
+const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = i / b | 0; } return r; }, HAL = Array.from({ length: 16 }, (_, i) => [hal(i + 1, 2), hal(i + 1, 3)]), M4 = new THREE.Matrix4();
 export class Gfx {
   constructor(canvas, level = 2) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
@@ -32,17 +35,17 @@ export class Gfx {
     this.tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); this.tri.frustumCulled = false;
     this.fs = new THREE.Scene(); this.fs.add(this.tri); this.fc = new THREE.Camera();
     this.grade = { key: .2, adapt: .6, adMax: 2, exp: 1, sat: 1.06, con: 1.05, tint: new THREE.Color(1, 1, 1), shadow: new THREE.Color(0, 0, 0), vig: .32, bloom: .055, rays: .5, dof: 0, focus: 8, grain: .0035, fade: 0, hurt: 0, flash: 0, gray: 0 };
-    this.over = true; this.sun.layers.enableAll(); this.mats(); this.setLevel(level); this.scaleDyn = 1; this.w = this.h = 0;
+    this.over = true; this.taa = true; this.hi = 0; this.pv = new THREE.Matrix4(); this.mov = []; this.sun.layers.enableAll(); this.mats(); this.setLevel(level); this.scaleDyn = 1; this.w = this.h = 0;
   }
   setLevel(l) { this.level = l; const q = this.q = { ...LEVEL[l] }; this.sun.shadow.mapSize.set(q.shadow, q.shadow); this.sun.shadow.camera.far = q.far; if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } U.uFar.value.set(q.far * .8, q.far * .98); this.w = 0; }
   size(w, h, dpr = 1) {
     const s = this.q.res * this.scaleDyn, W = Math.max(64, Math.round(w * dpr * s)), H = Math.max(64, Math.round(h * dpr * s)), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (W === this.w && H === this.h && cw === this.cw && ch === this.ch) return;
     this.w = W; this.h = H; this.cw = cw; this.ch = ch; this.r.setSize(cw, ch, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
-    for (const k of ['hdr', 'dcp', 'ldr', 'cmp', 'ao', 'ao2', 'ray', 'ray2']) this[k]?.dispose(); this.dcp = null; this.bl?.forEach(b => b.dispose());
+    for (const k of ['hdr', 'dcp', 'ldr', 'cmp', 'ao', 'ao2', 'ray', 'ray2']) this[k]?.dispose(); this.his?.forEach(b => b.dispose()); this.dcp = null; this.bl?.forEach(b => b.dispose());
     const RT = (w, h, o) => { const t = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o }); t.texture.generateMipmaps = false; return t; };
     const DT = () => { const t = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); t.minFilter = t.magFilter = THREE.NearestFilter; return t; }, dt = DT();
-    this.hdr = RT(W, H, { depthBuffer: true, samples: this.q.msaa, depthTexture: dt }); if (!this.q.msaa) this.dcp = RT(W, H, { depthBuffer: true, depthTexture: DT(), type: THREE.UnsignedByteType }); this.cmp = RT(W, H); this.ldr = RT(W, H, { type: THREE.UnsignedByteType });
+    this.hdr = RT(W, H, { depthBuffer: true, samples: this.q.msaa, depthTexture: dt }); if (!this.q.msaa) this.dcp = RT(W, H, { depthBuffer: true, depthTexture: DT(), type: THREE.UnsignedByteType }); this.cmp = RT(W, H); this.ldr = RT(W, H, { type: THREE.UnsignedByteType }); this.his = [RT(W, H), RT(W, H)]; this.fresh = 1;
     const w2 = W >> 1, h2 = H >> 1; this.ao = RT(w2, h2, { type: THREE.UnsignedByteType }); this.ao2 = RT(w2, h2, { type: THREE.UnsignedByteType }); this.ray = RT(w2, h2); this.ray2 = RT(w2, h2);
     this.bl = []; let bw = w2, bh = h2; for (let i = 0; i < 6 && bw > 8 && bh > 8; i++) { this.bl.push(RT(bw, bh)); bw >>= 1; bh >>= 1; }
   }
@@ -82,11 +85,20 @@ vec3 k=mix(agxO(agx(c*1.2)),aces(c*.72),.72);float l=dot(k,vec3(.2126,.7152,.072
 float e=smoothstep(.1,.75,length(q)*1.15);k=mix(k,vec3(.38,.01,.015)*(.4+l),e*uB.z);k=mix(k,vec3(1.,.97,.92),uB.w);k*=1.-uD.z;
 k=pow(clamp(k,0.,1.),vec3(1./2.2));k+=(h(gl_FragCoord.xy+fract(uT)*61.)-.5)*uB.y;gl_FragColor=vec4(k,dot(k,vec3(.299,.587,.114)));}`,
       { t: null, tB: null, tE: null, uE: new THREE.Vector3(.2, .6, 2), uA: new THREE.Vector4(), uB: new THREE.Vector4(), uD: new THREE.Vector4(), uTint: new THREE.Color(), uShd: new THREE.Color(), uPx: new THREE.Vector2(), uT: 0 });
-    this.mAA = mk(`uniform sampler2D t;uniform vec2 uPx;uniform float uS;void main(){vec4 m=texture2D(t,vUv);float M=m.a,a=texture2D(t,vUv+vec2(-uPx.x,-uPx.y)*.5).a,b=texture2D(t,vUv+vec2(uPx.x,-uPx.y)*.5).a,c=texture2D(t,vUv+vec2(-uPx.x,uPx.y)*.5).a,d=texture2D(t,vUv+uPx*.5).a;
+    /* 지난 장면들을 겹쳐 가는 선과 점무늬를 없앤다. 카메라가 움직인 만큼 되짚어 찾고, 움직이는 몸은 몸이 옮겨 간 만큼 더 되짚는다 */
+    this.mTA = mk(LIN + `uniform sampler2D t,tH,tM;uniform mat4 uIn,uPV;uniform vec2 uPx;uniform float uK;uniform vec4 uMv[8],uMd[8];
+vec3 hist(vec2 u){vec2 S=1./uPx,p=u*S,c=floor(p-.5)+.5,f=p-c,f2=f*f,f3=f2*f;vec2 w0=-.5*f3+f2-.5*f,w1=1.5*f3-2.5*f2+1.,w3=.5*f3-.5*f2,w2=1.-w0-w1-w3,w12=w1+w2,a=(c-1.)*uPx,b=(c+w2/w12)*uPx,d=(c+2.)*uPx;float k0=w12.x*w0.y,k1=w0.x*w12.y,k2=w12.x*w12.y,k3=w3.x*w12.y,k4=w12.x*w3.y;
+return max((texture2D(tH,vec2(b.x,a.y)).rgb*k0+texture2D(tH,vec2(a.x,b.y)).rgb*k1+texture2D(tH,b).rgb*k2+texture2D(tH,vec2(d.x,b.y)).rgb*k3+texture2D(tH,vec2(b.x,d.y)).rgb*k4)/(k0+k1+k2+k3+k4),vec3(0.));}
+void main(){vec3 c=texture2D(t,vUv).rgb;if(uK>=1.){gl_FragColor=vec4(c,dot(c,vec3(.299,.587,.114)));return;}vec2 o=vec2(0.);float zm=1.;for(int i=0;i<5;i++){vec2 e=i==0?vec2(0.):vec2(float((i&1)*2-1),float((i&2)-1))*uPx;float z=textureLod(tD,vUv+e,0.).x;if(z<zm){zm=z;o=e;}}
+float d=lin(min(zm,.9999999));vec3 w=(uIn*vec4((vUv*2.-1.)/uP.xy*d,-d,1.)).xyz;float k=uK,mv=0.;if(texture2D(tM,vUv+o).a>.4){float b=1.;vec3 D=vec3(0.);for(int i=0;i<8;i++){float r=length(w-uMv[i].xyz)/max(uMv[i].w,.01);if(r<b){b=r;D=uMd[i].xyz;mv=1.;}}w-=D;}
+vec4 q=uPV*vec4(w,1.);vec2 h=q.xy/q.w*.5+.5;vec3 a=vec3(0.),b=vec3(0.),mn=vec3(9.),mx=vec3(-9.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 s=texture2D(t,vUv+vec2(x,y)*uPx).rgb;a+=s;b+=s*s;mn=min(mn,s);mx=max(mx,s);}a/=9.;vec3 sg=sqrt(max(b/9.-a*a,vec3(0.)));
+vec3 H=hist(h),lo=max(mn,a-sg*1.35)-.004,hi=min(mx,a+sg*1.35)+.004,cc=(lo+hi)*.5,ex=(hi-lo)*.5+1e-4,v=H-cc,r=abs(v/ex);float m=max(r.x,max(r.y,r.z));if(m>1.)H=cc+v/m;vec2 dv=(h-vUv)/uPx;k=mix(k,.22,mv);k=clamp(k+min(.16,length(dv)*.006),0.,1.);if(h.x<0.||h.y<0.||h.x>1.||h.y>1.||q.w<=0.)k=1.;
+vec3 R=mix(H,c,k);gl_FragColor=vec4(R,dot(R,vec3(.299,.587,.114)));}`, { t: null, tH: null, tM: null, tD: null, uP: new THREE.Vector4(), uIn: new THREE.Matrix4(), uPV: new THREE.Matrix4(), uPx: new THREE.Vector2(), uK: .1, uMv: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, .01)), uMd: Array.from({ length: 8 }, () => new THREE.Vector4()) });
+    this.mAA = mk(`uniform sampler2D t;uniform vec2 uPx;uniform float uS,uF;void main(){vec4 m=texture2D(t,vUv);float M=m.a,a=texture2D(t,vUv+vec2(-uPx.x,-uPx.y)*.5).a,b=texture2D(t,vUv+vec2(uPx.x,-uPx.y)*.5).a,c=texture2D(t,vUv+vec2(-uPx.x,uPx.y)*.5).a,d=texture2D(t,vUv+uPx*.5).a;
 float lo=min(M,min(min(a,b),min(c,d))),hi=max(M,max(max(a,b),max(c,d)));vec2 D=vec2(-((a+b)-(c+d)),(a+c)-(b+d));float k=max((a+b+c+d)*.03,.008),q=1./(min(abs(D.x),abs(D.y))+k);D=clamp(D*q,-8.,8.)*uPx;vec3 r=m.rgb;
-if(hi-lo>max(.045,hi*.12)){vec3 A=.5*(texture2D(t,vUv+D*(1./3.-.5)).rgb+texture2D(t,vUv+D*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(t,vUv-D*.5).rgb+texture2D(t,vUv+D*.5).rgb);float l=dot(B,vec3(.299,.587,.114));r=(l<lo||l>hi)?A:B;}
+if(uF>0.&&hi-lo>max(.045,hi*.12)){vec3 A=.5*(texture2D(t,vUv+D*(1./3.-.5)).rgb+texture2D(t,vUv+D*(2./3.-.5)).rgb),B=A*.5+.25*(texture2D(t,vUv-D*.5).rgb+texture2D(t,vUv+D*.5).rgb);float l=dot(B,vec3(.299,.587,.114));r=(l<lo||l>hi)?A:B;}
 else if(uS>0.){vec3 n=texture2D(t,vUv+vec2(0.,uPx.y)).rgb,s=texture2D(t,vUv-vec2(0.,uPx.y)).rgb,e=texture2D(t,vUv+vec2(uPx.x,0.)).rgb,w=texture2D(t,vUv-vec2(uPx.x,0.)).rgb;vec3 mn=min(r,min(min(n,s),min(e,w))),mx=max(r,max(max(n,s),max(e,w)));vec3 am=sqrt(clamp(min(mn,1.-mx)/max(mx,vec3(.001)),0.,1.));vec3 wt=-am*mix(.125,.2,uS);r=clamp((r+(n+s+e+w)*wt)/(1.+4.*wt),0.,1.);}
-gl_FragColor=vec4(r,1.);}`, { t: null, uPx: new THREE.Vector2(), uS: .5 });
+gl_FragColor=vec4(r,1.);}`, { t: null, uPx: new THREE.Vector2(), uS: .5, uF: 1 });
   }
   /* 한 겹으로 그리는 '가볍게' 화질: 그리면서 깊이를 읽을 수 없으니 깊이를 따로 떠 둔다 */
   keepDepth() { const r = this.r, g = r.getContext(), P = r.properties; if (!P.get(this.dcp).__webglFramebuffer) r.initRenderTarget(this.dcp); const S = r.state; S.bindFramebuffer(g.READ_FRAMEBUFFER, P.get(this.hdr).__webglFramebuffer); S.bindFramebuffer(g.DRAW_FRAMEBUFFER, P.get(this.dcp).__webglFramebuffer); g.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, g.DEPTH_BUFFER_BIT, g.NEAREST); S.bindFramebuffer(g.READ_FRAMEBUFFER, null); S.bindFramebuffer(g.DRAW_FRAMEBUFFER, null); }
@@ -94,7 +106,7 @@ gl_FragColor=vec4(r,1.);}`, { t: null, uPx: new THREE.Vector2(), uS: .5 });
   pass(m, to) { this.tri.material = m; this.r.setRenderTarget(to); this.r.render(this.fs, this.fc); }
   render(time) {
     const r = this.r, c = this.cam, g = this.grade, q = this.q, P = c.projectionMatrix.elements; r.info.reset(); r.autoClear = true;
-    c.updateMatrixWorld(); SUNV.value.copy(U.uSunDir.value).transformDirection(c.matrixWorldInverse); this.sun.position.copy(U.uSunDir.value).multiplyScalar(100); this.sun.updateMatrixWorld();
+    c.updateMatrixWorld(); const PE = c.projectionMatrix.elements, p8 = PE[8], p9 = PE[9], n = this.fi = ((this.fi || 0) + 1) % 16; M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (this.taa) { PE[8] += (HAL[n][0] - .5) * 2 / this.w; PE[9] += (HAL[n][1] - .5) * 2 / this.h; JIT.value.set(n * 5 & 3, n * 7 >> 2 & 3); } else JIT.value.set(0, 0); SUNV.value.copy(U.uSunDir.value).transformDirection(c.matrixWorldInverse); this.sun.position.copy(U.uSunDir.value).multiplyScalar(100); this.sun.updateMatrixWorld();
     r.setRenderTarget(this.hdr); c.layers.set(0); r.shadowMap.autoUpdate = true; r.render(this.scene, c); r.autoClear = false; r.shadowMap.autoUpdate = false;
     /* 둘째 번: 물, 꽃잎, 불빛처럼 비치는 것들. 앞에서 그린 그림과 깊이를 읽을 수 있다. */
     V2.tScene.value = this.hdr.texture; V2.tDepth.value = this.hdr.depthTexture; V2.uProj.value.set(P[0], P[5], P[10], P[14]); V2.uRes.value.set(this.w, this.h); V2.uSS.value = q.msaa ? 1 : 0; V2.uVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
@@ -113,6 +125,10 @@ gl_FragColor=vec4(r,1.);}`, { t: null, uPx: new THREE.Vector2(), uS: .5 });
     { const u = this.mLum.uniforms, a = this.lum[this.li], b = this.lum[this.li ^= 1], dt = Math.min(.2, Math.max(0, (time || 0) - (this.lt || 0))); this.lt = time || 0; u.t.value = src.texture; u.tO.value = a.texture; u.uK.value = this.lumOn ? 1 - Math.exp(-dt * 1.6) : 1; this.lumOn = 1; this.pass(this.mLum, b); }
     for (let i = this.bl.length - 1; i > 0; i--) { const u = this.mUp.uniforms; u.t.value = this.bl[i].texture; u.uPx.value.set(1 / this.bl[i].width, 1 / this.bl[i].height); u.uK.value = 1; this.pass(this.mUp, this.bl[i - 1]); }
     { const u = this.mFin.uniforms; u.t.value = this.cmp.texture; u.tB.value = this.bl[0].texture; u.tE.value = this.lum[this.li].texture; u.uE.value.set(g.key, g.adapt, g.adMax); u.uA.value.set(g.exp, g.sat, g.con, g.bloom / this.bl.length * 2.4); u.uB.value.set(g.vig, g.grain, g.hurt, g.flash); u.uD.value.set(g.dof, this.h / 90, g.fade, g.gray); u.uTint.value.copy(g.tint); u.uShd.value.copy(g.shadow); u.uPx.value.set(1 / this.w, 1 / this.h); u.uT.value = time || 0; this.pass(this.mFin, this.ldr); }
-    { const u = this.mAA.uniforms; u.t.value = this.ldr.texture; u.uPx.value.set(1 / this.w, 1 / this.h); u.uS.value = this.w < this.cw ? .9 : .45; this.pass(this.mAA, null); }
+    PE[8] = p8; PE[9] = p9; let out = this.ldr; if (this.taa) {
+      const u = this.mTA.uniforms, e = c.matrixWorld.elements, L = this.lastE ||= e.slice(), jump = Math.hypot(e[12] - L[12], e[13] - L[13], e[14] - L[14]) > 3 || e[8] * L[8] + e[9] * L[9] + e[10] * L[10] < .86; for (let i = 0; i < 16; i++) L[i] = e[i]; const A = this.his[this.hi ^= 1], B = this.his[this.hi ^ 1]; u.t.value = this.ldr.texture; u.tH.value = B.texture; u.tM.value = this.hdr.texture; u.tD.value = D; up(this.mTA); u.uIn.value.copy(c.matrixWorld); u.uPV.value.copy(this.pv); u.uPx.value.set(1 / this.w, 1 / this.h); this.age = this.fresh || jump ? 0 : this.age + 1; u.uK.value = Math.max(.085, 1 / (this.age + 1)); this.fresh = 0;
+      const mv = this.mov; for (let i = 0; i < 8; i++) { const m = mv[i]; if (m) { u.uMv.value[i].set(m[0], m[1], m[2], m[3]); u.uMd.value[i].set(m[4], m[5], m[6], 0); } else u.uMv.value[i].set(0, -999, 0, .01); } this.pass(this.mTA, A); out = A;
+    } this.pv.copy(M4);
+    { const u = this.mAA.uniforms; u.t.value = out.texture; u.uPx.value.set(1 / this.w, 1 / this.h); u.uF.value = this.taa ? 0 : 1; u.uS.value = this.taa ? (this.w < this.cw ? .75 : .4) : this.w < this.cw ? .5 : .15; this.pass(this.mAA, null); }
   }
 }

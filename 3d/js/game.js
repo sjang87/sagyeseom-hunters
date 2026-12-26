@@ -3,11 +3,11 @@ import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, TAU, PI, clamp, lerp, rnd, pick, roll1, angDiff, dirTo, gdist, ease, smooth, calmMotion } from './core.js';
 import { MON, QMAP, QTYPE, ITEM, FIELD, TOWN, WEAPON, ARMOR } from './data.js'; import { Gfx } from './gfx.js'; import { U } from './mat.js'; import { World, dump } from './world.js'; import { View } from './view.js'; import { Area } from './area.js'; import { Lag } from './lag.js';
 import { In } from './input.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString, animate } from './body.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
-import { newSmall, updSmall, Bean } from './small.js'; import { fxInit, fxField, fxClear, fxStep, fxFrame, uFx, put } from './fx.js'; import { initProps, loadProps, buildCamp, propFrame, clearProps, hideTail } from './props.js'; import { Folk } from './folk.js'; import { wear, bare } from './wear.js'; import { weapon } from './arms.js'; import { Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { LOOK } from './fields.js';
+import { newSmall, updSmall, Bean } from './small.js'; import { fxInit, fxField, fxClear, fxStep, fxFrame, uFx, put } from './fx.js'; import { initProps, loadProps, buildCamp, propFrame, clearProps, hideTail } from './props.js'; import { spellInit, spellFrame, spellClear, spellField, spellWorld } from './spell.js'; import { Folk } from './folk.js'; import { wear, bare } from './wear.js'; import { weapon } from './arms.js'; import { Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { LOOK } from './fields.js';
 const DT = 1 / 60;
 /* 그림 쪽에서 들고 있는 것 */
 export const W = { g: null, world: null, pool: new Map(), ts: 1, t: 0, fps: 60, ready: false, crit: null };
-export function init(canvas, words, level) { const g = W.g = new Gfx(canvas, level); W.world = new World(g); G.cam = new View(g.cam); In.init(canvas); fxInit(g, words); initProps(g); return g; }
+export function init(canvas, words, level) { const g = W.g = new Gfx(canvas, level); W.world = new World(g); G.cam = new View(g.cam); In.init(canvas); fxInit(g, words); initProps(g); spellInit(g); spellWorld(W.world); return g; }
 /* ── 사냥꾼 꾸미기 ── */
 export const lookOf = (v = S.v) => { const l = v.look, e = v.equip, st = p => ARMOR[e[p]].set, w = WEAPON[e.w]; return { id: l.body, hair: STYLE[l.body][l.style] || STYLE[l.body][0], hc: HAIR[l.hair][1], tone: SKIN[l.skin].t, dye: DYE[l.scarf][1], hat: v.opt.hat ? st('head') : '', coat: st('body'), glove: st('arm'), shoe: st('leg'), wt: w.t, node: w.node }; };
 export async function dressUp(h, o) {
@@ -20,9 +20,9 @@ export async function dressUp(h, o) {
 export async function dressMe() { G.stat = calcStat(); const h = G.me; if (!h) return; await dressUp(h, lookOf()); h.staMax = Math.min(h.staMax, G.stat.sta); }
 /* ── 사냥터 드나들기 ── */
 const EMPTY = () => ({ mons: [], shots: [], tele: [], areas: [], waves: [], lobs: [], emits: [], tides: [], objs: [], shines: [], tails: [], small: [], hush: 0, stop: 0, slow: 0, combo: 0, comboT: 0, over: 0, win: 0, fin: 0, talk: false, loot: {}, breaks: [], naps: 0, calmed: [], nHit: 0, nDodge: 0, dealt: 0, maxCombo: 0, dummyHit: 0, fightT: 0, fightM: null, npcs: null, spots: null, dummy: null, q: null });
-function clearField() { UI.leaveTown(); for (const m of G.mons) if (m.b) dump(m.b.root); clearProps(); fxClear(); for (const q of W.pool.values()) for (const b of q) b.root.removeFromParent(); W.pool.clear(); if (G.cam) { G.cam.cine = null; G.cam.lock = null; } Object.assign(G, EMPTY()); tailClear(); resetUid(); for (const p of G.pals.values()) p.fresh = 1; }
+function clearField() { UI.leaveTown(); for (const m of G.mons) if (m.b) dump(m.b.root); clearProps(); spellClear(); fxClear(); for (const q of W.pool.values()) for (const b of q) b.root.removeFromParent(); W.pool.clear(); if (G.cam) { G.cam.cine = null; G.cam.lock = null; } Object.assign(G, EMPTY()); tailClear(); resetUid(); for (const p of G.pals.values()) p.fresh = 1; }
 export async function enter(id) {
-  clearField(); W.ready = false; const old = W.world.id; if (old && old !== id) W.world.clear(); const land = await W.world.load(id); G.land = land; const F = G.area = new Area(id, FIELD[id] || TOWN, land); if (id !== 'village') F.dress(); fxField(LOOK[id]); if (!G.me) G.me = new Hunter({ name: S.v.name }); const h = G.me, c = F.camp;
+  clearField(); W.ready = false; const old = W.world.id; if (old && old !== id) W.world.clear(); const land = await W.world.load(id); G.land = land; const F = G.area = new Area(id, FIELD[id] || TOWN, land); if (id !== 'village') F.dress(); fxField(LOOK[id]); spellField(LOOK[id]?.drift?.env || LOOK[id]?.fxEnv || [.5, .55, .65]); if (!G.me) G.me = new Hunter({ name: S.v.name }); const h = G.me, c = F.camp;
   Object.assign(h, { act: '', at: 0, up: 0, bad: {}, buff: {}, oil: null, guts: 0, inv: 60, down: 0, zeal: 0, ctr: 0, fin: null, say: null, tired: 0, map: id, drawn: false, sw: 0, kx: 0, kz: 0, vs: 0, lookAt: null }); await dressMe(); h.hp = h.red = G.stat.hp; h.sta = h.staMax = G.stat.sta; h.sharp = G.stat.sharpMax; const to = F.rooms[1] || { x: c.x, z: c.z + 9 }; h.put(c.x + 1, c.z + 4.6, 0); h.ry = h.ryv = dirTo(h, to);
   G.bean = new Bean(h.x - 1.2, h.z - .8, h); G.bean.y = F.h(G.bean.x, G.bean.z); G.cam.snap(h.ry); h.lag && (h.lag.fresh = 2); return F;
 }
@@ -40,7 +40,7 @@ async function warm() {
 export async function startHunt(qid) {
   const def = QMAP[qid]; if (!def) return; G.mode = 'load'; SND.music(''); In.free(); UI.load(true, def); const t0 = performance.now();
   try {
-    const [F] = await Promise.all([enter(def.f), loadProps('hand', 'trap', 'camp', 'node')]); await stock(def.mon); G.q = { id: qid, def, left: def.t * 60, faints: 0, idx: 0, n: 0, tr: 0, clear: 0, wait: 0, end: 0 }; G.carry = {}; for (const k in ITEM) if (ITEM[k].use) G.carry[k] = Math.min(ITEM[k].max, have(k)); G.selId = ['potion', 'hpotion', 'herb'].find(k => G.carry[k] > 0) || ''; curItem();
+    const [F] = await Promise.all([enter(def.f), loadProps('hand', 'trap', 'camp', 'node', ...new Set(def.mon.map(k => ({ turtle: 'beach', hedge: 'wood' }[k])).filter(Boolean)))]); await stock(def.mon); G.q = { id: qid, def, left: def.t * 60, faints: 0, idx: 0, n: 0, tr: 0, clear: 0, wait: 0, end: 0 }; G.carry = {}; for (const k in ITEM) if (ITEM[k].use) G.carry[k] = Math.min(ITEM[k].max, have(k)); G.selId = ['potion', 'hpotion', 'herb'].find(k => G.carry[k] > 0) || ''; curItem();
     G.small = F.smalls.map(s => newSmall(s.t, s.x, s.z)); G.objs = F.gims.map(g => ({ id: 'g' + g.id, k: 'gim', x: g.x, y: g.y, z: g.z, a: g.a, s: g.s, t: 99 })); G.supply = 0; buildCamp(); place(F.start); await warm();
   } catch (e) { console.error(e); UI.load(false); UI.fatal(e); return; }
   const left = 1100 - (performance.now() - t0); if (left > 0) await new Promise(f => setTimeout(f, left)); G.mode = 'field'; W.ready = true; if (NET.host && def.mon.length) spawnNext(); arrive(def); UI.load(false); UI.mode(); SND.music('calm');
@@ -119,12 +119,15 @@ function light() { G.tele.length = 0; }
 const LK = V(), h0 = () => G.me?.body && G.me.lag; function gaze(h) { if (G.live) { h.lookAt = LK.copy(W.g.cam.position); return; } const m = G.cam.lock || G.fightM; if (m?.aimPt && m.st !== 'dead' && gdist(m, h) < 24) h.lookAt = m.aimPt(LK); else h.lookAt = h.gz || null; }
 function lockOn() { const c = G.cam; if (c.lock) { c.lock = null; SND.play('ui'); return; } let b = null, s = 1e9; for (const m of G.mons) if (hittable(m)) { const d = gdist(m, G.me); if (d > 44) continue; const v = d + Math.abs(angDiff(c.yaw, dirTo(G.me, m))) * 14; if (v < s) { s = v; b = m; } } if (b) { c.lock = b; c.free = 0; SND.play('ui'); } else { c.yaw = G.me.ry; c.pitch = .16; } }
 /* ── 그리기 ── */
+/* 움직이는 몸이 지난 장면에서 얼마나 옮겨 왔는지 알려 준다: 장면을 겹칠 때 몸이 번지지 않게 */
+const RP = new WeakMap(); function movers(g) { const L = g.mov; L.length = 0; const add = (o, p, up, r) => { let q = RP.get(o); if (!q) RP.set(o, q = [p.x, p.y, p.z]); const d = [p.x - q[0], p.y - q[1], p.z - q[2]], far = Math.hypot(...d) > 3; L.push([p.x, p.y + up, p.z, r, ...(far ? [0, 0, 0] : d)]); q[0] = p.x; q[1] = p.y; q[2] = p.z; }; for (const h of [G.me, ...G.pals.values()]) if (h?.body?.root.visible) add(h, h.body.root.position, 1, 1.7); for (const m of G.mons) if (m.b) add(m, m.b.root.position, (m.topY || 4) * .4, m.r * 2.6 + 2); }
 const PUSH = Array.from({ length: 6 }, () => [0, 0, 0, 0]);
 export function render(dt, al = 1) {
   const g = W.g, h = G.me, ts = W.ts; G.al = al; W.t += dt * ts; U.uTime.value = W.t; if (G.land && W.world.id) {
     h?.lag?.mix(al); for (const p of G.pals.values()) { p.lag?.mix(al); if (p.body) p.body.root.visible = p.map === h.map; } for (const m of G.mons) { if (!m.lag) continue; m.lag.mix(al); m.b.blink(m.eye); m.tint(); }
     G.cam.update(dt, al); let i = 0; const P = U.uPush.value, add = (x, z, r, s) => { if (i < P.length) P[i++].set(x, z, r, s); }; if (h) add(h.x, h.z, .75, .85); for (const m of G.mons) if (m.up < 1) for (const d of m.discs.slice(0, 3)) add(d.x, d.z, d.r * 1.5, 1); if (G.bean) add(G.bean.x, G.bean.z, .5, .7); while (i < P.length) P[i++].set(0, 0, 0, 0);
-    propFrame(dt * ts); UI.town(dt * ts); UI.critters(dt * ts, al); fxFrame(dt, ts); W.world.update(g.cam);
+    propFrame(dt * ts); spellFrame(dt * ts); UI.town(dt * ts); UI.critters(dt * ts, al); fxFrame(dt, ts); W.world.update(g.cam);
+    movers(g);
   } g.render(W.t); void PUSH;
 }
 /* ── 돌리기 ── 느린 장면은 규칙의 시계를 늦춰서 만든다 */

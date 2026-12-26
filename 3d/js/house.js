@@ -8,7 +8,7 @@ const arr = (n, a) => `float ${n}(int i){${a.map((q, i) => i < a.length - 1 ? `i
 let MAT = null, TX = [];
 export async function houseMat(level = 2) {
   if (MAT) return MAT; const n = level < 1 ? 512 : 1024; const [c, nn] = TX = await Promise.all([L.texArray(LAY.map(k => `house/${k}_c.webp`), n, 1), L.texArray(LAY.map(k => `house/${k}_n.jpg`), n)]);
-  MAT = std({ roughness: 1, metalness: 1, side: THREE.DoubleSide }, {
+  MAT = std({ roughness: 1, metalness: 1, side: THREE.DoubleSide }, { still: 1,
     key: 'house', uni: { hC: v(c), hN: v(nn) },
     vPars: 'attribute vec4 aC;attribute vec4 skinIndex;centroid varying vec4 vC;flat varying int vL;centroid varying vec3 vQ;varying vec2 vT;varying vec3 vN;', vEnd: 'vC=aC;vL=int(skinIndex.x+.5);vQ=skinIndex.yzw/255.;vT=uv;vN=mat3(modelMatrix)*normal;\n#ifdef USE_INSTANCING\nvN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#endif\n',
     fPars: `precision highp sampler2DArray;uniform sampler2DArray hC,hN;centroid varying vec4 vC;flat varying int vL;centroid varying vec3 vQ;varying vec2 vT;varying vec3 vN;vec3 hT;float hA,hMo,hW,hG;
