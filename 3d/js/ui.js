@@ -138,7 +138,9 @@ export function say(who, lines, done) {
   const n = G.npcs?.find(n => n.id === who), T = isTouch(); X.talk = { who, lines: [...lines], i: 0, c: 0, done }; G.talk = true; In.clear(); body.add('talk'); map(false); UI.face(who, 1);
   $('#talk').innerHTML = `<div class="say"><h4>${ORN()}${esc(n ? n.n : S.v.name)}</h4>${T || lines.length < 2 ? '' : '<span class="skip"><kbd>Esc</kbd> 건너뛰기</span>'}<hr><p></p><div class="more" hidden>${T ? '화면을 눌러 계속' : '<kbd>E</kbd> 계속'}</div></div>`; $('#talk').hidden = false; line();
 }
-function line() { const q = X.talk, p = $('#talk p'), t = q.lines[q.i]; q.c = 0; p.textContent = ''; $('#talk .more').hidden = true; clearInterval(q.t); q.t = setInterval(() => { q.c++; p.textContent = t.slice(0, q.c); if (q.c % 3 === 0) SND.play('talk'); if (q.c >= t.length) lineEnd(); }, 26); UI.gesture(q.who, t); }
+/* 말소리의 높이: 사람마다 다르다 */
+const VOX = { elder: .80, smith: .70, cook: 1.02, shop: 1.22, gem: 1.12, bean: 1.6 };
+function line() { const q = X.talk, p = $('#talk p'), t = q.lines[q.i]; q.c = 0; p.textContent = ''; $('#talk .more').hidden = true; clearInterval(q.t); q.t = setInterval(() => { q.c++; p.textContent = t.slice(0, q.c); if (q.c % 3 === 0 && /[가-힣]/.test(t[q.c - 1])) SND.play('talk', { rate: VOX[q.who] || 1 }); if (q.c >= t.length) lineEnd(); }, 26); UI.gesture(q.who, t); }
 const lineEnd = () => { const q = X.talk; clearInterval(q.t); q.c = q.lines[q.i].length; $('#talk p').textContent = q.lines[q.i]; const m = $('#talk .more'); m.hidden = false; m.classList.add('go'); };
 export function next() { const q = X.talk; if (!q) return; if (q.c < q.lines[q.i].length) { lineEnd(); return; } SND.play('ui'); if (++q.i < q.lines.length) { line(); return; } hush(); q.done?.(); if (!G.menu && !G.talk) In.grab(); }
 export function hush() { const q = X.talk; if (!q) return; clearInterval(q.t); X.talk = null; $('#talk').hidden = true; G.talk = false; body.remove('talk'); UI.face(q.who, 0); In.clear(); }

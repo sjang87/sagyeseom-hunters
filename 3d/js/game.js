@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, TAU, PI, clamp, lerp, rnd, pick, roll1, angDiff, dirTo, gdist, ease, smooth, wrap, calmMotion } from './core.js';
 import { MON, QMAP, QTYPE, ITEM, FIELD, TOWN, WEAPON, ARMOR } from './data.js'; import { Gfx } from './gfx.js'; import { U } from './mat.js'; import { World, dump } from './world.js'; import { View } from './view.js'; import { Area } from './area.js'; import { Lag } from './lag.js';
-import { In } from './input.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString, animate } from './body.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
+import { In } from './input.js'; import './audio.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString, animate } from './body.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
 import { newSmall, updSmall, Bean } from './small.js'; import { fxInit, fxField, fxClear, fxStep, fxFrame, uFx, put } from './fx.js'; import { initProps, loadProps, buildCamp, propFrame, clearProps, hideTail } from './props.js'; import { spellInit, spellFrame, spellClear, spellField, spellWorld } from './spell.js'; import { Folk } from './folk.js'; import { wear, bare } from './wear.js'; import { weapon } from './arms.js'; import { Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { LOOK } from './fields.js';
 const DT = 1 / 60;
 /* 그림 쪽에서 들고 있는 것 */
@@ -19,10 +19,10 @@ export async function dressUp(h, o) {
 }
 export async function dressMe() { G.stat = calcStat(); const h = G.me; if (!h) return; await dressUp(h, lookOf()); h.staMax = Math.min(h.staMax, G.stat.sta); }
 /* ── 사냥터 드나들기 ── */
-const EMPTY = () => ({ mons: [], shots: [], tele: [], areas: [], waves: [], lobs: [], emits: [], tides: [], objs: [], shines: [], tails: [], small: [], hush: 0, stop: 0, slow: 0, combo: 0, comboT: 0, over: 0, win: 0, fin: 0, talk: false, loot: {}, breaks: [], naps: 0, calmed: [], nHit: 0, nDodge: 0, dealt: 0, maxCombo: 0, dummyHit: 0, fightT: 0, fightM: null, npcs: null, spots: null, dummy: null, q: null });
+const EMPTY = () => ({ mons: [], shots: [], tele: [], areas: [], waves: [], lobs: [], emits: [], tides: [], objs: [], shines: [], tails: [], small: [], hush: 0, stop: 0, slow: 0, combo: 0, comboT: 0, over: 0, win: 0, fin: 0, talk: false, loot: {}, breaks: [], naps: 0, calmed: [], nHit: 0, nDodge: 0, dealt: 0, maxCombo: 0, dummyHit: 0, fightT: 0, fightM: null, fightK: '', fires: [], npcs: null, spots: null, dummy: null, q: null });
 function clearField() { UI.leaveTown(); for (const m of G.mons) if (m.b) dump(m.b.root); clearProps(); spellClear(); fxClear(); for (const q of W.pool.values()) for (const b of q) b.root.removeFromParent(); W.pool.clear(); if (G.cam) { G.cam.cine = null; G.cam.lock = null; } Object.assign(G, EMPTY()); tailClear(); resetUid(); for (const p of G.pals.values()) p.fresh = 1; }
 export async function enter(id) {
-  clearField(); W.ready = false; const old = W.world.id; if (old && old !== id) W.world.clear(); const land = await W.world.load(id); G.land = land; const F = G.area = new Area(id, FIELD[id] || TOWN, land); if (id !== 'village') F.dress(); fxField(LOOK[id]); spellField(LOOK[id]?.drift?.env || LOOK[id]?.fxEnv || [.5, .55, .65]); if (!G.me) G.me = new Hunter({ name: S.v.name }); const h = G.me, c = F.camp;
+  clearField(); SND.hush(); if (id === 'village') SND.need(id); W.ready = false; const old = W.world.id; if (old && old !== id) W.world.clear(); const land = await W.world.load(id); G.land = land; const F = G.area = new Area(id, FIELD[id] || TOWN, land); if (id !== 'village') F.dress(); fxField(LOOK[id]); spellField(LOOK[id]?.drift?.env || LOOK[id]?.fxEnv || [.5, .55, .65]); if (!G.me) G.me = new Hunter({ name: S.v.name }); const h = G.me, c = F.camp;
   Object.assign(h, { act: '', at: 0, up: 0, bad: {}, buff: {}, oil: null, guts: 0, inv: 60, down: 0, zeal: 0, ctr: 0, fin: null, say: null, tired: 0, map: id, drawn: false, sw: 0, kx: 0, kz: 0, vs: 0, lookAt: null }); await dressMe(); h.hp = h.red = G.stat.hp; h.sta = h.staMax = G.stat.sta; h.sharp = G.stat.sharpMax; const to = F.rooms[1] || { x: c.x, z: c.z + 9 }; h.put(c.x + 1, c.z + 4.6, 0); h.ry = h.ryv = dirTo(h, to);
   G.bean = new Bean(h.x - 1.2, h.z - .8, h); G.bean.y = F.h(G.bean.x, G.bean.z); G.cam.snap(h.ry); h.lag && (h.lag.fresh = 2); return F;
 }
@@ -40,7 +40,7 @@ async function warm() {
 export async function startHunt(qid) {
   const def = QMAP[qid]; if (!def) return; G.mode = 'load'; SND.music(''); In.free(); UI.load(true, def); const t0 = performance.now();
   try {
-    const [F] = await Promise.all([enter(def.f), loadProps('hand', 'trap', 'camp', 'node', ...new Set(def.mon.map(k => ({ turtle: 'beach', hedge: 'wood' }[k])).filter(Boolean)))]); await stock(def.mon); G.q = { id: qid, def, left: def.t * 60, faints: 0, idx: 0, n: 0, tr: 0, clear: 0, wait: 0, end: 0 }; G.carry = {}; for (const k in ITEM) if (ITEM[k].use) G.carry[k] = Math.min(ITEM[k].max, have(k)); G.selId = ['potion', 'hpotion', 'herb'].find(k => G.carry[k] > 0) || ''; curItem();
+    const [F] = await Promise.all([enter(def.f), loadProps('hand', 'trap', 'camp', 'node', ...new Set(def.mon.map(k => ({ turtle: 'beach', hedge: 'wood' }[k])).filter(Boolean)))]); await stock(def.mon); G.q = { id: qid, def, left: def.t * 60, faints: 0, idx: 0, n: 0, tr: 0, clear: 0, wait: 0, end: 0 }; tunes(); G.carry = {}; for (const k in ITEM) if (ITEM[k].use) G.carry[k] = Math.min(ITEM[k].max, have(k)); G.selId = ['potion', 'hpotion', 'herb'].find(k => G.carry[k] > 0) || ''; curItem();
     G.small = F.smalls.map(s => newSmall(s.t, s.x, s.z)); G.objs = F.gims.map(g => ({ id: 'g' + g.id, k: 'gim', x: g.x, y: g.y, z: g.z, a: g.a, s: g.s, t: 99 })); G.supply = 0; buildCamp(); place(F.start); await warm();
   } catch (e) { console.error(e); UI.load(false); UI.fatal(e); return; }
   const left = 1100 - (performance.now() - t0); if (left > 0) await new Promise(f => setTimeout(f, left)); G.mode = 'field'; W.ready = true; if (NET.host && def.mon.length) spawnNext(); arrive(def); UI.load(false); UI.mode(); SND.music('calm');
@@ -50,8 +50,10 @@ function arrive(def) {
   const F = G.area, h = G.me, a = h.ry, far = F.rooms[1] || F.camp, N = 270, end = () => { G.cam.cine = null; G.talk = false; G.cam.snap(h.ry); UI.cine(false); UI.banner(def.n, F.def.n + ' · ' + QTYPE[def.type], 170); }; if (calmMotion.matches || NET.on && G.mons.length) { UI.banner(def.n, F.def.n + ' · ' + QTYPE[def.type], 170); return; }
   let t = 0; const p0 = V(h.x - Math.sin(a) * 26, h.y + 17, h.z - Math.cos(a) * 26), l0 = V(far.x, F.h(far.x, far.z) + 4, far.z), p1 = V(), l1 = V(), q = V(); G.talk = 'cine'; UI.cine(true); G.cam.cine = (v, dt) => { t += dt * 60; if (t >= N || v.skip) { v.skip = 0; end(); return; } const k = smooth(0, 1, t / N), e = k * k * (3 - 2 * k); p1.set(h.x - Math.sin(a) * 4.5, h.y + 2.3, h.z - Math.cos(a) * 4.5); l1.set(h.x + Math.sin(a) * 6, h.y + 1.2, h.z + Math.cos(a) * 6); v.cam.position.lerpVectors(p0, p1, e); const gy = G.land.h(v.cam.position.x, v.cam.position.z) + .6; if (v.cam.position.y < gy) v.cam.position.y = gy; v.cam.up.set(0, 1, 0); v.cam.lookAt(q.lerpVectors(l0, l1, e)); v.fov = lerp(44, 58, e); };
 }
+/* 곧 만날 몬스터의 음악과 목소리를 미리 풀어 둔다 */
+const tunes = () => SND.need(G.area.id, [...new Set([...G.mons.filter(m => m.st !== 'dead').map(m => m.kind), ...G.q.def.mon.slice(G.q.idx, G.q.idx + 2)])]);
 export function spawnNext() {
-  const q = G.q, F = G.area, kind = q.def.mon[q.idx]; if (!kind) return; const h = G.me, R = F.rooms, ids = R.map((_, i) => i).filter(i => i && (R.length < 3 || i !== F.def.nest && i !== F.roomAt(h.x, h.z))), room = q.idx === 0 && F.def.first !== undefined ? F.def.first : pick(ids), r = R[room]; const m = newFoe(kind, { room, hard: q.def.hard || 0, mul: q.def.mul, n: 1 + [...G.pals.values()].filter(p => p.map === h.map).length }); if (!m) return;
+  tunes(); const q = G.q, F = G.area, kind = q.def.mon[q.idx]; if (!kind) return; const h = G.me, R = F.rooms, ids = R.map((_, i) => i).filter(i => i && (R.length < 3 || i !== F.def.nest && i !== F.roomAt(h.x, h.z))), room = q.idx === 0 && F.def.first !== undefined ? F.def.first : pick(ids), r = R[room]; const m = newFoe(kind, { room, hard: q.def.hard || 0, mul: q.def.mul, n: 1 + [...G.pals.values()].filter(p => p.map === h.map).length }); if (!m) return;
   let x = r.x, z = r.z; for (let i = 0; i < 60 && !F.free(x, z, m.X.r); i++) { x = r.x + rnd(-r.r, r.r) * .5; z = r.z + rnd(-r.r, r.r) * .5; } if (kind === 'whale') { m.scale = q.def.hard ? 1.14 : 1.05; m.b.root.scale.setScalar(m.scale); m.up = m.X.fly || 0; } m.put(x, z, rnd(TAU)); G.mons.push(m); if (q.idx > 0) cast('M', 'next', kind);
 }
 /* 함께하는 사람이 늘거나 줄면 몬스터의 기운도 그만큼 맞춘다 */
@@ -76,13 +78,13 @@ G.addFaint = name => { const q = G.q; if (!q || G.over || q.end > 0) return; q.f
 G.finish = (win, why = '') => { NET.ev?.(['qe', win ? 1 : 0, why]); questEnd(win, why); };
 export function questEnd(win, why) {
   const q = G.q; if (!q || G.over) return; G.over = 1; G.win = win; G.fin = 1; q.used = q.def.t - (q.left / 60 | 0); G.me.bad = {}; SND.music(''); UI.clearToasts();
-  if (win) { SND.play('win'); q.word = endWord(); const left = G.mons.some(m => m.st === 'dead' && !m.cap && m.cv > 0) || G.tails.some(t => t.n > 0); q.clear = q.def.type === 'gather' ? 260 : left ? 3600 : 420; UI.finish(1, q.word, left ? '1분 동안 갈무리할 수 있어요' : q.word[0] === '포' ? '포획해서 보상을 더 받아요' : G.pals.size ? '모두 수고했어요' : '수고했어요'); if (G.me.act === 'down') revive(); setTimeout(() => { if (G.mode === 'field' && G.over) SND.music('village'); }, 3400); }
-  else { SND.play('faint'); q.clear = 280; UI.finish(0, '의뢰 실패', why === 'time' ? '시간이 다 됐어요' : why === 'quit' ? '의뢰를 그만두었어요' : '세 번 쓰러졌어요'); }
+  if (win) { q.word = endWord(); SND.sting(q.word[0] === '포' ? 'nap' : 'win'); const left = G.mons.some(m => m.st === 'dead' && !m.cap && m.cv > 0) || G.tails.some(t => t.n > 0); q.clear = q.def.type === 'gather' ? 260 : left ? 3600 : 420; UI.finish(1, q.word, left ? '1분 동안 갈무리할 수 있어요' : q.word[0] === '포' ? '포획해서 보상을 더 받아요' : G.pals.size ? '모두 수고했어요' : '수고했어요'); if (G.me.act === 'down') revive(); }
+  else { SND.sting('fail'); q.clear = 280; UI.finish(0, '의뢰 실패', why === 'time' ? '시간이 다 됐어요' : why === 'quit' ? '의뢰를 그만두었어요' : '세 번 쓰러졌어요'); }
 }
 const BUSY = { notice: 1, fight: 1, flinch: 1, down: 1, stun: 1, trap: 1, zap: 1, dizzy: 1, blind: 1 };
 function questTick() {
   const q = G.q, h = G.me; let fm = null, fd = 36; for (const m of G.mons) if (BUSY[m.st] && gdist(m, h) < fd) { fd = gdist(m, h); fm = m; } G.fightM = fm || (G.mons.find(m => m.st === 'dead' && (m.dk ?? 999) < 150) ?? null); if (!q) return; if (G.over) { if (q.clear > 0 && --q.clear <= 0) pose(); return; } for (const m of G.mons) if (!m.met && m.st === 'notice' && gdist(m, h) < 40) meet(m);
-  if (G.hush > 0) { G.hush--; SND.music(''); } if (q.end > 0) { if (--q.end <= 0 && NET.host) G.finish(true); return; } if (q.left > 0) q.left--; if (NET.host) { if (q.left <= 0) G.finish(false, 'time'); if (q.wait > 0 && --q.wait === 0) spawnNext(); if (G.t % 40 === 0) fitMons(); } if (G.hush > 0) return; if (fm) G.fightT = 300; else if (G.fightT > 0) G.fightT--; SND.music(G.fightT > 0 ? q.def.mon.includes('whale') ? 'whale' : 'hunt' : 'calm');
+  if (G.hush > 0) { G.hush--; SND.music(''); } if (q.end > 0) { if (--q.end <= 0 && NET.host) G.finish(true); return; } if (q.left > 0) q.left--; if (NET.host) { if (q.left <= 0) G.finish(false, 'time'); if (q.wait > 0 && --q.wait === 0) spawnNext(); if (G.t % 40 === 0) fitMons(); } if (G.hush > 0) return; if (fm) { G.fightT = 300; if (!G.mons.some(m => m.kind === G.fightK && BUSY[m.st])) G.fightK = fm.kind; } else if (G.fightT > 0) G.fightT--; SND.music(G.fightT > 0 ? 'b_' + G.fightK : 'calm');
 }
 /* 기념사진 자리와 방향: 나뭇잎과 몸에 가리지 않고, 얼굴에 해가 들고, 되도록 쓰러진 몬스터가 뒤에 보이게 */
 function photo(h) {
@@ -145,7 +147,7 @@ export function pump(now) { let dt = Math.min(.12, (now - last) / 1000); last = 
 /* 느린 컴퓨터에서는 그리는 크기를 저절로 줄인다 */
 function tune(dt) { const g = W.g; ms += (dt * 1000 - ms) * .05; W.fps = 1000 / ms; if (G.mode !== 'field' && G.mode !== 'village' || document.hidden) return; if (++slowN < 50) return; slowN = 0; if (ms > 23 && g.scaleDyn > .62) { g.scaleDyn = Math.max(.62, g.scaleDyn * .9); good = -8; } else if (ms < 17.6 && g.scaleDyn < 1 && ++good > 6) { g.scaleDyn = Math.min(1, g.scaleDyn + .05); good = 0; } }
 export function frame(now) {
-  requestAnimationFrame(frame); const dt = pump(now); if (!dt || document.hidden) return; fit(); if (G.mode === 'boot' || G.mode === 'load' || G.mode === 'title') { UI.hud(dt); return; } tune(dt); render(dt, clamp(acc / DT)); UI.hud(dt);
+  requestAnimationFrame(frame); const dt = pump(now); if (!dt || document.hidden) return; SND.frame(dt); fit(); if (G.mode === 'boot' || G.mode === 'load' || G.mode === 'title') { UI.hud(dt); return; } tune(dt); render(dt, clamp(acc / DT)); UI.hud(dt);
 }
 export function run() { last = performance.now(); try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),40)'], { type: 'text/javascript' }))); w.onmessage = () => { if (document.hidden && NET.on) { pump(performance.now()); NET.send?.(); } }; } catch { /* 보조 시계가 없어도 게임은 돌아간다 */ } requestAnimationFrame(frame); }
 /* 의뢰를 그만두거나 끝낸 뒤 */

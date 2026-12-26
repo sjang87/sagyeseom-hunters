@@ -94,7 +94,7 @@ const $w = () => { const e = document.querySelector('#panel:not([hidden]) .win')
 /* ── 불과 연기 ── 가장 가까운 불에만 등불 하나를 놓는다 */
 function hearths() {
   const P = n => G.land.f.place.find(p => p[0] === n), at = (n, a, y, c) => { const [, x, z, q] = P(n), s = Math.sin(q), k = Math.cos(q); return V(x + a * k + c * s, G.land.h(x, z) + y, z - a * s + c * k); };
-  fires = [{ p: at('hearth', 0, .16, 0), s: 1.55, L: 7 }, { p: at('smith', 2.55, 1.12, -1.95), s: .55, L: 4 }, { p: at('cook', 1.1, .20, .75), s: .8, L: 3, w: .4 }]; smoke = [[at('smith', 2.55, 6.7, -2.29), .9, [.30, .29, .29]], [at('cook', 3.62, 6.35, -3.5), .8, [.66, .65, .64]], [at('home', -3.56, 5.95, -.2), .6, [.70, .69, .68]]]; fires.soup = at('cook', 1.1, 1.22, .75);
+  fires = [{ p: at('hearth', 0, .16, 0), s: 1.55, L: 7 }, { p: at('smith', 2.55, 1.12, -1.95), s: .55, L: 4 }, { p: at('cook', 1.1, .20, .75), s: .8, L: 3, w: .4 }]; smoke = [[at('smith', 2.55, 6.7, -2.29), .9, [.30, .29, .29]], [at('cook', 3.62, 6.35, -3.5), .8, [.66, .65, .64]], [at('home', -3.56, 5.95, -.2), .6, [.70, .69, .68]]]; fires.soup = at('cook', 1.1, 1.22, .75); G.fires = fires.map(f => ({ x: f.p.x, y: f.p.y, z: f.p.z, s: Math.min(1.2, f.s) }));
   lamp = new THREE.PointLight(0xff9a4a, 0, 15, 1.7); key = new THREE.PointLight(0xffe6cc, 0, 6.5, 1.5); for (const l of [lamp, key]) { l.layers.enableAll(); W.g.scene.add(l); } key.w = 0;
 }
 function burn() {

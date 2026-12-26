@@ -9,13 +9,15 @@ export class Land {
     const n = f.n, d = new Int16Array(hb, 0, n * n), H = this.H = new Float32Array(n * n), k = (f.hi - f.lo) / 65535; for (let j = 0, i = 0; j < n; j++) { let a = 0; for (let x = 0; x < n; x++, i++) { a = (a + d[i]) & 65535; H[i] = f.lo + a * k; } }
     this.D = new Uint8Array(hb, n * n * 2, f.nd * f.nd); this.f = f; this.n = n; this.cell = f.cell; this.x0 = -(n - 1) * f.cell / 2; this.size = (n - 1) * f.cell; this.water = f.water ?? -99;
     const ht = this.ht = new THREE.DataTexture(H, n, n, THREE.RedFormat, THREE.FloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true;
-    U.uLand.value = land; U.uHgt.value = ht; U.uRect.value.set(this.x0, this.x0, 1 / this.size, f.rooms[1]?.y || 0); this.mask = { value: mask };
+    U.uLand.value = land; U.uHgt.value = ht; U.uRect.value.set(this.x0, this.x0, 1 / this.size, f.rooms[1]?.y || 0); this.mask = { value: mask }; { const N = this.pn = 192, c = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true }); c.drawImage(mask.image, 0, 0, N, N); const d = c.getImageData(0, 0, N, N).data; this.P = Uint8Array.from({ length: N * N }, (_, i) => d[i * 4]); }
     const [c, nn, li, ln] = await Promise.all([L.texArray(o.tex.map(t => `land/${t}_c.webp`), 1024, true), L.texArray(o.tex.map(t => `land/${t}_n.jpg`), 1024, false), L.tex(`land/${o.litter || 'petal'}_c.webp`, { srgb: 1, rep: 1, aniso: 8 }), L.tex(`land/${o.litter || 'petal'}_n.jpg`, { rep: 1 })]), ic = o.ice ? await L.tex('land/ice.jpg', { rep: 1, aniso: 8 }) : null;
     /* 계절이 땅을 타고 번지는 무대(하늘): 지금 색과 다음 색을 함께 들고, 동그라미가 커지며 갈아입는다 */
     const vv = x => ({ value: x }); this.se = o.season ? { uSe: vv(new THREE.Vector4(0, 0, 0, 0)), uSeC: vv(new THREE.Color(1, .9, .6)), uGa2: vv(new THREE.Color()), uGb2: vv(new THREE.Color()), uGc2: vv(new THREE.Color()), uSn: vv(new THREE.Vector2(0, 0)), uTa: vv(new THREE.Color(1, 1, 1)), uTb: vv(new THREE.Color(1, 1, 1)), uPet2: vv(new THREE.Vector4(1, 1, 1, 0)) } : null;
     this.build(c, nn, o, li, ln, ic); if (o.grass) this.grass(o.grass); return this;
   }
   h(x, z) { const n = this.n, a = Math.min(n - 1.001, Math.max(0, (x - this.x0) / this.cell)), b = Math.min(n - 1.001, Math.max(0, (z - this.x0) / this.cell)), i = a | 0, j = b | 0, u = a - i, v = b - j, H = this.H, q = j * n + i; return (H[q] * (1 - u) + H[q + 1] * u) * (1 - v) + (H[q + n] * (1 - u) + H[q + n + 1] * u) * v; }
+  /* 다져진 길인가 (0~1). 발소리에 쓴다 */
+  path(x, z) { const N = this.pn, i = (x - this.x0) / this.size * N | 0, j = (z - this.x0) / this.size * N | 0; return i < 0 || j < 0 || i >= N || j >= N ? 0 : this.P[j * N + i] / 255; }
   d(x, z) { const n = this.f.nd, c = this.cell * 2, a = Math.min(n - 1.001, Math.max(0, (x - this.x0) / c)), b = Math.min(n - 1.001, Math.max(0, (z - this.x0) / c)), i = a | 0, j = b | 0, u = a - i, v = b - j, H = this.D, q = j * n + i; return ((H[q] * (1 - u) + H[q + 1] * u) * (1 - v) + (H[q + n] * (1 - u) + H[q + n + 1] * u) * v) / 2 - 32; }
   nor(x, z, o = new THREE.Vector3()) { const e = .5; return o.set(this.h(x - e, z) - this.h(x + e, z), 2 * e, this.h(x, z - e) - this.h(x, z + e)).normalize(); }
   build(tc, tn, o, li, ln, ic) {
