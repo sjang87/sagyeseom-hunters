@@ -9,6 +9,7 @@ export const U = {
   uFogCol: v(new THREE.Color(.7, .8, .9)), uFogSun: v(new THREE.Color(1, .9, .7)), uFogP: v(new THREE.Vector4(.004, .03, 0, 8)), // 짙기, 높이 줄어듦, 기준 높이, 시작
   uCloud: v(new THREE.Vector4(.012, .35, 0, 0)),                      // 크기, 세기
   uPush: v(Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0))),
+  uHitP: v(new THREE.Vector4(0, -99, 0, 1.2)),                        // 방금 맞은 자리와 번지는 넓이
   uAmb: v(1), uBnc: v(new THREE.Color(.05, .045, .025)),               // 둘레 빛 세기, 땅에서 튀어 오르는 빛
 };
 export const NOISE = `
@@ -20,8 +21,8 @@ const COMMON_V = `
 uniform float uTime;uniform vec4 uWind;uniform vec4 uRect;varying vec3 vW;
 `;
 const COMMON_F = `
-uniform float uTime;uniform sampler2D uLand;uniform vec4 uRect;uniform vec2 uFar;uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun;uniform vec4 uFogP,uCloud,uWind;uniform float uAmb;uniform vec3 uBnc;varying vec3 vW;
-float gSun=1.;${NOISE}
+uniform float uTime;uniform sampler2D uLand;uniform vec4 uRect;uniform vec2 uFar;uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun;uniform vec4 uFogP,uCloud,uWind;uniform float uAmb;uniform vec3 uBnc;uniform vec4 uHitP;varying vec3 vW;
+float gSun=1.;float hitK(float a){vec3 d=vW-uHitP.xyz;return a*exp(-dot(d,d)/(uHitP.w*uHitP.w));}${NOISE}
 float cloudSh(vec3 p){vec2 q=(p.xz-uSunDir.xz/max(uSunDir.y,.15)*p.y)*uCloud.x+uTime*vec2(.011,.006);return 1.-uCloud.y*smoothstep(.42,.72,vf(q));}
 vec4 landTex(){vec2 q=(vW.xz-uRect.xy)*uRect.z;vec4 t=texture2D(uLand,q);vec2 e=smoothstep(vec2(.5),vec2(.47),abs(q-.5));return mix(vec4(1.,1.,0.,0.),t,e.x*e.y);}
 vec3 wildFog(vec3 c,vec3 p){vec3 V=p-cameraPosition;float d=length(V);V/=d;float dd=max(0.,d-uFogP.w),k=uFogP.y,vy=V.y;

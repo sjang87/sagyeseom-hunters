@@ -18,3 +18,5 @@ export async function wear(f, part, set, dye) {
   if (part === 'hat') f.hatOn(set);
 }
 export const dress = (f, S, dye) => Promise.all(PARTS.map(p => S[p] === null ? 0 : wear(f, p, S[p] || S.all || 'start', dye)));
+/* 한 부위를 벗겨 맨모습(머리는 머리카락)으로 */
+export function bare(f, part) { for (const s of f.worn?.[part] || []) { f.root.remove(s); for (const k in f.mesh) if (f.mesh[k] === s) delete f.mesh[k]; } if (f.worn) f.worn[part] = []; if (part === 'hat') f.hatOn(''); }

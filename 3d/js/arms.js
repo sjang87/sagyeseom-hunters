@@ -4,7 +4,7 @@ import * as L from './load.js'; import { bin } from './model.js'; import { skinM
 const v = value => ({ value });
 /* C.a: 스스로 빛나는 정도(칠한 색으로 빛난다) */
 export function wepMat(t, o = {}) {
-  const m = skinMat(t, { key: 'wep', micro: 300, bump: .16, bfar: 2.2, spec: 1, trans: [.8, .7, .6, 4], thin: '.05', hit: o.hit, tint: o.tint, fPars: 'uniform float uGw;', fEnd: 'gl_FragColor.rgb+=kC.a*kC.rgb*uGw*(.82+.18*sin(uTime*3.1+vB.y*7.+sin(uTime*7.3)*.6));',
+  const m = skinMat(t, { key: 'wep' + (o.micro || ''), micro: o.micro || 300, bump: .16, bfar: 660 / (o.micro || 300), spec: 1, trans: [.8, .7, .6, 4], thin: '.05', hit: o.hit, tint: o.tint, fPars: 'uniform float uGw;', fEnd: 'gl_FragColor.rgb+=kC.a*kC.rgb*uGw*(.82+.18*sin(uTime*3.1+vB.y*7.+sin(uTime*7.3)*.6));',
     after: s => { s.uniforms.uGw = m.uGw; s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=kM.b;'); } }); m.uGw = v(o.glow ?? 1); return m;
 }
 export const LOOK = { w1: ['w1'], w2: ['w2'], w3: ['w3'], s1: ['s'], s2: ['s', 1.07, [1.04, .86, .92], 1.4], t1: ['t'], t2: ['t', 1.07, [1.05, 1.04, .84], 1.4], h1: ['h'], h2: ['h', 1.07, [1.18, .84, .72], 1.3], f1: ['f', 1, [1, 1, 1], 5], f2: ['f', 1.07, [1.05, 1, .95], 9], o1: ['o', 1, [1, 1, 1], 1.4], o2: ['o', 1.07, [.88, .96, 1.08], 2.6], z1: ['z', 1.05, [1, 1, 1], 4.5] };

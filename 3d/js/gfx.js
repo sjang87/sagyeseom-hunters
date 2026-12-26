@@ -39,10 +39,10 @@ export class Gfx {
     const s = this.q.res * this.scaleDyn, W = Math.max(64, Math.round(w * dpr * s)), H = Math.max(64, Math.round(h * dpr * s)), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (W === this.w && H === this.h && cw === this.cw && ch === this.ch) return;
     this.w = W; this.h = H; this.cw = cw; this.ch = ch; this.r.setSize(cw, ch, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix();
-    for (const k of ['hdr', 'ldr', 'cmp', 'ao', 'ao2', 'ray', 'ray2']) this[k]?.dispose(); this.bl?.forEach(b => b.dispose());
+    for (const k of ['hdr', 'dcp', 'ldr', 'cmp', 'ao', 'ao2', 'ray', 'ray2']) this[k]?.dispose(); this.dcp = null; this.bl?.forEach(b => b.dispose());
     const RT = (w, h, o) => { const t = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o }); t.texture.generateMipmaps = false; return t; };
-    const dt = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); dt.minFilter = dt.magFilter = THREE.NearestFilter;
-    this.hdr = RT(W, H, { depthBuffer: true, samples: this.q.msaa, depthTexture: dt }); this.cmp = RT(W, H); this.ldr = RT(W, H, { type: THREE.UnsignedByteType });
+    const DT = () => { const t = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); t.minFilter = t.magFilter = THREE.NearestFilter; return t; }, dt = DT();
+    this.hdr = RT(W, H, { depthBuffer: true, samples: this.q.msaa, depthTexture: dt }); if (!this.q.msaa) this.dcp = RT(W, H, { depthBuffer: true, depthTexture: DT(), type: THREE.UnsignedByteType }); this.cmp = RT(W, H); this.ldr = RT(W, H, { type: THREE.UnsignedByteType });
     const w2 = W >> 1, h2 = H >> 1; this.ao = RT(w2, h2, { type: THREE.UnsignedByteType }); this.ao2 = RT(w2, h2, { type: THREE.UnsignedByteType }); this.ray = RT(w2, h2); this.ray2 = RT(w2, h2);
     this.bl = []; let bw = w2, bh = h2; for (let i = 0; i < 6 && bw > 8 && bh > 8; i++) { this.bl.push(RT(bw, bh)); bw >>= 1; bh >>= 1; }
   }
@@ -88,6 +88,8 @@ if(hi-lo>max(.045,hi*.12)){vec3 A=.5*(texture2D(t,vUv+D*(1./3.-.5)).rgb+texture2
 else if(uS>0.){vec3 n=texture2D(t,vUv+vec2(0.,uPx.y)).rgb,s=texture2D(t,vUv-vec2(0.,uPx.y)).rgb,e=texture2D(t,vUv+vec2(uPx.x,0.)).rgb,w=texture2D(t,vUv-vec2(uPx.x,0.)).rgb;vec3 mn=min(r,min(min(n,s),min(e,w))),mx=max(r,max(max(n,s),max(e,w)));vec3 am=sqrt(clamp(min(mn,1.-mx)/max(mx,vec3(.001)),0.,1.));vec3 wt=-am*mix(.125,.2,uS);r=clamp((r+(n+s+e+w)*wt)/(1.+4.*wt),0.,1.);}
 gl_FragColor=vec4(r,1.);}`, { t: null, uPx: new THREE.Vector2(), uS: .5 });
   }
+  /* 한 겹으로 그리는 '가볍게' 화질: 그리면서 깊이를 읽을 수 없으니 깊이를 따로 떠 둔다 */
+  keepDepth() { const r = this.r, g = r.getContext(), P = r.properties; if (!P.get(this.dcp).__webglFramebuffer) r.initRenderTarget(this.dcp); const S = r.state; S.bindFramebuffer(g.READ_FRAMEBUFFER, P.get(this.hdr).__webglFramebuffer); S.bindFramebuffer(g.DRAW_FRAMEBUFFER, P.get(this.dcp).__webglFramebuffer); g.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, g.DEPTH_BUFFER_BIT, g.NEAREST); S.bindFramebuffer(g.READ_FRAMEBUFFER, null); S.bindFramebuffer(g.DRAW_FRAMEBUFFER, null); }
   copy(a, b) { const u = this.mCp.uniforms; u.t.value = a.texture; this.pass(this.mCp, b); }
   pass(m, to) { this.tri.material = m; this.r.setRenderTarget(to); this.r.render(this.fs, this.fc); }
   render(time) {
@@ -96,7 +98,7 @@ gl_FragColor=vec4(r,1.);}`, { t: null, uPx: new THREE.Vector2(), uS: .5 });
     r.setRenderTarget(this.hdr); c.layers.set(0); r.shadowMap.autoUpdate = true; r.render(this.scene, c); r.autoClear = false; r.shadowMap.autoUpdate = false;
     /* 둘째 번: 물, 꽃잎, 불빛처럼 비치는 것들. 앞에서 그린 그림과 깊이를 읽을 수 있다. */
     V2.tScene.value = this.hdr.texture; V2.tDepth.value = this.hdr.depthTexture; V2.uProj.value.set(P[0], P[5], P[10], P[14]); V2.uRes.value.set(this.w, this.h); V2.uSS.value = q.msaa ? 1 : 0; V2.uVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
-    if (this.over) { c.layers.set(1); if (!q.msaa) { this.copy(this.hdr, this.cmp); V2.tScene.value = this.cmp.texture; } r.setRenderTarget(this.hdr); r.render(this.scene, c); c.layers.set(0); }
+    if (this.over) { c.layers.set(1); if (!q.msaa) { this.copy(this.hdr, this.cmp); V2.tScene.value = this.cmp.texture; this.keepDepth(); V2.tDepth.value = this.dcp.depthTexture; } r.setRenderTarget(this.hdr); r.render(this.scene, c); c.layers.set(0); }
     this.tris = r.info.render.triangles; this.calls = r.info.render.calls;
     const up = m => m.uniforms.uP.value.set(P[0], P[5], P[10], P[14]), D = this.hdr.depthTexture, w2 = this.ao.width, h2 = this.ao.height;
     if (q.ao) { let u = this.mAO.uniforms; u.tD.value = D; up(this.mAO); u.uPx.value.set(1 / w2, 1 / h2); this.pass(this.mAO, this.ao2); u = this.mBl.uniforms; u.tD.value = D; u.t.value = this.ao2.texture; up(this.mBl); u.uPx.value.set(1 / w2, 1 / h2); this.pass(this.mBl, this.ao); }

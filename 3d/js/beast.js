@@ -29,7 +29,7 @@ export function skinMat(t, o = {}) {
 clearcoatRadiance*=smoothstep(.05,.8,kM.r);
 #endif
 reflectedLight.directDiffuse*=mix(.72,1.,kM.r);reflectedLight.directSpecular*=smoothstep(.1,.75,kM.r);${o.fLit || ''}`,
-    fEnd: `${o.fEnd || ''}gl_FragColor.rgb+=uHit.rgb*uHit.a*(.25+pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.));`,
+    fEnd: `${o.fEnd || ''}gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*(.25+pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.));`,
     after: s => { s.fragmentShader = s.fragmentShader.replace('#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal=normalize(mix(nonPerturbedNormal,normal,.72));\n#endif').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (o.coat ? `material.clearcoat=saturate(material.clearcoat*${o.coatK || 'kM.b'});` : '')); if (o.after) o.after(s); } });
   m.uTin = uni.uTin; return m;
 }
@@ -40,7 +40,7 @@ export function furMat(t, o = {}) {
     vPars: SKV + `uniform vec4 uFur;uniform float uN;varying float vH;`, vEnd: SKE, vPos: 'vH=(float(gl_InstanceID)+1.)/uN;',
     fPars: SKF + `uniform sampler2D tF;uniform vec4 uFur;uniform float uN;uniform vec3 uTip;varying float vH;vec4 kF;`,
     fMap: `{kC=texture2D(tC,vT);kM=texture2D(tM,vT).rgb;kF=texture2D(tF,vT*uFur.y);float ln=kC.a;if(ln<.06)discard;vec2 q=vT*uFur.y*256.;vec2 a=dFdx(q),b=dFdy(q);float mp=max(0.,.5*log2(max(dot(a,a),dot(b,b))));float t=kF.r*(1.+mp*.16)+mp*.03;float hh=vH/max(ln,.1);if(t<hh*.82+.02)discard;diffuseColor.rgb=kC.rgb*uTin*mix(vec3(.32),uTip,smoothstep(0.,1.,hh))*(.72+.56*kF.g);}`,
-    fNor: `normal=normalize(vK*(texture2D(tN,vT).rgb*2.-1.)+normal*.35);`, fLit: `{float a=mix(.35,1.,vH);irradiance*=kM.r*a;radiance*=.25*a;reflectedLight.directDiffuse*=mix(.45,1.,vH);reflectedLight.directSpecular*=.3;}`, fEnd: `gl_FragColor.rgb+=uHit.rgb*uHit.a*.35;`,
+    fNor: `normal=normalize(vK*(texture2D(tN,vT).rgb*2.-1.)+normal*.35);`, fLit: `{float a=mix(.35,1.,vH);irradiance*=kM.r*a;radiance*=.25*a;reflectedLight.directDiffuse*=mix(.45,1.,vH);reflectedLight.directSpecular*=.3;}`, fEnd: `gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.35;`,
     after: s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec3 fN=normalize(objectNormal);{float l=uFur.x*vH;vec3 dn=vec3(0.,-1.,0.)*mat3(modelMatrix);transformed+=normalize(fN+(dn*uFur.z+vec3(sin(uTime*1.7+position.x*2.),0.,cos(uTime*1.3+position.z*2.))*.05*uWind.z)*vH)*l;}\n#include <project_vertex>`); } });
   m.uFur = uni.uFur; m.uN = uni.uN; m.uTin = uni.uTin; return m;
 }
@@ -51,14 +51,14 @@ export function partMat(o = {}) {
     vPars: `attribute vec4 aC;centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uWind;uniform float uTime;`.replace('uniform vec4 uWind;uniform float uTime;', ''), vEnd: `vA=aC;vT=uv;vB=position;`,
     fPars: `centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uHit;uniform float uGl;${o.map ? 'uniform sampler2D tL;' : ''}` + MICRO + (o.fPars || ''),
     fMap: `${o.map ? 'vec4 kL=texture2D(tL,vT);diffuseColor=vec4(kL.rgb*vA.rgb,kL.a);' : 'diffuseColor.rgb=vA.rgb*vA.rgb*(.62+.52*n3(vB*17.)+.24*n3(vB*51.));'}${o.fMap || ''}`, fRough: o.fRough || '', fNor: o.fNor || '', fLit: `irradiance*=${o.ao || '1.'};` + (o.fLit || ''),
-    fEnd: `gl_FragColor.rgb+=diffuseColor.rgb*uGl;gl_FragColor.rgb+=uHit.rgb*uHit.a*.3;${o.fEnd || ''}`,
+    fEnd: `gl_FragColor.rgb+=diffuseColor.rgb*uGl;gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;${o.fEnd || ''}`,
     after: s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `{float w=${o.sway ?? '.02'}*aC.a*uWind.z;transformed+=vec3(sin(uTime*2.3+position.x*3.+position.y*2.),.5*sin(uTime*2.9+position.z*3.),cos(uTime*1.9+position.z*2.5+position.x))*w;}\n#include <project_vertex>`); if (o.after) o.after(s); } });
 }
 /* 결이 있는 부위(나무껍질, 잎 카드): 엔진의 보통 질감 방식 */
 export function texMat(map, nor, o = {}) {
   return std({ map, normalMap: nor, normalScale: new THREE.Vector2(o.ns ?? 1.2, o.ns ?? 1.2), roughness: o.rough ?? .9, side: o.cut ? THREE.DoubleSide : THREE.FrontSide, ...(o.cut ? { alphaTest: .42, alphaToCoverage: true } : {}) }, { key: 'tex' + (o.key || '') + (o.cut ? 'c' : ''), uni: { uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, trans: new THREE.Vector4(...(o.trans || [.4, .4, .3, 3])), trK: `trK=${o.cut ? 'vA.g' : '0.'};`,
     vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;', fPars: `centroid varying vec4 vA;varying vec3 vB;uniform vec4 uHit;uniform vec3 uTin;${MICRO}`,
-    fMap: `{vec4 k=texture2D(map,vMapUv);${o.cut ? 'vec2 px=vMapUv*1024.;vec2 dx=dFdx(px),dy=dFdy(px);k.a*=1.+max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))))*.28;' : ''}diffuseColor=vec4(k.rgb*uTin*vA.rgb*vA.rgb,k.a);${o.fMap || ''}}`, fLit: `irradiance*=mix(.5,1.,vA.g);radiance*=${o.cut ? '.4' : '.7'};`, fEnd: `gl_FragColor.rgb+=uHit.rgb*uHit.a*.3;`,
+    fMap: `{vec4 k=texture2D(map,vMapUv);${o.cut ? 'vec2 px=vMapUv*1024.;vec2 dx=dFdx(px),dy=dFdy(px);k.a*=1.+max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))))*.28;' : ''}diffuseColor=vec4(k.rgb*uTin*vA.rgb*vA.rgb,k.a);${o.fMap || ''}}`, fLit: `irradiance*=mix(.5,1.,vA.g);radiance*=${o.cut ? '.4' : '.7'};`, fEnd: `gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;`,
     after: s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `{float w=.05*aC.a*uWind.z;transformed+=vec3(sin(uTime*2.1+position.x*3.+position.y*2.),.4*sin(uTime*2.7+position.z*3.),cos(uTime*1.8+position.z*2.5+position.x))*w;}\n#include <project_vertex>`); if (o.cut) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;\nmat3 tbn=getTangentFrame(-vViewPosition,normal,vNormalMapUv);'); } });
 }
 /* 눈알: 촉촉한 겉과 깊이 있는 홍채 */
@@ -69,13 +69,13 @@ export function eyeMat(o = {}) {
     fMap: `{vec3 g=normalize(uGa),n=normalize(vE),V=normalize(vEV);vec3 ax=normalize(cross(vec3(0,1,0),g)),ay=cross(g,ax);vec3 rf=refract(-V,n,.75);float cs=dot(n,g);vec3 p=n;if(cs>.5){float t=max(0.,(dot(n,g)-cos(uIr.x)*.92))/max(.2,-dot(rf,g));p=n+rf*t;}vec2 q=vec2(dot(p,ax),dot(p,ay));float r=length(q)/sin(uIr.x),an=atan(q.y,q.x);vec2 pq=q*vec2(uIr.z,1.)/sin(uIr.x);float pr=length(pq);
 float ray=n3(vec3(cos(an)*9.,sin(an)*9.,r*2.2))*.6+n3(vec3(cos(an)*26.,sin(an)*26.,r*3.5))*.4;vec3 ir=mix(uI2,uI1,smoothstep(.35,1.,r+ray*.35-.2));ir*=.55+1.0*ray;ir=mix(ir,ir*vec3(1.5,1.3,1.),smoothstep(.12,.0,abs(pr-uIr.y*1.35))*.6);ir*=smoothstep(1.02,1.-uIr.w*2.4,r)*.95+.05;eyP=smoothstep(uIr.y*1.08,uIr.y*.92,pr);ir=mix(ir,vec3(.004),eyP);
 float ve=pow(n3(n*vec3(7.,16.,7.)+3.),4.)*.8;vec3 sc=uSc*(.8+.35*n3(n*11.));sc=mix(sc,sc*vec3(.75,.35,.28),ve);sc*=mix(.45,1.,smoothstep(1.,1.35,r));diffuseColor.rgb=mix(ir,sc,step(0.,-(cs-.25))+smoothstep(.98,1.05,r)*step(0.,cs-.25));${o.lidAO ? 'diffuseColor.rgb*=mix(.30,1.,smoothstep(.62,.12,vE.y))*mix(.55,1.,smoothstep(.95,.55,abs(vE.x)));' : ''}}`,
-    fEnd: `gl_FragColor.rgb+=diffuseColor.rgb*uEg*(1.-eyP);gl_FragColor.rgb+=uHit.rgb*uHit.a*.2;` });
+    fEnd: `gl_FragColor.rgb+=diffuseColor.rgb*uEg*(1.-eyP);gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.2;` });
 }
 /* 멈춤결정: 안에서 보랏빛이 새어 나오는 수정 */
 export function cryMat(o = {}) {
   return std({ roughness: .12, metalness: 0, flatShading: true }, { key: 'cry' + (o.key || ''), uni: { uCr: v(C3(o.c || [.42, .12, .95])), uCg: v(o.glow ?? 1.6), uHit: o.hit || v(new THREE.Vector4()) }, vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;',
     fPars: `centroid varying vec4 vA;varying vec3 vB;uniform vec3 uCr;uniform float uCg;uniform vec4 uHit;${MICRO}`, fMap: `{float n=n3(vB*9.)*.6+n3(vB*23.)*.4;diffuseColor.rgb=mix(uCr*.10,uCr*.55,n*n);}`,
-    fEnd: `{vec3 V=normalize(vViewPosition);float f=pow(1.-saturate(dot(normal,V)),2.2);float n=n3(vB*7.+uTime*.10)*.65+n3(vB*19.-uTime*.07)*.35;float ps=.8+.2*sin(uTime*1.6+vB.x*2.);gl_FragColor.rgb+=uCr*uCg*ps*(smoothstep(.35,.9,n)*1.1+f*.8+vA.r*.5);gl_FragColor.rgb+=vec3(.9,.8,1.)*f*.12;gl_FragColor.rgb+=uHit.rgb*uHit.a*.3;}` });
+    fEnd: `{vec3 V=normalize(vViewPosition);float f=pow(1.-saturate(dot(normal,V)),2.2);float n=n3(vB*7.+uTime*.10)*.65+n3(vB*19.-uTime*.07)*.35;float ps=.8+.2*sin(uTime*1.6+vB.x*2.);gl_FragColor.rgb+=uCr*uCg*ps*(smoothstep(.35,.9,n)*1.1+f*.8+vA.r*.5);gl_FragColor.rgb+=vec3(.9,.8,1.)*f*.12;gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;}` });
 }
 /* 배발 바닥: 넘어졌을 때 보이는 분홍 살. 몸의 아래 테두리를 따라 한 장을 깐다 */
 function soleGeo(g, [z0, z1, yb]) {

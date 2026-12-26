@@ -75,7 +75,7 @@ Cc*=mix(1.,.55,lWet);lN=wN;lR=dot(vec4(kG,kD,kR,kS),uRgh);lR=mix(lR,.32,lWet*.75
       vNor: `{vec2 c=(modelMatrix*vec4(aI.x*uGh.w,0.,aI.y*uGh.w,1.)).xz;vec2 uv=(c-uRect.xy)*uRect.z;vec3 mk=textureLod(tM,uv,0.).rgb;float gh=textureLod(uHgt,uv,0.).r;float D=length(cameraPosition-vec3(c.x,gh,c.y));
 float r3=h12(c*11.7+9.);vec2 bo=vec2(h12(c*5.1+position.z*7.7),h12(c*8.3+position.z*3.1));c+=(bo-.5)*.17;float r1=h12(c*7.13),r2=h12(c*3.71+5.);float cl=vf(c*.16),cs=vn(c*.9);
 float dn=D<uGl.y?1.:D<uGl.z?mix(1.,.27,(D-uGl.y)/(uGl.z-uGl.y)):mix(.27,.045,clamp((D-uGl.z)/(uGl.w-uGl.z),0.,1.));
-float k=smoothstep(0.,.10,dn-aI.w)*smoothstep(uGl.w,uGl.w*.86,D);float dens=mk.b;k*=smoothstep(r3*.75,r3*.75+.22,dens);if(gh<uWl+.02)k=0.;
+float k=smoothstep(0.,.10,dn-aI.w)*smoothstep(uGl.w,uGl.w*.86,D);float dens=mk.b;k*=smoothstep(r3*.75,r3*.75+.22,dens);k*=smoothstep(.35,1.7,distance(cameraPosition,vec3(c.x,gh+.2,c.y)));if(gh<uWl+.02)k=0.;
 float H=uGh.x*(.42+.85*r1*r1+uGh.y*cl)*(.55+.55*dens)*mix(.7,1.25,cs)*k;float W=uGh.z*(.75+.6*r2)*min(4.6,1./sqrt(max(.05,dn)))*sqrt(1./max(uGl.x,.2));
 float a=(aI.z+bo.x*.8)*6.2831;vec2 f=vec2(cos(a),sin(a));float t=position.y;float ln=(.22+.7*r2)*(.8+.6*cs);
 vec2 wd=uWind.xy;float g1=vf(c*.055-wd*uTime*.62),g2=sin(uTime*(2.6+r1*2.)+r3*6.28+c.x*.8);float wb=(g1*1.35-.32+g2*.075)*uWind.z;vec2 bend=f*ln+wd*wb;

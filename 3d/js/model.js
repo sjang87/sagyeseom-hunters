@@ -19,3 +19,4 @@ export function bin(u) {
   });
   C.set(u, p); return p;
 }
+export function dropBin(re) { for (const [k, p] of C) if (re.test(k)) { C.delete(k); p.then(m => { for (const g of Object.values(m.parts)) { g.dispose(); for (const q in g.userData) g.userData[q]?.dispose?.(); } }, () => {}); } }

@@ -19,3 +19,5 @@ export async function texArray(us, size, srgb) {
   ms.forEach((m, i) => { g.globalCompositeOperation = 'copy'; g.drawImage(m, 0, 0, size, size); d.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); m.close(); });
   const t = new THREE.DataArrayTexture(d, size, size, us.length); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
+/* 다 쓴 그림은 메모리에서 내린다 */
+export function drop(re) { for (const [k, p] of cache) if (re.test(k)) { cache.delete(k); p.then(t => { t.dispose(); t.image?.close?.(); }, () => {}); } }

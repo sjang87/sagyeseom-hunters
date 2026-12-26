@@ -53,7 +53,7 @@ export function hitMe(dmg, kind, x, z, bad) {
 function faint(h) { h.hp = h.red = 0; h.fin = null; h.vx = h.vz = 0; h.start('down', 0, { downT: NET.on && [...G.pals.values()].some(p => p.map === h.map) ? 720 : 130, gone: 0 }); h.down = 1; SND.play('faint', h); if (!NET.on) G.slow = 30; }
 /* 쓰러져 있는 동안 */
 export function faintDone(h) { if (h.gone || h.at < h.downT || G.over) { if (!h.gone && h.downT > 200 && h.at % 60 === 1) sayMe(Math.ceil((h.downT - h.at) / 60) + '', '#ff8a80'); return; } h.gone = 1; h.down = 0; if (NET.host) addFaint(S.v.name); else NET.ev?.(['fa']); toCamp(); UI.toast('콩이가 캠프까지 데려왔어요.'); }
-export function toCamp() { const h = G.me, c = G.area.camp; UI.fade(() => { h.put(c.x + 1, c.z + 4.4, 0); h.ry = dirTo(h, G.area.rooms[1] || c); h.end(); h.hp = h.red = G.stat.hp; h.sta = h.staMax = Math.max(h.staMax, 80); h.bad = {}; h.inv = 120; h.down = 0; if (G.bean) { G.bean.x = h.x - 1.2; G.bean.z = h.z + .4; } G.cam.snap(h.ry); }); }
+export function toCamp() { const h = G.me, c = G.area.camp; UI.fade(() => { const st = G.area.start; if (st) { h.put(st.x, st.z, st.ry); h.ry = h.ryv = st.ry; } else { h.put(c.x + 1, c.z + 4.4, 0); h.ry = dirTo(h, G.area.rooms[1] || c); } h.end(); h.hp = h.red = G.stat.hp; h.sta = h.staMax = Math.max(h.staMax, 80); h.bad = {}; h.inv = 120; h.down = 0; if (G.bean) { G.bean.x = h.x - 1.2; G.bean.z = h.z + .4; } G.cam.snap(h.ry); }); }
 export function revive() { const h = G.me; if (h.act !== 'down') return; h.end(); h.down = 0; h.hp = h.red = Math.round(G.stat.hp * .5); h.inv = 120; heal(1); sayMe('고마워!', '#ffd0de', 1); }
 /* ── 아이템 ── */
 export const pouch = () => Object.keys(ITEM).filter(k => ITEM[k].use && (G.carry[k] || 0) > 0);
