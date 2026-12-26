@@ -48,7 +48,7 @@ def lathe(g, o, n, prof, col, J, W, k=10, sway=0.):
     t, b, n = frame(n); P = []; N = []; C = []; m = len(prof)
     for i, (r, h) in enumerate(prof):
         a, c = prof[max(0, i - 1)], prof[min(m - 1, i + 1)]; dr, dh = c[0] - a[0], c[1] - a[1]
-        for j in range(k + 1): an = j / k * 6.283; e = t * math.cos(an) + b * math.sin(an); P.append(np.asarray(o) + e * r + n * h); N.append(nrm(e * dh - n * dr)); C.append([*(col[i] if isinstance(col, list) else col), sway])
+        for j in range(k + 1): an = j / k * 6.283; e = t * math.cos(an) + b * math.sin(an); P.append(np.asarray(o) + e * r + n * h); N.append(nrm(e * dh - n * dr)); C.append([*(col[i] if isinstance(col, list) and not np.isscalar(col[0]) else col), sway])
     g.add(P, N, grid_idx(m, k + 1), C, J, W)
 def mushroom(g, o, n, s, col, J, W, rng):
     c2 = np.asarray(col); st = np.array([.72, .62, .48]); lathe(g, o, n, [(s * .15, -.05 * s), (s * .11, .35 * s), (s * .12, .72 * s)], st, J, W, 7); lathe(g, np.asarray(o), n, [(s * .10, .70 * s), (s * .50, .60 * s), (s * .55, .68 * s), (s * .47, .86 * s), (s * .28, 1.02 * s), (.001, 1.08 * s)], [st * .7, st * .6, c2 * .8, c2, c2 * 1.05, c2 * 1.1], J, W, 11)
@@ -112,7 +112,7 @@ def walk(fn, T, snap, p, d, L, n, rng, wob=.25, pull=(0, 0, 0), lift=.0):
 def vao(P, N, V, F, rays=24, dist=1.2):
     """점마다 둘레가 얼마나 막혔는지"""
     from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
-    sc = rs.EmbreeScene(); TriangleMesh(sc, V.astype(np.float32)[F]); rng = np.random.default_rng(3); N = nrm(N); a = np.where(np.abs(N[:, :1]) > .8, np.array([[0., 1, 0]]), np.array([[1., 0, 0]])); tx = nrm(np.cross(a, N)); ty = np.cross(N, tx); acc = np.zeros(len(P)); O = (P + N * .03).astype(np.float32)
+    sc = rs.EmbreeScene(); TriangleMesh(sc, V.astype(np.float32)[F]); rng = np.random.default_rng(3); N = nrm(N); a = np.where(np.abs(N[:, :1]) > .8, np.array([[0., 1, 0]]), np.array([[1., 0, 0]])); tx = nrm(np.cross(a, N)); ty = np.cross(N, tx); acc = np.zeros(len(P)); O = (P + N * dist * .025).astype(np.float32)
     for r in range(rays): q = (r + rng.random(len(P))) / rays; ph = 2.399963 * r + rng.random(len(P)) * 6.283; s = np.sqrt(q)[:, None]; c = np.sqrt(1 - q)[:, None]; d = (tx * np.cos(ph)[:, None] + ty * np.sin(ph)[:, None]) * s + N * c; h = sc.run(O, d.astype(np.float32), query='DISTANCE'); acc += np.where(h < dist, np.clip(h / dist, 0, 1) ** .7, 1.)
     return acc / rays
 def shade(p, V, F, lo=.35, dist=1.2):

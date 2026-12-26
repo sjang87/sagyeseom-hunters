@@ -1,0 +1,87 @@
+/* 사람: 뼈대, 피부, 눈, 머리카락, 옷, 손에 든 것, 발 딛기, 흔들리는 것 */
+import * as THREE from '../lib/three.module.js';
+import { std, phys } from './mat.js'; import * as L from './load.js'; import { bin } from './model.js'; import { eyeMat, MICRO } from './beast.js'; import { Rig, turn, V } from './rig.js'; import * as A from './anim.js';
+const v = value => ({ value }), Q = () => new THREE.Quaternion(), C3 = a => new THREE.Color(...a), cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const VP = 'attribute vec4 aC;varying vec4 vA;varying vec3 vB;', VE = 'vA=aC;vB=position;';
+/* 피부: 빛이 살짝 스며드는 살. uGlv: 장갑 색(rgb)과 손가락을 어디까지 덮는지(w, 0이면 맨손) */
+export function faceMat(map, nor, o) {
+  const uni = { uTin: v(C3(o.tone || [1, 1, 1])), uGlv: v(new THREE.Vector4(.1, .06, .035, 0)), uHit: o.hit, uWet: v(0) }, m = phys({ map, normalMap: nor, normalScale: new THREE.Vector2(.38, .38), roughness: .5, metalness: 0, specularIntensity: .75 }, { key: 'face', uni, trans: new THREE.Vector4(1, .42, .30, 3), trK: 'trK=.05*(1.-gv);', vPars: VP, vEnd: VE,
+    fPars: `varying vec4 vA;varying vec3 vB;uniform vec3 uTin;uniform vec4 uGlv,uHit;uniform float uWet;float gv=0.;${MICRO}`,
+    fMap: `{vec4 k=texture2D(map,vMapUv);gv=smoothstep(.45,.55,vA.g)*step(.01,uGlv.w)*smoothstep(uGlv.w+.03,uGlv.w-.03,vA.b);float g=n3(vB*420.)*.5+n3(vB*160.)*.3+n3(vB*47.)*.2;vec3 le=uGlv.rgb*(.55+.9*g);diffuseColor.rgb=mix(pow(k.rgb,vec3(2.15,2.2,2.2))*vec3(.93,.95,.97)*uTin,le,gv);}`,
+    fRough: `roughnessFactor=mix(mix(.40,.52,n3(vB*300.)),.66,gv)-uWet*.2;`, fLit: `{float ao=mix(.22,1.,vA.r);irradiance*=mix(vec3(ao),vec3(sqrt(ao),ao,ao),.35);radiance*=ao;float nl=dot(geometryNormal,uSunDirV);reflectedLight.directDiffuse+=(1.-gv)*uSunCol*gSun*diffuseColor.rgb*vec3(.20,.055,.03)*exp(-nl*nl*14.)*RECIPROCAL_PI*ao;reflectedLight.directDiffuse*=mix(.55,1.,ao);reflectedLight.directSpecular*=ao;}`, fEnd: 'gl_FragColor.rgb+=uHit.rgb*uHit.a*.3;' });
+  m.uTin = uni.uTin; m.uGlv = uni.uGlv; return m;
+}
+/* 머리카락 카드: 결을 따라 흐르는 두 겹 반짝임 */
+export function hairMat(map, o) {
+  const uni = { uHc: v(C3(o.color || [.05, .03, .02])), uHit: o.hit, uHk: v(o.gain ?? 1) }, m = std({ map, roughness: .55, side: THREE.DoubleSide, alphaTest: o.brow ? .12 : .36, alphaToCoverage: true }, { key: 'hair' + (o.brow ? 'b' : ''), uni, trans: new THREE.Vector4(1, .8, .6, 5), trK: 'trK=.55*vA.r;', vPars: VP + 'varying vec3 vTg;', vEnd: VE + 'vTg=normalMatrix*mat3(skinMatrix)*(aC.gba*2.-1.);', fPars: `varying vec4 vA;varying vec3 vB,vTg;uniform vec3 uHc;uniform vec4 uHit;uniform float uHk;${MICRO}`,
+    fMap: `{vec4 k=texture2D(map,vMapUv);vec2 px=vMapUv*1024.;vec2 dx=dFdx(px),dy=dFdy(px);k.a*=1.+max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))))*.25;float l=dot(k.rgb,vec3(.33));diffuseColor=vec4(uHc*uHk*(.25+1.7*l)*(${o.brow ? '1.' : 'mix(.30,1.,vA.r)'}),k.a${o.brow ? '*.82' : ''});}`,
+    fLit: o.brow ? '' : `{vec3 T=normalize(vTg+1e-6);vec3 V=geometryViewDir,L=uSunDirV;float sh=(texture2D(map,vMapUv).r-.4)*.5;vec3 T1=normalize(T+geometryNormal*(.10+sh*.4)),T2=normalize(T-geometryNormal*(.16-sh*.4));vec3 H=normalize(L+V);float a=dot(T1,H),b=dot(T2,H);float k1=pow(sqrt(max(0.,1.-a*a)),110.),k2=pow(sqrt(max(0.,1.-b*b)),32.);float w=smoothstep(-.25,.35,dot(geometryNormal,L))*gSun*vA.r;reflectedLight.directSpecular=uSunCol*w*(k1*vec3(.055)+k2*uHc*1.5);vec3 up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float e=dot(T1,normalize(up+V));irradiance*=mix(.25,1.,vA.r);radiance*=.15+.35*pow(max(0.,1.-e*e),12.);}`, fEnd: 'gl_FragColor.rgb+=uHit.rgb*uHit.a*.25;',
+    after: s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); } });
+  m.uHc = uni.uHc; return m;
+}
+const HANDS = { relax: [[.30, .42, .25], [.12, .2, .15]], grip: [[1.05, 1.42, .75], [.62, .55, .45]], fist: [[1.35, 1.6, .9], [.75, .7, .5]], open: [[.02, .08, .04], [-.05, .02, .02]], hold: [[.75, 1.05, .6], [.5, .35, .3]], pull: [[.55, 1.5, .5], [.5, .4, .3]] };
+const ICO = new THREE.IcosahedronGeometry(1, 5), qa = Q(), qb = Q(), qc = Q(), va = V(), vb = V(), vc = V(), E = new THREE.Euler();
+export class Folk {
+  static async load(id, o = {}) {
+    await A.loadAnim(); const [m, c, n, br, la] = await Promise.all([bin(`hum/${id}.bin`), L.tex(`hum/${id}_c.webp`, { srgb: 0, aniso: 8 }), L.tex(`hum/${id}_n.jpg`, { aniso: 8 }), 0, 0]); const f = new Folk(); f.id = id; f.m = m; f.tx = { c, n }; [f.tx.br, f.tx.la] = await Promise.all([L.tex(`hum/brow${m.meta.brow}.webp`, { srgb: 1 }), L.tex(`hum/lash${m.meta.lash}.webp`, { srgb: 1 })]); f.build(o); if (o.hair !== null) await f.hairSet(o.hair ?? m.meta.hair[0], o.hairColor); return f;
+  }
+  build(o) {
+    const { m } = this, me = m.meta, G = this.root = new THREE.Group(); this.hit = v(new THREE.Vector4(1, .3, .2, 0)); this.b = {}; this.rest = {}; const list = me.bones.map(([n, , q]) => { const b = new THREE.Bone(); b.name = n; this.b[n] = b; this.rest[n] = V(...q); return b; });
+    me.bones.forEach(([n, p, q], i) => { const b = list[i]; b.position.set(...q); if (p >= 0) { b.position.sub(this.rest[me.bones[p][0]]); list[p].add(b); } else G.add(b); b.userData.p = b.position.clone(); }); this.list = list; G.updateMatrixWorld(true); this.sk = new THREE.Skeleton(list); this.mesh = {}; this.cloth = {};
+    const P = m.parts; for (const k of ['skin', 'brow', 'lash']) this.morph(P[k], k); const F = this.skin = faceMat(this.tx.c, this.tx.n, { tone: o.tone, hit: this.hit }); this.add('skin', P.skin, F); this.hc = o.hairColor || [.045, .026, .018]; this.browM = hairMat(this.tx.br, { color: this.hc, hit: this.hit, brow: 1, gain: .8 }); this.add('brow', P.brow, this.browM, 0); this.add('lash', P.lash, hairMat(this.tx.la, { color: [.012, .008, .006], hit: this.hit, brow: 1 }), 0);
+    this.eyeM = []; for (const s of ['L', 'R']) { const [x, y, z, r] = me['eye' + s], b = this.b['eye' + s], R = this.rest['eye' + s], mt = eyeMat({ iris: .49, pupil: .36, slit: 1, limb: .16, c1: [.020, .009, .004], c2: [.085, .040, .017], white: [.56, .52, .50], lidAO: 1, hit: this.hit, key: 'h', ...(o.eye || {}) }), e = new THREE.Mesh(ICO, mt); e.position.set(x - R.x, y - R.y, z - R.z); e.scale.setScalar(r * .985); e.castShadow = false; e.receiveShadow = true; b.add(e); this.eyeM.push(mt); }
+    this.r = new Rig(this); this.hold = {}; for (const s of ['L', 'R']) { const g = me['grip' + s], h = new THREE.Group(), u = V(...g.up), p = V(...g.pal), x = V().crossVectors(u, p); h.position.set(...g.p).sub(this.rest['hand' + s]); h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, u, p)); this.b['hand' + s].add(h); this.hold[s] = h; } // y 는 날 방향, z 는 손바닥이 보는 쪽
+    this.fit(); this.cur = A.pose(); this.from = A.pose(); this.to = A.pose(); A.sample('idle', 0, 1, this.cur); this.fk = 1; this.fd = .2; this.key = ''; this.hand = { L: [HANDS.relax, HANDS.relax, 1], R: [HANDS.relax, HANDS.relax, 1] }; this.gq = Array.from({ length: A.NB }, Q); this.t = 0; this.bl = 2; this.face = {}; this.sp = {}; this.lookW = 0; this.lookQ = [0, 0]; this.up = 0;
+  }
+  morph(g, k) { const mo = this.m.meta.mo, n = g.attributes.position.count; g.morphAttributes.position = this.m.meta.morph.map(e => { const a = new Float32Array(n * 3), q = mo[k + ':' + e]; if (q) q[0].forEach((i, j) => { a[i * 3] = q[1][j * 3] / 1e5; a[i * 3 + 1] = q[1][j * 3 + 1] / 1e5; a[i * 3 + 2] = q[1][j * 3 + 2] / 1e5; }); return new THREE.BufferAttribute(a, 3); }); g.morphTargetsRelative = true; }
+  add(k, geo, mat, cast = 1) { const s = new THREE.SkinnedMesh(geo, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = !!cast; s.receiveShadow = true; this.root.add(s); this.mesh[k] = s; return s; }
+  async hairSet(h, c) { if (this.mesh.hair) { this.root.remove(this.mesh.hair); delete this.mesh.hair; } if (c) { this.hc = c; this.browM.uHc.value.setRGB(...c); } this.hairN = h; if (!h) return; const [g, t] = await Promise.all([bin(`hum/${this.id}_${h}.bin`), L.tex(`hum/hair_${h}.webp`, { srgb: 0, aniso: 8 })]); this.hairM = hairMat(t, { color: this.hc, hit: this.hit }); this.add('hair', g.parts.hair, this.hairM); }
+  /* 자료 뼈대의 팔다리 방향에 우리 뼈대를 맞추는 회전 */
+  fit() {
+    this.al = A.NAMES.map(() => null); const B = n => V(...A.BIND[n]), R = this.rest, D = (n, c, s) => { const d0 = V().subVectors(R[c], R[n]).normalize(), s0 = V().subVectors(B(c), B(n)).normalize(); this.al[A.NAMES.indexOf(n)] = Q().setFromUnitVectors(d0, s0); };
+    for (const s of ['L', 'R']) { D('uarm' + s, 'farm' + s); D('farm' + s, 'hand' + s); D('thigh' + s, 'calf' + s); D('calf' + s, 'foot' + s); const g = this.m.meta['grip' + s], sg = s === 'L' ? 1 : -1, fd = V().subVectors(R['md1' + s], R['hand' + s]).normalize(); this.al[A.NAMES.indexOf('hand' + s)] = turn(fd, V(...g.pal), V(sg, 0, 0), V(0, -1, 0), Q());
+      this['ax' + s] = V().crossVectors(fd, V(...g.pal)).normalize(); const th = V().subVectors(R['th3' + s], R['th2' + s]).normalize(); this['tx' + s] = V().crossVectors(th, V(...g.pal).multiplyScalar(.75).addScaledVector(V(...g.up), -.9)).normalize(); const f0 = V().subVectors(R['toe' + s], R['foot' + s]).normalize(), f1 = V().subVectors(B('toe' + s), B('foot' + s)).normalize(); this.al[A.NAMES.indexOf('foot' + s)] = Q().setFromUnitVectors(f0, f1); }
+    this.legK = (R.thighL.y - R.footL.y) / (A.BIND.thighL[1] - A.BIND.footL[1]);
+  }
+  setHand(s, n, w = 1) { const h = this.hand[s], p = HANDS[n] || n; if (h[1] !== p) { h[0] = this.hv?.[s] || h[1]; h[1] = p; h[2] = 0; } }
+  /* 이번 장면의 자세를 정한다. key 가 바뀌면 fade 초 동안 부드럽게 넘어간다 */
+  play(key, fade, fn) { if (key !== this.key) { A.copy(this.cur, this.from); this.key = key; this.fk = 0; this.fd = fade || .001; } fn(this.to); }
+  /* dt 초 지난 모습. o: gy(x,z) 땅 높이, look 바라볼 곳(세계), lh 왼손이 잡을 곳(세계), after(r) 뒤에 덧붙일 것 */
+  step(dt, o = {}) {
+    this.t += dt; this.fk = Math.min(1, this.fk + dt / this.fd); const e = this.fk * this.fk * (3 - 2 * this.fk); A.mix(this.from, this.to, e, this.cur); const r = this.r, N = A.NAMES, g = this.gq, q = this.cur.q; r.clear();
+    for (let i = 0; i < N.length; i++) { qa.set(q[i * 4], q[i * 4 + 1], q[i * 4 + 2], q[i * 4 + 3]); const p = A.PARENT[i]; if (p < 0) g[i].copy(qa); else g[i].multiplyQuaternions(g[p], qa); }
+    if (o.lean) { qb.setFromEuler(E.set(o.lean[0], o.lean[1], o.lean[2], 'YXZ')); for (const n of ['spine1', 'spine2', 'chest']) this.pre(N.indexOf(n), qc.identity().slerp(qb, .34)); }
+    if (o.aim) { for (const n of ['spine1', 'spine2', 'chest']) this.pre(N.indexOf(n), qc.setFromEuler(E.set(-o.aim[0] / 3, o.aim[1] / 3, 0, 'YXZ'))); }
+    /* 고개 돌리기 */
+    { const hi = N.indexOf('head'), want = o.look ? 1 : 0; this.lookW += (want - this.lookW) * Math.min(1, dt * 6); if (o.look) { va.copy(o.look); this.root.worldToLocal(va); va.sub(this.rest.head); const ya = Math.atan2(va.x, va.z), pi = Math.atan2(va.y, Math.hypot(va.x, va.z)); if (Math.abs(ya) < 2.1) { this.lookQ[0] += (cl(ya, -1.15, 1.15) - this.lookQ[0]) * Math.min(1, dt * 7); this.lookQ[1] += (cl(pi, -.5, .55) - this.lookQ[1]) * Math.min(1, dt * 7); } } if (this.lookW > .01) { va.set(0, 0, 1).applyQuaternion(g[hi]); const y0 = Math.atan2(va.x, va.z), p0 = Math.asin(cl(va.y, -1, 1)), dy = cl(Math.atan2(Math.sin(this.lookQ[0] - y0), Math.cos(this.lookQ[0] - y0)), -1.2, 1.2) * this.lookW, dp = cl(this.lookQ[1] - p0, -.6, .6) * this.lookW * .8; qb.setFromEuler(E.set(-dp * .5, dy * .4, 0, 'YXZ')); this.pre(N.indexOf('neck'), qb); qb.setFromEuler(E.set(-dp * .5, dy * .55, 0, 'YXZ')); g[hi].premultiply(qb); } }
+    for (let i = 0; i < N.length; i++) { qa.copy(g[i]); if (this.al[i]) qa.multiply(this.al[i]); r.abs(N[i], qa); } const h = this.cur.h, k = this.legK; r.mov('hips', h[0] * k, h[1] * k + (o.dy || 0), h[2] * k);
+    for (const s of ['L', 'R']) this.fingers(s, dt);
+    r.solve(); if (o.gy) this.ground(o.gy, dt, o.stick ?? 1); if (o.after) { o.after(r, this); r.solve(); }
+    if (o.lh) { r.solve(); va.copy(o.lh.p); this.root.worldToLocal(va); if (o.lh.q) { qa.copy(this.root.quaternion).invert().multiply(o.lh.q); } r.at('uarm' + (o.lh.s || 'L'), vb); vc.set(o.lh.s === 'R' ? -.5 : .5, -.9, -.35); r.leg('uarm' + (o.lh.s || 'L'), 'farm' + (o.lh.s || 'L'), 'hand' + (o.lh.s || 'L'), va, vc.normalize(), o.lh.q ? qa.clone() : null); }
+    for (const s of ['L', 'R']) this.twist(s); this.sway(dt); r.apply(); this.wink(dt);
+  }
+  pre(i, q) { const g = this.gq; for (let j = i; j < g.length; j++) { let p = j; while (p >= 0 && p !== i) p = A.PARENT[p]; if (p === i) g[j].premultiply(q); } }
+  fingers(s, dt) {
+    const h = this.hand[s], r = this.r; h[2] = Math.min(1, h[2] + dt * 7); const w = h[2], a = h[0], b = h[1], M = (i, j) => a[i][j] + (b[i][j] - a[i][j]) * w; this.hv = this.hv || {}; this.hv[s] = [[M(0, 0), M(0, 1), M(0, 2)], [M(1, 0), M(1, 1), M(1, 2)]]; const [F, T] = this.hv[s], ax = this['ax' + s];
+    ['ix', 'md', 'rg', 'pk'].forEach((f, i) => { for (let j = 0; j < 3; j++) { const k = r.ix[f + (j + 1) + s]; r.q[k].setFromAxisAngle(ax, F[j] * (1 + (i - 1) * .06)); } }); for (let j = 0; j < 3; j++) r.q[r.ix['th' + (j + 1) + s]].setFromAxisAngle(this['tx' + s], T[j]);
+  }
+  /* 손목을 돌릴 때 팔뚝이 절반 따라 돈다 */
+  twist(s) { const r = this.r; r.solve(); const f = r.qm[r.ix['farm' + s]], h = r.qm[r.ix['hand' + s]], ax = va.subVectors(this.rest['hand' + s], this.rest['farm' + s]).normalize(); qa.copy(f).invert().multiply(h).multiply(this.hb?.[s] || (this.hb = this.hb || {}, this.hb[s] = Q())); const d = qa.x * ax.x + qa.y * ax.y + qa.z * ax.z; qb.set(ax.x * d, ax.y * d, ax.z * d, qa.w); if (qb.lengthSq() < 1e-6) return; qb.normalize(); if (qb.w < 0) qb.set(-qb.x, -qb.y, -qb.z, -qb.w); qc.identity().slerp(qb, .55); r.q[r.ix['ftw' + s]].copy(qc); }
+  /* 비탈에 발 딛기 */
+  ground(gy, dt, w) {
+    const r = this.r, R = this.root, c = Math.cos(R.rotation.y), s = Math.sin(R.rotation.y), y0 = R.position.y, off = {}; let lo = 0; for (const k of ['L', 'R']) { r.at('foot' + k, va); const x = R.position.x + va.x * c + va.z * s, z = R.position.z - va.x * s + va.z * c; off[k] = cl(gy(x, z) - y0, -.45, .45) * w; lo = Math.min(lo, off[k]); } this.lo = (this.lo ?? lo) + (lo - (this.lo ?? lo)) * Math.min(1, dt * 14); r.t[0].y += this.lo; const F = {}; for (const k of ['L', 'R']) F[k] = r.at('foot' + k, V()); r.solve();
+    for (const k of ['L', 'R']) { const f = F[k]; f.y += off[k]; if (Math.abs(off[k] - this.lo) < .004) continue; r.at('calf' + k, va); r.at('thigh' + k, vb); vc.copy(va).sub(vb); const m = r.at('foot' + k, V()).sub(vb); const pole = vc.addScaledVector(m, -vc.dot(m) / Math.max(1e-6, m.lengthSq())); if (pole.lengthSq() < 1e-5) pole.set(0, 0, 1); r.leg('thigh' + k, 'calf' + k, 'foot' + k, f, pole.normalize().clone(), r.qm[r.ix['foot' + k]].clone()); r.solve(); }
+  }
+  /* 머리꼬리·망토·치맛자락: 끝점이 늦게 따라온다 */
+  sway(dt) {
+    const r = this.r; r.solve(); this.root.updateMatrixWorld(); dt = Math.min(dt, .05); const S = [['hr1', 'hr2', .10, 60, 7], ['hr2', 'hr3', .10, 40, 6], ['cp1', 'cp2', .3, 34, 6], ['cp2', 'cp3', .3, 26, 5], ['skFL', 'slFL', .25, 55, 8], ['skFR', 'slFR', .25, 55, 8], ['skBL', 'slBL', .25, 45, 7], ['skBR', 'slBR', .25, 45, 7]];
+    for (const [n, c, w, k, d] of S) {
+      const i = r.ix[n], L0 = va.subVectors(this.rest[c], this.rest[n]).length(); const base = r.at(n, V()); this.root.localToWorld(base); const par = r.qm[r.par[i]]; vb.subVectors(this.rest[c], this.rest[n]).applyQuaternion(par).applyQuaternion(this.root.quaternion).normalize(); /* 원래 방향과 중력 */ vb.lerp(vc.set(0, -1, 0), w).normalize(); const tgt = V().copy(base).addScaledVector(vb, L0); let q = this.sp[n]; if (!q || q.p.distanceTo(tgt) > 2.5) q = this.sp[n] = { p: tgt.clone(), v: V() };
+      q.v.addScaledVector(vc.subVectors(tgt, q.p), k * dt).multiplyScalar(Math.exp(-d * dt)); if (this.wind) q.v.addScaledVector(this.wind, dt); q.p.addScaledVector(q.v, dt); vc.subVectors(q.p, base).normalize(); q.p.copy(base).addScaledVector(vc, L0); const inv = qa.copy(this.root.quaternion).invert(); vc.applyQuaternion(inv); vb.subVectors(this.rest[c], this.rest[n]).applyQuaternion(par).normalize(); qb.setFromUnitVectors(vb, vc);
+      if (n.startsWith('sk')) { const th = r.qm[r.ix[(n[2] === 'F' ? 'thigh' : 'thigh') + n[3]]], f = n[2] === 'F' ? 1 : -1; vb.set(0, 0, 1).applyQuaternion(th); const lift = V(0, -1, 0).applyQuaternion(th).z; const cz = vc.z * f, lz = lift * f; if (lz > cz) { vb.copy(vc); vb.z = lz * f; vb.normalize(); qb.setFromUnitVectors(va.subVectors(this.rest[c], this.rest[n]).applyQuaternion(par).normalize(), vb); } }
+      r.abs(n, qc.multiplyQuaternions(qb, par)); r.solve(i);
+    }
+  }
+  /* 눈 깜박임과 표정 */
+  wink(dt) { this.bl -= dt; if (this.bl < -.16) this.bl = 1.6 + Math.random() * 3.6; const b = this.bl < 0 ? Math.sin(Math.min(1, -this.bl / .16) * Math.PI) : 0, M = this.m.meta.morph, f = this.face; for (const k of ['skin', 'brow', 'lash']) { const a = this.mesh[k].morphTargetInfluences; M.forEach((n, i) => { const t = n === 'blink' ? Math.max(b, f.blink || 0) : f[n] || 0; a[i] += (t - a[i]) * (n === 'blink' ? 1 : Math.min(1, dt * 9)); }); } }
+}

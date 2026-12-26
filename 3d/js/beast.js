@@ -15,7 +15,7 @@ function furTex() {
 }
 const SKV = `attribute vec4 aC;varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;`, SKE = `vA=aC;vT=uv;vB=position;vK=normalMatrix*mat3(skinMatrix);`;
 const SKF = `varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;uniform sampler2D tC,tN,tM;uniform vec4 uHit;uniform vec3 uTin;vec4 kC;vec3 kM;`;
-const MICRO = `float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+export const MICRO = `float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 /* o: coat 젖은 막, coatR, trans 비치는 살 [r,g,b,뾰족함], thin 얇은 곳 식, micro 잔결 크기, bump, tint, spec */
 export function skinMat(t, o = {}) {
   const uni = { tC: v(t.c), tN: v(t.n), tM: v(t.m), uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, mi = o.micro || 70;
@@ -68,7 +68,7 @@ export function eyeMat(o = {}) {
     fPars: `varying vec3 vE,vEV;uniform vec4 uIr;uniform vec3 uI1,uI2,uSc,uGa;uniform float uEg;uniform vec4 uHit;float eyP=0.;${MICRO}`,
     fMap: `{vec3 g=normalize(uGa),n=normalize(vE),V=normalize(vEV);vec3 ax=normalize(cross(vec3(0,1,0),g)),ay=cross(g,ax);vec3 rf=refract(-V,n,.75);float cs=dot(n,g);vec3 p=n;if(cs>.5){float t=max(0.,(dot(n,g)-cos(uIr.x)*.92))/max(.2,-dot(rf,g));p=n+rf*t;}vec2 q=vec2(dot(p,ax),dot(p,ay));float r=length(q)/sin(uIr.x),an=atan(q.y,q.x);vec2 pq=q*vec2(uIr.z,1.)/sin(uIr.x);float pr=length(pq);
 float ray=n3(vec3(cos(an)*9.,sin(an)*9.,r*2.2))*.6+n3(vec3(cos(an)*26.,sin(an)*26.,r*3.5))*.4;vec3 ir=mix(uI2,uI1,smoothstep(.35,1.,r+ray*.35-.2));ir*=.55+1.0*ray;ir=mix(ir,ir*vec3(1.5,1.3,1.),smoothstep(.12,.0,abs(pr-uIr.y*1.35))*.6);ir*=smoothstep(1.02,1.-uIr.w*2.4,r)*.95+.05;eyP=smoothstep(uIr.y*1.08,uIr.y*.92,pr);ir=mix(ir,vec3(.004),eyP);
-float ve=pow(n3(n*vec3(7.,16.,7.)+3.),4.)*.8;vec3 sc=uSc*(.8+.35*n3(n*11.));sc=mix(sc,sc*vec3(.75,.35,.28),ve);sc*=mix(.45,1.,smoothstep(1.,1.35,r));diffuseColor.rgb=mix(ir,sc,step(0.,-(cs-.25))+smoothstep(.98,1.05,r)*step(0.,cs-.25));}`,
+float ve=pow(n3(n*vec3(7.,16.,7.)+3.),4.)*.8;vec3 sc=uSc*(.8+.35*n3(n*11.));sc=mix(sc,sc*vec3(.75,.35,.28),ve);sc*=mix(.45,1.,smoothstep(1.,1.35,r));diffuseColor.rgb=mix(ir,sc,step(0.,-(cs-.25))+smoothstep(.98,1.05,r)*step(0.,cs-.25));${o.lidAO ? 'diffuseColor.rgb*=mix(.30,1.,smoothstep(.62,.12,vE.y))*mix(.55,1.,smoothstep(.95,.55,abs(vE.x)));' : ''}}`,
     fEnd: `gl_FragColor.rgb+=diffuseColor.rgb*uEg*(1.-eyP);gl_FragColor.rgb+=uHit.rgb*uHit.a*.2;` });
 }
 /* 멈춤결정: 안에서 보랏빛이 새어 나오는 수정 */

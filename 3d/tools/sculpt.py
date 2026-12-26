@@ -164,7 +164,7 @@ def write(out, C, NN, M, tri, size=None):
     from PIL import Image
     C, NN, M = dilate(tri, C, NN, M); u8 = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8); c = np.dstack([np.clip(C[..., :3], 0, 1) ** (1 / 2.2), C[..., 3]]); im = [Image.fromarray(u8(c)), Image.fromarray(u8(NN * .5 + .5)), Image.fromarray(u8(M))]
     if size: im = [i.resize((size, size), Image.LANCZOS) for i in im]
-    im[0].save(out + '_c.webp', quality=88, alpha_quality=88, method=5, exact=True); im[1].save(out + '_n.jpg', quality=91, subsampling=0); im[2].save(out + '_m.jpg', quality=86, subsampling=0); log('저장', out, [os.path.getsize(out + e) // 1024 for e in ('_c.webp', '_n.jpg', '_m.jpg')], 'KB')
+    im[0].save(out + '_c.webp', quality=88, alpha_quality=88, method=5, exact=True); im[1].save(out + '_n.jpg', quality=88, subsampling=0); im[2].save(out + '_m.jpg', quality=86, subsampling=0); log('저장', out, [os.path.getsize(out + e) // 1024 for e in ('_c.webp', '_n.jpg', '_m.jpg')], 'KB')
 def look(out, parts, views, size=900, tex=None):
     """블렌더로 빨리 보기"""
     pass
