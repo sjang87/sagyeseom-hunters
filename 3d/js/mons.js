@@ -14,8 +14,9 @@ export const LOOKS = {
   snail: {
     tex: { bc: ['tree/bark_c.webp', REP], bn: ['tree/bark_n.jpg', { ...REP, ...NOR }], lc: ['tree/cherry_c.webp', {}], ln: ['tree/cherry_n.jpg', NOR] },
     eye: { iris: .80, pupil: .46, slit: .82, c1: [.60, .22, .02], c2: [1, .66, .12], white: [.50, .34, .24], limb: .1 },
-    eyes: [1, -1].map(s => ({ bone: s > 0 ? 'eyeCL' : 'eyeCR', c: [.76 * s, 3.50, 3.80], r: .25, dir: [.36 * s, .02, 1] })), lid: [-.78, 1.10, .55, .55],
+    eyes: [1, -1].map(s => ({ bone: s > 0 ? 'eyeCL' : 'eyeCR', c: [.76 * s, 3.50, 3.80], r: .25, dir: [.36 * s, .02, 1] })), lid: [-.78, 1.10, .55, .55], sole: [-3.40, 3.20, -.035],
     mats: b => ({
+      sole: partMat({ key: 'sole', hit: b.hit, rough: .34, coat: .7, coatR: .22, trans: [1, .45, .36, 2.5], tk: '.25', sway: '0.', side: THREE.DoubleSide, fMap: `{float a=abs(vT.x),w=.5+.5*sin(vT.y*66.+a*a*5.-uTime*2.2+n3(vB*2.4)*2.);float d=n3(vB*13.)*.6+n3(vB*37.)*.4;vec3 c=mix(vec3(.40,.17,.12),vec3(.60,.36,.24),w*.7+.3*d);c=mix(c,vec3(.36,.09,.07),smoothstep(.62,1.,a));c*=mix(.72,1.12,d)*mix(.8,1.,w);diffuseColor.rgb=c*.8;}`, fNor: `{float a=abs(vT.x),h=vT.y*66.+a*a*5.-uTime*2.2+n3(vB*2.4)*2.;vec3 T=normalize(dFdy(vViewPosition)*dFdx(vT.y)-dFdx(vViewPosition)*dFdy(vT.y)+1e-6);normal=normalize(normal+T*cos(h)*.28+vec3(n3(vB*22.)-.5,n3(vB*22.+7.)-.5,n3(vB*22.+13.)-.5)*.35);}` }),
       body: skinMat(b.t, { key: 'sn', hit: b.hit, coat: .9, coatR: .15, trans: [1, .50, .40, 2.2], thin: 'kM.b*(.14+.9*vA.g)', micro: 62, bump: .5 }),
       fur: furMat(b.t, { key: 'sn', hit: b.hit, len: .085, rep: 34, droop: .25, tip: [1.5, 1.45, 1.05], trans: [.75, 1, .3, 3] }),
       eyelid: std({ color: new THREE.Color(.36, .22, .15), roughness: .32 }, { key: 'lid' }),

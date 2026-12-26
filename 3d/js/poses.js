@@ -2,6 +2,17 @@
 import * as THREE from '../lib/three.module.js';
 import { V, turn } from './rig.js';
 const sin = Math.sin, cos = Math.cos, PI = Math.PI, mix = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+/* 자세를 이루는 값들. 앞줄은 상태가, 뒷줄은 공격 동작이 정한다
+   by 몸 높이 bz 앞으로 bx 옆으로 bp 앞으로 숙임 br 옆으로 기움 bw 몸 비틀기 / hy 고개 옆 hp 고개 아래 he 목 뻗기 hl 고개 들기 hr 고개 기울기 mo 입 / ty 꼬리 옆 tp 꼬리 들기 / cr 웅크림 sv 떨림 puff 부풀기 fl fr 왼·오른 앞발 들기 fs 앞발 휘두르기 / wo 날개 펴기 wf 날개 위아래 ws 날개 앞뒤 */
+export const KEYS = ['flop', 'sit', 'limp', 'weary', 'daze', 'bind', 'shock', 'buck', 'dead', 'cry', 'ball', 'blind', 'graze', 'fly', 'by', 'bz', 'bx', 'bp', 'br', 'bw', 'hy', 'hp', 'he', 'hl', 'hr', 'mo', 'ty', 'tp', 'cr', 'sv', 'puff', 'fl', 'fr', 'fs', 'wo', 'wf', 'ws'];
+/* 몸의 치수. r 걸어 다닐 때의 반지름, turn 도는 빠르기, pace 빠르기 배수, hits 맞는 자리(뼈, 자리, 반지름), discs 발로 막히는 원, seat 올라타는 자리 */
+export const SPEC = {
+  snail: {
+    r: 1.9, turn: 2.1, pace: 4.8, top: 4.8, view: 1.9, sl: 2.4, look: ['neck2'], seat: ['shell', .55, 4.05, .3], tailR: 4.4, tailB: .65, flinch: { bz: -5, hl: 7, br: 1.6 },
+    hits: { head: [['head', 0, 1.68, 3.0, .78], ['neck2', 0, 1.35, 2.1, .72], ['eyeBL', .5, 2.8, 3.35, .30], ['eyeBR', -.5, 2.8, 3.35, .30]], shell: [['shell', 0, 2.55, -.25, 1.5], ['shell', 0, 3.6, -.45, .95]], tail: [['tail3', 0, .45, -2.9, .62], ['tail4', 0, .4, -3.7, .52], ['stem1', 0, .8, -4.25, .42]], foot: [['hip', 0, .75, .3, 1.05], ['hip', 0, .7, -1.05, .95], ['neck1', 0, .85, 1.25, .9], ['tail2', 0, .55, -2.2, .68]] },
+    discs: [['hip', 1.45], ['neck1', 1.0], ['neck2', .75, -.9], ['tail1', .95], ['tail2', .75], ['tail4', .45]],
+  },
+};
 /* 새 날개: k 0 활짝, 1 접기. flap 퍼덕임(라디안), tw 비틀기 */
 const FD = { wa: [[.22, -.62, -.75], [1, .15, .30]], wb: [[.10, .30, .95], [1, .1, -.10]], wc: [[-.10, -.86, -.50], [1, .1, .15]] }, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qz = new THREE.Quaternion(), ZA = V(0, 0, 1), XA = V(1, 0, 0);
 export function wings(r, k, flap = 0, sweep = 0, side = [1, -1], bend = 0) {
@@ -17,4 +28,41 @@ export function wings(r, k, flap = 0, sweep = 0, side = [1, -1], bend = 0) {
     for (let i = 0; i < w.ns; i++) { const t = (i + .5) / w.ns, a = 1.30 + .24 * t; go(`s${i}${n}`, V(cos(a), -.03, -sin(a)), out[1], V(-.12, -.74 + .10 * t, -.64 - .06 * t)); }
   }
 }
+/* ── 늦게 따라오는 부위 ── 끝점을 세계에 두고 용수철로 끌어온다. [뼈, 끝점 x,y,z, 세기, 가라앉힘, 가장 큰 각도] */
+const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), a1 = V(), a2 = V(), a3 = V(), a4 = V(), a5 = V();
+function jig(m, r, dt, L) {
+  const R = m.b.root, k0 = m.scale; q0.copy(R.quaternion).invert(); if (dt > .05) dt = .05;
+  for (const [n, x, y, z, k, d, w] of L) {
+    const i = r.ix[n]; r.solve(i); const sm = r.sm[i]; if (sm < .2) { delete m.jg[n]; continue; } const o = a1.set(x, y, z).sub(m.b.rest[n]), len = o.length() * sm * k0, dir = a2.copy(o).normalize().applyQuaternion(r.qm[i]).applyQuaternion(R.quaternion), base = a3.copy(r.pm[i]).applyMatrix4(R.matrix), tgt = a4.copy(base).addScaledVector(dir, len); let s = m.jg[n]; if (!s || s.p.distanceToSquared(tgt) > 9) s = m.jg[n] = { p: tgt.clone(), v: V() };
+    s.v.addScaledVector(a5.subVectors(tgt, s.p), k * dt).multiplyScalar(Math.exp(-d * dt)); s.p.addScaledVector(s.v, dt); a5.subVectors(s.p, base).normalize(); const c = dir.dot(a5), a = Math.acos(cl(c, -1, 1)); if (a > w) a5.lerp(dir, 1 - w / a).normalize(); s.p.copy(base).addScaledVector(a5, len);
+    dir.applyQuaternion(q0); a5.applyQuaternion(q0); r.abs(n, q1.setFromUnitVectors(dir, a5).multiply(r.qm[i]));
+  } r.solve();
+}
+/* 옆으로 넘어뜨리기: 발바닥 모서리(반너비 w)를 축으로 굴러, 둥근 등(높이 c, 반지름 R)이 땅에 닿을 때까지. s 방향, k 0~1 */
+function tip(r, k, s, h, w, c, R, max) { const a = max * k, y = Math.max(h * cos(a) + w * sin(a), R - (c - h) * cos(a)), x = w - w * cos(a) + h * sin(a); r.rot('hip', 0, 0, -a * s).mov('hip', x * s * .55, y - h, 0); return a; }
+const hug = (m, r, L, w = 1) => { let d0 = 0; for (const [n, x, z] of L) { const d = cl(m.g(x, z), -.9, .9) * w; r.mov(n, 0, d - d0, 0); d0 = d; } };
+export const DRIVE = {
+  /* ── 꽃등팽이 ── 배로 물결치며 기고, 목과 눈자루가 흐느적거린다 */
+  snail(m, r, p, dt) {
+    const t = m.life, w = m.walk * 2.9, a = cl(Math.abs(m.fw || 0) / 1.2), IN = ss(.12, .95, p.ball), E = 1 - IN, side = m.side ||= Math.random() < .5 ? 1 : -1, lie = Math.max(p.flop, p.dead), up = 1 - lie, slow = p.sit, br = sin(t * mix(1.5, .8, slow)), lm = p.limp, pant = p.weary, sh = p.shock * .035 * sin(t * 71) + p.sv * .03 * sin(t * 47);
+    /* 몸통: 숨, 물결, 휘청임 */
+    r.mov('hip', p.bx + p.bind * .10 * sin(t * 13), p.by + .02 * br + a * .03 * sin(w * 2) + p.buck * .30 * Math.abs(sin(t * 7)) - lm * .06, p.bz + a * .05 * sin(w)); r.rot('hip', p.bp + p.buck * .17 * sin(t * 7) - p.bind * .05 * sin(t * 9), p.bw + p.bind * .14 * sin(t * 10.5) + sh, p.br + p.buck * .13 * sin(t * 5.1) + p.daze * .07 * sin(t * 2.6 - .8) + lm * .055 * sin(w * .7) + p.bind * .07 * sin(t * 12));
+    if (lie > .002) tip(r, lie, side, .9, 1.15, 2.6, 1.5, mix(1.30, 1.40, p.dead));
+    r.rot('shell', a * .035 * sin(w - .7) - p.he * .05 + br * .008 + sh, sh * 2 + p.sv * .03 * sin(t * 39), a * .02 * sin(w * .5) + br * .006 + p.sv * .04 * sin(t * 33)); r.mov('shell', 0, br * .018 * (1 + slow * 1.6), 0); if (p.puff) r.scl('shell', 1 + p.puff * .07);
+    /* 껍데기 속으로 숨기: 머리와 꼬리가 먼저 들어가고 배발이 오므라들며 껍데기가 땅에 내려앉는다 */
+    if (IN > .001) { const k = mix(1, .40, ss(.25, 1, IN)); r.scl('hip', k).scl('shell', 1 / k); r.mov('hip', 0, -.18 * IN, 0); r.mov('neck1', 0, .55 * IN, -1.0 * IN).scl('neck1', mix(1, .30, IN)); r.mov('neck2', 0, 0, -.7 * IN); r.mov('head', 0, 0, -.5 * IN); r.mov('tail1', 0, .35 * IN, .9 * IN).scl('tail1', mix(1, .25, IN)); r.mov('tail2', 0, 0, .8 * IN); r.mov('tail3', 0, 0, .7 * IN); }
+    /* 팽이처럼 돌기: 축이 살짝 기울어 맴돈다 */
+    if (p.ball > .5) { const sp = cl(Math.abs(m.spv) / .3), pr = m.life * 5.2, tl = (.05 + .13 * sp) * ss(.6, 1, p.ball), ln = m.tiltF || 0; q0.setFromAxisAngle(a1.set(sin(pr), 0, cos(pr)), tl); if (ln) q0.premultiply(q1.setFromAxisAngle(a1.set(1, 0, 0), ln)); q1.setFromAxisAngle(a1.set(0, 1, 0), m.spin); r.abs('hip', q0.multiply(q1)); } else if (m.spin) { m.spin = 0; }
+    hug(m, r, [['neck1', 0, 1.6], ['neck2', 0, 2.8]], .7 * E * up); hug(m, r, [['tail1', 0, -1.6], ['tail2', 0, -2.5], ['tail3', 0, -3.3], ['tail4', 0, -4]], E * up);
+    /* 목과 머리 */
+    const ly = side * lie, hy = p.hy * up + p.daze * .42 * sin(t * 3) + p.blind * .5 * sin(t * 8.5) + p.buck * .5 * sin(t * 6) + .07 * sin(t * .63) * up + p.flop * .16 * sin(t * 8), hp = p.hp + p.daze * .22 * cos(t * 3) + .04 * sin(t * .91) + p.graze * .10 * sin(t * 4.6) + p.cry * (-.5 + .06 * sin(t * 37)), hl = p.hl * up - slow * .92 - p.graze * .95 + p.cry * .75 - lm * .42 - pant * .34 + pant * .10 * sin(t * 5.6) - p.blind * .3 + p.bind * .4 * sin(t * 6.2), he = p.he + p.graze * .25 + slow * .30 + .05 * br - p.blind * .25 + lie * .22 + a * (1 - lm) * .10;
+    r.rot('neck1', -.34 * hl + .20 * hp, .26 * hy + ly * .20, .15 * p.hr).mov('neck1', 0, 0, .30 * he + a * .10 * sin(w)); r.rot('neck2', -.30 * hl + .30 * hp, .34 * hy + ly * .24, .25 * p.hr).mov('neck2', 0, 0, .42 * he + a * .10 * sin(w - .9)); r.rot('head', .60 * hl + .55 * hp - slow * .10, .42 * hy - ly * .10, .6 * p.hr + p.daze * .16 * sin(t * 3 + 1) + sh * 2).mov('head', 0, a * .03 * sin(w * 2 - 1), .28 * he + a * .06 * sin(w - 1.7));
+    const mo = Math.max(p.mo, p.cry, pant * (.35 + .2 * sin(t * 5.6))) + p.graze * .25 * Math.max(0, sin(t * 9)); r.rot('lip', mo * .55).mov('lip', 0, -mo * .10, mo * .04);
+    /* 눈자루: 따로따로 두리번거리고, 놀라면 쑥 들어간다 */
+    const shy = Math.max(p.blind * .75, slow * .55, p.shock * .5, p.dead * .35, IN * .6); for (const [s, n, o] of [[1, 'L', 0], [-1, 'R', 2.1]]) { const q = t * .8 + o, e = 1 - shy; r.rot('eyeA' + n, .12 * sin(q) * e + shy * .5 + p.cry * -.35 + a * .06, (.10 * sin(q * .7 + 1) + hy * .1) * e, s * (.07 * sin(q * .9) - shy * .25)); r.rot('eyeB' + n, .10 * sin(q * 1.3 + .6) * e + slow * .35, .12 * sin(q * .8) * e, s * .08 * sin(q * 1.1)); r.rot('eyeC' + n, .12 * sin(q * 1.1 + 2) * e + slow * .3, .16 * sin(q * .6 + o) * e, 0); r.scl('eyeA' + n, 1 - shy * .28); r.mov('eyeB' + n, 0, -.36 * shy, 0).mov('eyeC' + n, 0, -.40 * shy, 0); r.rot('feel' + n, .25 * sin(t * 2.3 + o), .2 * sin(t * 1.7 + o * 2)); }
+    /* 꼬리와 새싹 */
+    const ty = p.ty * up + .08 * sin(t * .8) * up - ly * .5 + slow * .9 + p.buck * .5 * sin(t * 6.6) + p.bind * .5 * sin(t * 8.3), tp = p.tp + p.flop * .15 * sin(t * 9); r.rot('tail1', .10 * tp + .02 * sin(w + 1), ty * .24).mov('tail1', 0, 0, -a * .07 * sin(w + 1.2)); r.rot('tail2', .24 * tp, ty * .32).mov('tail2', 0, 0, -a * .08 * sin(w + 2.1)); r.rot('tail3', .26 * tp - .05 * sin(w + 3), ty * .36).mov('tail3', 0, 0, -a * .07 * sin(w + 3)); r.rot('tail4', .22 * tp, ty * .36); r.rot('stem1', .06 * sin(t * 1.3), .05 * sin(t * .9)); if (m.sev) r.scl('tail3', .02);
+    r.solve(); jig(m, r, dt, [['tree', .1, 6.6, -.4, 210, 9, .20], ['eyeAL', .47, 2.72, 3.32, 170, 9, .55], ['eyeBL', .68, 3.36, 3.62, 130, 7, .6], ['eyeAR', -.47, 2.72, 3.32, 170, 9, .55], ['eyeBR', -.68, 3.36, 3.62, 130, 7, .6], ['feelL', .5, 1.0, 4.35, 160, 9, .7], ['feelR', -.5, 1.0, 4.35, 160, 9, .7], ['tail3', 0, .3, -3.6, 260, 16, .5], ['tail4', 0, .6, -4.15, 190, 12, .6], ['stem1', 0, 1.25, -4.5, 150, 8, .7], ['stem2', 0, 1.9, -4.52, 120, 7, .7]]);
+  },
+};
 export { sin, cos, PI, mix, cl, ss, V };

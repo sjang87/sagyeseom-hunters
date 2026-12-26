@@ -13,8 +13,8 @@ function furTex() {
   }
   const t = FUR = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-const SKV = `attribute vec4 aC;varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;`, SKE = `vA=aC;vT=uv;vB=position;\n#ifdef USE_SKINNING\nvK=normalMatrix*mat3(skinMatrix);\n#else\nvK=normalMatrix;\n#endif\n`;
-const SKF = `varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;uniform sampler2D tC,tN,tM;uniform vec4 uHit;uniform vec3 uTin;vec4 kC;vec3 kM;`;
+const SKV = `attribute vec4 aC;centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;`, SKE = `vA=aC;vT=uv;vB=position;\n#ifdef USE_SKINNING\nvK=normalMatrix*mat3(skinMatrix);\n#else\nvK=normalMatrix;\n#endif\n`;
+const SKF = `centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;varying mat3 vK;uniform sampler2D tC,tN,tM;uniform vec4 uHit;uniform vec3 uTin;vec4 kC;vec3 kM;`;
 export const MICRO = `float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
 /* o: coat 젖은 막, coatR, trans 비치는 살 [r,g,b,뾰족함], thin 얇은 곳 식, micro 잔결 크기, bump, tint, spec */
 export function skinMat(t, o = {}) {
@@ -48,8 +48,8 @@ export function furMat(t, o = {}) {
 export function partMat(o = {}) {
   const uni = { uHit: o.hit || v(new THREE.Vector4()), uGl: v(o.glow || 0) }; if (o.map) uni.tL = v(o.map);
   return (o.coat ? phys : std)({ roughness: o.rough ?? .6, metalness: o.metal || 0, side: o.side ?? THREE.DoubleSide, ...(o.coat ? { clearcoat: o.coat, clearcoatRoughness: o.coatR ?? .2 } : {}), ...(o.map ? { alphaTest: .45, alphaToCoverage: true } : {}) }, { key: 'part' + (o.key || '') + (o.map ? 'm' : ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .9, .8, 3])), trK: `trK=${o.tk ?? '.9'};`,
-    vPars: `attribute vec4 aC;varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uWind;uniform float uTime;`.replace('uniform vec4 uWind;uniform float uTime;', ''), vEnd: `vA=aC;vT=uv;vB=position;`,
-    fPars: `varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uHit;uniform float uGl;${o.map ? 'uniform sampler2D tL;' : ''}` + MICRO + (o.fPars || ''),
+    vPars: `attribute vec4 aC;centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uWind;uniform float uTime;`.replace('uniform vec4 uWind;uniform float uTime;', ''), vEnd: `vA=aC;vT=uv;vB=position;`,
+    fPars: `centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uHit;uniform float uGl;${o.map ? 'uniform sampler2D tL;' : ''}` + MICRO + (o.fPars || ''),
     fMap: `${o.map ? 'vec4 kL=texture2D(tL,vT);diffuseColor=vec4(kL.rgb*vA.rgb,kL.a);' : 'diffuseColor.rgb=vA.rgb*vA.rgb*(.62+.52*n3(vB*17.)+.24*n3(vB*51.));'}${o.fMap || ''}`, fRough: o.fRough || '', fNor: o.fNor || '', fLit: `irradiance*=${o.ao || '1.'};` + (o.fLit || ''),
     fEnd: `gl_FragColor.rgb+=diffuseColor.rgb*uGl;gl_FragColor.rgb+=uHit.rgb*uHit.a*.3;${o.fEnd || ''}`,
     after: s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `{float w=${o.sway ?? '.02'}*aC.a*uWind.z;transformed+=vec3(sin(uTime*2.3+position.x*3.+position.y*2.),.5*sin(uTime*2.9+position.z*3.),cos(uTime*1.9+position.z*2.5+position.x))*w;}\n#include <project_vertex>`); if (o.after) o.after(s); } });
@@ -57,7 +57,7 @@ export function partMat(o = {}) {
 /* 결이 있는 부위(나무껍질, 잎 카드): 엔진의 보통 질감 방식 */
 export function texMat(map, nor, o = {}) {
   return std({ map, normalMap: nor, normalScale: new THREE.Vector2(o.ns ?? 1.2, o.ns ?? 1.2), roughness: o.rough ?? .9, side: o.cut ? THREE.DoubleSide : THREE.FrontSide, ...(o.cut ? { alphaTest: .42, alphaToCoverage: true } : {}) }, { key: 'tex' + (o.key || '') + (o.cut ? 'c' : ''), uni: { uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, trans: new THREE.Vector4(...(o.trans || [.4, .4, .3, 3])), trK: `trK=${o.cut ? 'vA.g' : '0.'};`,
-    vPars: 'attribute vec4 aC;varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;', fPars: `varying vec4 vA;varying vec3 vB;uniform vec4 uHit;uniform vec3 uTin;${MICRO}`,
+    vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;', fPars: `centroid varying vec4 vA;varying vec3 vB;uniform vec4 uHit;uniform vec3 uTin;${MICRO}`,
     fMap: `{vec4 k=texture2D(map,vMapUv);${o.cut ? 'vec2 px=vMapUv*1024.;vec2 dx=dFdx(px),dy=dFdy(px);k.a*=1.+max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))))*.28;' : ''}diffuseColor=vec4(k.rgb*uTin*vA.rgb*vA.rgb,k.a);${o.fMap || ''}}`, fLit: `irradiance*=mix(.5,1.,vA.g);radiance*=${o.cut ? '.4' : '.7'};`, fEnd: `gl_FragColor.rgb+=uHit.rgb*uHit.a*.3;`,
     after: s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `{float w=.05*aC.a*uWind.z;transformed+=vec3(sin(uTime*2.1+position.x*3.+position.y*2.),.4*sin(uTime*2.7+position.z*3.),cos(uTime*1.8+position.z*2.5+position.x))*w;}\n#include <project_vertex>`); if (o.cut) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;\nmat3 tbn=getTangentFrame(-vViewPosition,normal,vNormalMapUv);'); } });
 }
@@ -73,9 +73,15 @@ float ve=pow(n3(n*vec3(7.,16.,7.)+3.),4.)*.8;vec3 sc=uSc*(.8+.35*n3(n*11.));sc=m
 }
 /* 멈춤결정: 안에서 보랏빛이 새어 나오는 수정 */
 export function cryMat(o = {}) {
-  return std({ roughness: .12, metalness: 0, flatShading: true }, { key: 'cry' + (o.key || ''), uni: { uCr: v(C3(o.c || [.42, .12, .95])), uCg: v(o.glow ?? 1.6), uHit: o.hit || v(new THREE.Vector4()) }, vPars: 'attribute vec4 aC;varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;',
-    fPars: `varying vec4 vA;varying vec3 vB;uniform vec3 uCr;uniform float uCg;uniform vec4 uHit;${MICRO}`, fMap: `{float n=n3(vB*9.)*.6+n3(vB*23.)*.4;diffuseColor.rgb=mix(uCr*.10,uCr*.55,n*n);}`,
+  return std({ roughness: .12, metalness: 0, flatShading: true }, { key: 'cry' + (o.key || ''), uni: { uCr: v(C3(o.c || [.42, .12, .95])), uCg: v(o.glow ?? 1.6), uHit: o.hit || v(new THREE.Vector4()) }, vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;',
+    fPars: `centroid varying vec4 vA;varying vec3 vB;uniform vec3 uCr;uniform float uCg;uniform vec4 uHit;${MICRO}`, fMap: `{float n=n3(vB*9.)*.6+n3(vB*23.)*.4;diffuseColor.rgb=mix(uCr*.10,uCr*.55,n*n);}`,
     fEnd: `{vec3 V=normalize(vViewPosition);float f=pow(1.-saturate(dot(normal,V)),2.2);float n=n3(vB*7.+uTime*.10)*.65+n3(vB*19.-uTime*.07)*.35;float ps=.8+.2*sin(uTime*1.6+vB.x*2.);gl_FragColor.rgb+=uCr*uCg*ps*(smoothstep(.35,.9,n)*1.1+f*.8+vA.r*.5);gl_FragColor.rgb+=vec3(.9,.8,1.)*f*.12;gl_FragColor.rgb+=uHit.rgb*uHit.a*.3;}` });
+}
+/* 배발 바닥: 넘어졌을 때 보이는 분홍 살. 몸의 아래 테두리를 따라 한 장을 깐다 */
+function soleGeo(g, [z0, z1, yb]) {
+  if (g.userData.sole) return g.userData.sole; const P = g.attributes.position.array, J = g.attributes.skinIndex, W = g.attributes.skinWeight, n = P.length / 3, NZ = 72, NX = 14, low = []; for (let i = 0; i < n; i++) if (P[i * 3 + 1] < yb + .05) low.push(i); let w = []; for (let k = 0; k <= NZ; k++) { const z = z0 + (z1 - z0) * k / NZ; let a = 0; for (const i of low) if (Math.abs(P[i * 3 + 2] - z) < .09) a = Math.max(a, Math.abs(P[i * 3])); w.push(a); } w = w.map((_, k) => { let s = 0, c = 0; for (let j = -2; j < 3; j++) if (w[k + j] !== undefined) { s += w[k + j]; c++; } return s / c; });
+  const pos = [], nor = [], uv = [], ji = [], jw = [], ix = []; for (let k = 0; k <= NZ; k++) for (let i = 0; i <= NX; i++) { const u = i / NX * 2 - 1, z = z0 + (z1 - z0) * k / NZ, x = u * (w[k] - .015), y = yb + .035 + .05 * (1 - u * u); pos.push(x, y, z); nor.push(0, -1, 0); uv.push(u, k / NZ); let b = low[0], bd = 9; for (const q of low) { const d = Math.abs(P[q * 3 + 2] - z) + Math.abs(P[q * 3] - x) * .15; if (d < bd) { bd = d; b = q; } } for (let q = 0; q < 4; q++) { ji.push(J.getComponent(b, q)); jw.push(W.getComponent(b, q)); } }
+  for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const a = k * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; ix.push(a, b, c, b, d, c); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ji, 4)); o.setAttribute('skinWeight', new THREE.Float32BufferAttribute(jw, 4)); o.setAttribute('aC', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 4).fill(1), 4)); o.setIndex(ix); return g.userData.sole = o;
 }
 const ICO = new THREE.IcosahedronGeometry(1, 5), HALF = new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2);
 export class Beast {
@@ -86,7 +92,7 @@ export class Beast {
     const { m, def, t } = this, G = this.root = new THREE.Group(); this.hit = v(new THREE.Vector4(1, .35, .2, 0)); this.b = {}; this.rest = {}; const list = m.meta.bones.map(([n, p, q]) => { const o = new THREE.Bone(); o.name = n; this.b[n] = o; this.rest[n] = new THREE.Vector3(...q); return o; });
     m.meta.bones.forEach(([n, p, q], i) => { const o = list[i]; o.position.set(...q); if (p >= 0) { o.position.sub(this.rest[m.meta.bones[p][0]]); list[p].add(o); } else G.add(o); o.userData.p = o.position.clone(); }); this.list = list; G.updateMatrixWorld(true); this.sk = new THREE.Skeleton(list);
     this.mesh = {}; const add = (k, geo, mat, o = {}) => { const s = new THREE.SkinnedMesh(geo, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = o.cast ?? true; s.receiveShadow = true; G.add(s); this.mesh[k] = s; return s; };
-    const M = this.mat = def.mats(this), P = m.parts; add('body', P.body, M.body);
+    const M = this.mat = def.mats(this), P = m.parts; add('body', P.body, M.body); if (def.sole) add('sole', soleGeo(P.body, def.sole), M.sole);
     if (M.fur) { const g0 = P.body, ix = g0.index.array, a = g0.attributes.aC, f = []; for (let i = 0; i < ix.length; i += 3) if (Math.max(a.getX(ix[i]), a.getX(ix[i + 1]), a.getX(ix[i + 2])) > .04) f.push(ix[i], ix[i + 1], ix[i + 2]); const g = new THREE.InstancedBufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(new THREE.BufferAttribute(new (g0.attributes.position.count < 65536 ? Uint16Array : Uint32Array)(f), 1)); this.furG = g; this.shells([8, 12, 18, 24][this.g.level]); add('fur', g, M.fur, { cast: false }); }
     for (const k in P) if (k !== 'body' && M[k]) add(k, P[k], M[k]);
     this.eyes = (def.eyes || []).map(e => { const o = new THREE.Group(), r = this.rest[e.bone]; o.position.set(e.c[0] - r.x, e.c[1] - r.y, e.c[2] - r.z); const ga = v(new THREE.Vector3(...e.dir).normalize()), ball = new THREE.Mesh(ICO, eyeMat({ ...def.eye, gaze: ga, hit: this.hit })); ball.scale.setScalar(e.r); ball.castShadow = true; ball.receiveShadow = true; o.add(ball); let lid = null; if (def.lid) { lid = [0, 1].map(i => { const q = new THREE.Group(), l = new THREE.Mesh(HALF, M.eyelid); l.scale.setScalar(e.r * 1.045); l.receiveShadow = true; q.add(l); o.add(q); return q; }); } this.b[e.bone].add(o); return { o, ball, lid, ga, e, base: ga.value.clone(), k: 0 }; });
