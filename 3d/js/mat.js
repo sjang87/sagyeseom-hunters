@@ -24,7 +24,7 @@ const COMMON_F = `
 uniform float uTime;uniform sampler2D uLand;uniform vec4 uRect;uniform vec2 uFar;uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun;uniform vec4 uFogP,uCloud,uWind;uniform float uAmb;uniform vec3 uBnc;uniform vec4 uHitP;varying vec3 vW;
 float gSun=1.;${NOISE}
 /* a 가 음수면 모습을 감추는 중: 눈가루처럼 흩어지고 가장자리만 반짝인다 */
-float hitK(float a){if(a<0.){float n=smoothstep(.24,.76,vn(vW.xy*6.+vec2(vW.z*4.3,uTime*1.3))*.55+vn(vW.zy*13.+vec2(vW.x*7.1,uTime*2.2))*.45);if(n<-a)discard;return 1.4*smoothstep(.14,0.,n+a);}vec3 d=vW-uHitP.xyz;return a*exp(-dot(d,d)/(uHitP.w*uHitP.w));}
+float hitK(float a){if(a<0.){float n=smoothstep(.24,.76,vn(vW.xy*6.+vec2(vW.z*4.3,uTime*1.3))*.55+vn(vW.zy*13.+vec2(vW.x*7.1,uTime*2.2))*.45);if(n<-a)discard;return 1.4*smoothstep(mix(.14,.42,-a),0.,n+a);}vec3 d=vW-uHitP.xyz;return a*exp(-dot(d,d)/(uHitP.w*uHitP.w));}
 float cloudSh(vec3 p){vec2 q=(p.xz-uSunDir.xz/max(uSunDir.y,.15)*p.y)*uCloud.x+uTime*vec2(.011,.006);return 1.-uCloud.y*smoothstep(.42,.72,vf(q));}
 vec4 landTex(){vec2 q=(vW.xz-uRect.xy)*uRect.z;vec4 t=texture2D(uLand,q);vec2 e=smoothstep(vec2(.5),vec2(.47),abs(q-.5));return mix(vec4(1.,1.,0.,0.),t,e.x*e.y);}
 vec3 wildFog(vec3 c,vec3 p){vec3 V=p-cameraPosition;float d=length(V);V/=d;float dd=max(0.,d-uFogP.w),k=uFogP.y,vy=V.y;

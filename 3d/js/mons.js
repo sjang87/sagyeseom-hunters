@@ -56,7 +56,7 @@ export const LOOKS = {
     mats: b => { const fe = (o = {}) => partMat({ key: 'fe', hit: b.hit, rough: .78, sway: '.03', trans: [.9, .95, 1, 3], tk: '.55', fMap: FEATHER, ...o }); return {
       body: skinMat(b.t, { key: 'ow', hit: b.hit, coat: .4, coatR: .25, trans: [.8, .9, 1, 3], thin: '.10', micro: 90, bump: .3 }),
       fur: furMat(b.t, { key: 'ow', hit: b.hit, len: .12, rep: 46, droop: .35, tip: [1.25, 1.25, 1.26], trans: [.9, .95, 1, 3] }),
-      feath: fe({ key: 'fd', fMap: DOWN }), prim: fe(), cov: fe(), tail: fe(), cr_head: cryMat({ hit: b.hit }), cr_wing: cryMat({ hit: b.hit }), cr_claw: cryMat({ hit: b.hit }), eyelid: lidMat([.055, .060, .070], [.34, .36, .41], 3, .85, b.hit),
+      feath: fe({ key: 'fd', fMap: DOWN }), prim: fe(), cov: fe(), tail: fe(), cr_head: cryMat({ hit: b.hit }), cr_wing: cryMat({ hit: b.hit }), cr_claw: cryMat({ hit: b.hit }), eyelid: lidMat([.075, .080, .095], [.25, .26, .30], 3, .9, b.hit),
     }; },
   },
   whale: {
