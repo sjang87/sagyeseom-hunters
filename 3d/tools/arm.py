@@ -262,7 +262,7 @@ def fit(man, P, sig=.05):
     """평균 몸에서 저마다의 몸으로 옮기는 부드러운 밀기"""
     d, i = man.kd.query(P, k=40, workers=4); w = np.exp(-(d / (sig + d[:, :1])) ** 2 * 2); w /= w.sum(1, keepdims=True); return [P + ((v[man.used] - man.M[man.used])[i] * w[..., None]).sum(1) for v in man.V]
 def build(name, suit, extra=None, res=2048, h=.0225, tris=(2600, 7000, 2400, 6000), out=None, parts=(0, 1, 2, 3)):
-    T = suit.table(); man = suit.man; V0, N0, F0, PT = [], [], [], []; o = 0; bb = {0: ((-1.05, 6.9, -1.25), (1.05, 9.6, 1.1)), 1: ((-3.3, 2.0, -2.2), (3.3, 7.9, 1.6)), 2: ((-3.3, 3.4, -1.), (3.3, 6.6, 1.6)), 3: ((-1.5, -.16, -1.0), (1.5, 5.6, 1.5))}; top = man.M[man.used][:, 1].max() / 1.7125
+    T = suit.table(); man = suit.man; V0, N0, F0, PT = [], [], [], []; o = 0; bb = {0: ((-1.05, 6.9, -1.25), (1.05, 9.6, 1.1)), 1: ((-3.3, 2.0, -2.2), (3.3, 7.9, 2.0)), 2: ((-3.3, 3.4, -1.), (3.3, 6.6, 1.6)), 3: ((-1.5, -.16, -1.0), (1.5, 5.6, 1.5))}; top = man.M[man.used][:, 1].max() / 1.7125
     ME = {}
     for p in parts:
         if not any(r[21] == p for r in suit.rows): continue
