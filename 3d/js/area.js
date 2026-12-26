@@ -4,7 +4,7 @@ const TRUNK = { cherry: .5, cherry2: .42, elder: 3.1 }, CELL = 2.8;
 export class Area {
   constructor(id, def, land) {
     this.id = id; this.def = def; this.land = land; const f = land.f; this.rooms = f.rooms.map(r => ({ ...r })); this.links = f.links; this.grid = new Map(); this.solid = []; this.open = {}; this.x0 = land.x0; this.size = land.size;
-    for (const t of f.trees) if (this.at(t[1], t[3]) > -6) this.addSolid(t[1], t[3], (TRUNK[t[0]] ?? .45) * t[4], 1); for (const r of f.rocks) if (this.at(r[1], r[3]) > -6) this.addSolid(r[1], r[3], r[4] * .92);
+    for (const t of f.trees) if (this.at(t[1], t[3]) > -6) this.addSolid(t[1], t[3], (TRUNK[t[0]] ?? .45) * t[4], 1); for (const r of f.rocks) if (this.at(r[1], r[3]) > -6) this.addSolid(r[1], r[3], r[4] * .92); for (const q of f.solid || []) this.addSolid(q[0], q[1], q[2], q[2] > 1.2);
     const c = this.rooms[0]; this.camp = { x: c.x, z: c.z }; this.nodes = []; this.gims = []; this.traces = []; this.smalls = [];
   }
   /* 가장자리까지 남은 거리. 0보다 크면 걸을 수 있는 땅 */

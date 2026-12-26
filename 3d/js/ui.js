@@ -81,7 +81,7 @@ function finish(win, word, sub) { noBanner(); map(false); const d = $('#finish')
 export function noBanner() { clearTimeout(bt); X.band = 0; $('#banner').hidden = $('#finish').hidden = true; }
 /* 몬스터와 처음 마주쳤을 때 이름을 크게 */
 function title(n, sub, hard) { const d = $('#mtitle'); d.className = ''; d.innerHTML = `<p>${esc(sub)}</p><strong>${hard ? '<em>사나운</em>' : ''}${esc(n)}</strong><hr>`; d.hidden = false; clearTimeout(mt); mt = setTimeout(() => { d.className = 'out'; mt = setTimeout(() => d.hidden = true, 600); }, 2900); }
-export function fade(f, text = '') { const d = $('#fade'); d.textContent = text; d.className = 'on'; clearTimeout(ft); ft = setTimeout(async () => { try { await f(); } finally { requestAnimationFrame(() => requestAnimationFrame(() => d.className = '')); } }, 350); }
+export function fade(f, text = '') { const d = $('#fade'); d.textContent = text; d.className = 'on'; clearTimeout(ft); ft = setTimeout(async () => { try { await f(); } finally { setTimeout(() => d.className = '', 70); } }, 350); }
 function cine(on) { body.toggle('cine', !!on); if (on) map(false); else In.clear(); }
 function beastNote(k, kind) {
   const n = MON[kind] ? MON[kind].n : '', T = { move: [`${josa(n, '이', '가')} 다른 곳으로 떠나요. 홀씨를 따라가요!`], limp: [`${josa(n, '이', '가')} 다리를 절며 쉴 곳으로 도망쳐요!`, 'good'], nap: [`${josa(n, '이', '가')} 쉴 곳에서 잠들었어요. 살금살금 다가가요.`], weak: [`${n}의 힘이 거의 빠졌어요!`, 'good'], tired: [`${josa(n, '이', '가')} 지쳤어요. 지금이 기회!`, 'good'], stun: ['머리가 핑! 기절했어요!', 'good'], poison: ['독이 퍼졌어요!', 'good'], sleepy: ['꾸벅… 잠들었어요. 첫 공격은 두 배!', 'good'], strong: ['아직 힘이 남아서 포획할 수 없어요. 힘을 더 빼요!'], next: [`이번에는 ${josa(n, '이', '가')} 나타났어요!`, 'bad'], phase1: ['여름의 힘! 파도 사이 빈 길로 들어가요.', 'bad'], phase2: ['가을의 힘! 회오리를 피해 움직여요.', 'bad'], phase3: ['겨울의 힘! 고드름 그림자를 조심해요.', 'bad'] }[k]; if (T) toast(T[0], T[1], monPic(kind)); if (k === 'limp' || k === 'weak') capTip(kind);
@@ -146,7 +146,7 @@ export function story(ch) { S.v.told[ch] = 1; save(); say('elder', STORY[ch], ()
 function npc(id) {
   if (id === 'elder') { if (!S.v.told[S.v.ch]) { story(S.v.ch); return; } const k = QUEST.find(q => q.key && q.ch === S.v.ch), T = oneTip(); say('elder', k ? [`지금은 ‘${k.n}’ 의뢰가 급해요. 의뢰판에서 받을 수 있답니다.`, '아참, 이것도 알아 둬요. ' + T] : ['계절이 다시 흐르니 좋네요. 천천히 쉬다 가요.', T]); return; } S.v.told[id] = 1; UI.open(id);
 }
-function spot(id) { if (id === 'board' || id === 'gate') UI.open('board'); else if (id === 'home') UI.open('home'); else if (id === 'fire') { const h = G.me; h.start('emote', 200, { emo: 'sit' }); SND.play('bell'); toast('모닥불이 따뜻해요. ' + oneTip()); } }
+function spot(id) { if (id === 'board' || id === 'gate') UI.open('board'); else if (id === 'home') UI.open('home'); else if (id === 'fire') UI.rest(); }
 
 /* ── 불러오는 동안 ── */
 let done0 = [0, 0], shown = 0, ot = 0;

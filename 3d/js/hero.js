@@ -93,7 +93,7 @@ export function updMe() {
     case 'ride': ride(h); regen = .1; break;
     case 'down': faintDone(h); break;
     case 'emote': if (h.at >= h.ad || want !== null || In.has('atk') || In.has('roll')) h.end(); break;
-    case 'sit': if (want !== null) h.end(); break;
+    case 'sit': { const q = h.seat; if (q) { const k = ease(7, DT); h.x += (q.x - h.x) * k; h.z += (q.z - h.z) * k; } if (h.at > 12 && (want !== null || In.has('atk') || In.has('roll') || In.has('act'))) { In.take('act'); h.end(); if (q) { h.x = q.out.x; h.z = q.out.z; } h.seat = null; } break; }
   }
   if (h.act !== 'draw' && h.act !== 'charge' && h.act !== 'atk' && h.act !== 'shoot') h.lv = 0;
   /* 몸을 돌리고, 바라보는 쪽으로 속도가 붙는다 */

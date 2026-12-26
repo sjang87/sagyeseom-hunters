@@ -277,6 +277,7 @@ export const FIELD = {
 };
 
 /* ── 의뢰 ── ch: 이 장부터 보인다, key: 이야기 의뢰 */
+export const TOWN = { n: '모닥마을', sub: '네 계절이 한자리에 모여 사는 곳' };
 export const QUEST = [
   { id: 'q0', star: 1, ch: 0, key: 1, n: '첫걸음, 약초 배달', f: 'spring', type: 'gather', need: ['herb', 4], mon: [], t: 900, coin: 100, d: '캠프 근처에서 약초를 4개 모아 오자. 사냥터를 둘러보기 좋다.' },
   { id: 'q1', star: 1, ch: 1, key: 1, n: '꽃밭이 굴러온다', f: 'spring', type: 'hunt', mon: ['snail'], t: 1200, coin: 220, d: '꽃을 짊어진 달팽이가 숲길을 막고 구른다. 결정을 부수고 토벌하자.' },

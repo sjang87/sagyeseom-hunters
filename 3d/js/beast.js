@@ -20,7 +20,7 @@ export const MICRO = `float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);re
 export function skinMat(t, o = {}) {
   const uni = { tC: v(t.c), tN: v(t.n), tM: v(t.m), uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, mi = o.micro || 70;
   const m = phys({ roughness: 1, metalness: 0, clearcoat: o.coat ?? 0, clearcoatRoughness: o.coatR ?? .2, specularIntensity: o.spec ?? 1, iridescence: o.iri ?? 0, iridescenceIOR: 1.3 }, { key: 'skin' + (o.key || ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .45, .3, 2.5])), trK: `trK=${o.thin || 'kM.b*.35'};`,
-    vPars: SKV + (o.vPars || ''), vEnd: SKE + (o.vEnd || ''), fPars: SKF + MICRO + (o.fPars || ''),
+    vPars: SKV + (o.vPars || ''), vPos: o.vPos, vEnd: SKE + (o.vEnd || ''), fPars: SKF + MICRO + (o.fPars || ''),
     fMap: `kC=texture2D(tC,vT);kM=texture2D(tM,vT).rgb;diffuseColor.rgb=kC.rgb*uTin;${o.fMap || ''}`,
     fRough: `roughnessFactor=clamp(kM.g+(n3(vB*${(mi * .6).toFixed(1)})-.5)*.16,.06,1.);${o.fRough || ''}`,
     fNor: `{vec3 n=texture2D(tN,vT).rgb*2.-1.;float dd=length(vViewPosition),mk=${o.bump ?? .5}*smoothstep(${(o.bfar || 9).toFixed(1)},${((o.bfar || 9) * .28).toFixed(1)},dd);if(mk>.01){vec3 p=vB*${mi.toFixed(1)};float a=n3(p);vec3 g=vec3(n3(p+vec3(.35,0,0)),n3(p+vec3(0,.35,0)),n3(p+vec3(0,0,.35)))-a;n-=g*mk*(1.-kC.a);}normal=normalize(vK*n);if(!gl_FrontFacing)normal=-normal;}`,

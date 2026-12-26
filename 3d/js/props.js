@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 import * as L from './load.js'; import { bin, dropBin } from './model.js'; import { std } from './mat.js'; import { partMat, cryMat, Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { wepMat } from './arms.js';
 import { G, FX, V, TAU, PI, clamp, lerp, rnd, smooth } from './core.js'; import { ITEM } from './data.js'; import { tailAt, TAILF } from './foe.js'; import { put } from './fx.js';
-const ATLAS = { hand: 'bottle cork rice whet pick knife flash bell chili bean', trap: 'keg bigkeg vtrap ztrap', camp: 'tent bed chest fire pot flag crate sack lamp seat', node: 'ore bone hive mush bug vine fruit crop herb gim', beach: 'melon shellA shellB seastar coral driftwood', wood: 'stump log burr nut toad', frost: 'icespike icicle snowlump snowman crystal' }; export const OF = {}; for (const k in ATLAS) for (const n of ATLAS[k].split(' ')) OF[n] = k;
+const ATLAS = { hand: 'bottle cork rice whet pick knife flash bell chili bean', trap: 'keg bigkeg vtrap ztrap', camp: 'tent bed chest fire pot flag crate sack lamp seat', node: 'ore bone hive mush bug vine fruit crop herb gim', beach: 'melon shellA shellB seastar coral driftwood', wood: 'stump log burr nut toad', frost: 'icespike icicle snowlump snowman crystal', vil: 'ham tong bar ladle staff loupe book quill' }; export const OF = {}; for (const k in ATLAS) for (const n of ATLAS[k].split(' ')) OF[n] = k;
 const M = {}, T = {}, GE = {}; let sc = null, gx = null;
 const XM = { leaf: () => partMat({ key: 'pl', rough: .5, trans: [.75, 1, .35, 3], tk: '.9', sway: '.05' }), gem: () => cryMat({ key: 'pg', c: [.16, .42, 1], glow: .8 }) };
 /* 소품 묶음 불러오기 */
