@@ -22,7 +22,7 @@ def _g(h, x, y, z):
     v = y if k < 4 else (x if (k == 12 or k == 14) else z)
     return (u if (h & np.uint32(1)) == 0 else -u) + (v if (h & np.uint32(2)) == 0 else -v)
 
-@njit(**F)
+@njit(fastmath=True, cache=True)
 def gn(x, y, z, s):
     """그라디언트 노이즈 -1..1"""
     fx = math.floor(x); fy = math.floor(y); fz = math.floor(z)

@@ -7,6 +7,7 @@ def perp(d): a = np.cross(d, [0, 1, 0]) if abs(d[1]) < .95 else np.cross(d, [1, 
 SP = {
  'cherry': dict(seed=5, h=2.6, r=.30, trunk=dict(seg=9, wob=.22, up=.16), lim=(5, .50, 4.6, .60), up=(.10, .02, -.03), sub=(9, .85, 1.9, .38), sub2=(6, .75, .85, .34), card=(1.18, 2), bark='bark', flare=1.6, root=.5),
  'cherry2': dict(seed=9, h=1.7, r=.23, trunk=dict(seg=8, wob=.26, up=.14), lim=(4, .62, 3.7, .62), up=(.06, -.02, -.05), sub=(8, .9, 1.65, .4), sub2=(5, .8, .8, .34), card=(1.12, 2), bark='bark', flare=1.6, root=.5),
+ 'bonsai': dict(seed=14, h=.62, r=.15, trunk=dict(seg=7, wob=.34, up=.10), lim=(5, .86, 1.75, .62), up=(.07, .02, -.05), sub=(6, .9, .78, .42), sub2=(4, .8, .36, .36), card=(.50, 2), bark='bark', flare=1.5, root=.8),
  'elder': dict(seed=21, h=7.5, r=1.75, trunk=dict(seg=20, wob=.15, up=.2), lim=(9, .72, 11.5, .5), up=(.05, .03, -.02), sub=(13, .8, 5.2, .36), sub2=(9, .8, 2.1, .32), card=(1.35, 4), bark='bark', flare=2.1, root=3.2),
 }
 def grow(k):

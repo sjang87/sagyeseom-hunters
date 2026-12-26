@@ -1,0 +1,54 @@
+/* 몬스터마다 다른 재질과 눈 */
+import * as THREE from '../lib/three.module.js';
+import { skinMat, furMat, partMat, texMat, cryMat } from './beast.js';
+import { std } from './mat.js';
+/* 깃털 결: 가운데 깃대, 비스듬한 깃가지, 해진 가장자리, 짙은 줄무늬 */
+const FEATHER = `{float k=floor(vT.x*.5),u=vT.x-2.*k,v=vT.y,e=abs(u-.5)*2.;float bb=n3(vec3(u*5.,v*78.-e*20.,vA.b*40.));float fr=n3(vec3(v*30.-e*8.,vA.r*60.,k*3.));float tip=smoothstep(.80,1.,v+e*e*.16);if(e+(fr-.5)*.5>1.04-tip*.45||v+(fr-.5)*.10+e*e*.12>1.01)discard;
+diffuseColor.rgb*=.74+.44*bb;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.5,smoothstep(.09,.03,e)*.7);float b=smoothstep(.55,.78,sin(v*15.+fr*.9+e*1.5+.6)*.5+.5)*smoothstep(.10,.28,v)*k/3.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.040,.052,.085),b*.88);}`;
+const NOR = { srgb: 0 }, REP = { rep: 1 };
+export const LOOKS = {
+  snail: {
+    tex: { bc: ['tree/bark_c.webp', REP], bn: ['tree/bark_n.jpg', { ...REP, ...NOR }], lc: ['tree/cherry_c.webp', {}], ln: ['tree/cherry_n.jpg', NOR] },
+    eye: { iris: .80, pupil: .46, slit: .82, c1: [.60, .22, .02], c2: [1, .66, .12], white: [.50, .34, .24], limb: .1 },
+    eyes: [1, -1].map(s => ({ bone: s > 0 ? 'eyeCL' : 'eyeCR', c: [.76 * s, 3.50, 3.80], r: .25, dir: [.36 * s, .02, 1] })), lid: [-.78, 1.10, .55, .55],
+    mats: b => ({
+      body: skinMat(b.t, { key: 'sn', hit: b.hit, coat: .9, coatR: .15, trans: [1, .50, .40, 2.2], thin: 'kM.b*(.14+.9*vA.g)', micro: 62, bump: .5 }),
+      fur: furMat(b.t, { key: 'sn', hit: b.hit, len: .085, rep: 34, droop: .25, tip: [1.5, 1.45, 1.05], trans: [.75, 1, .3, 3] }),
+      eyelid: std({ color: new THREE.Color(.36, .22, .15), roughness: .32 }, { key: 'lid' }),
+      flora: partMat({ key: 'fl', hit: b.hit, rough: .6, sway: '.035', trans: [1, .9, .7, 3] }),
+      cr_shell: cryMat({ hit: b.hit }), cr_head: cryMat({ hit: b.hit }), cr_tail: cryMat({ hit: b.hit }),
+      bark: texMat(b.tex.bc, b.tex.bn, { key: 'bk', hit: b.hit, tint: [.62, .54, .50], fMap: 'float ms=smoothstep(.35,.75,n3(vB*3.1)*.7+n3(vB*9.)*.3);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.07,.10,.02)*(.6+n3(vB*60.)),ms*.65);' }),
+      blossom: texMat(b.tex.lc, b.tex.ln, { key: 'bl', hit: b.hit, cut: 1, rough: .7, ns: .7, trans: [1, .82, .88, 3] }),
+    }),
+  },
+  turtle: {
+    sets: ['lid'],
+    eye: { iris: .86, pupil: .36, slit: 1, c1: [.24, .10, .02], c2: [.78, .42, .08], white: [.30, .25, .18], limb: .12 },
+    eyes: [1, -1].map(s => ({ bone: 'head', c: [.505 * s, 2.70, 3.93], r: .168, dir: [.80 * s, .08, .60] })), lid: [-.34, .92, .60, .60],
+    mats: b => { const sh = { hit: b.hit, coat: .95, coatR: .10, trans: [1, .12, .08, 2], thin: 'kM.b*step(.75,kC.r*2.2-kC.g*1.2)*.8', micro: 48, bump: .22 }; return {
+      body: skinMat(b.t, { key: 'tt', ...sh }), lid: skinMat(b.ts.lid, { key: 'tt', ...sh }),
+      flora: partMat({ key: 'fl', hit: b.hit, rough: .55, sway: '.03', trans: [.9, 1, .4, 3] }), tleaf: partMat({ key: 'fl', hit: b.hit, rough: .55, sway: '.03', trans: [.9, 1, .4, 3] }),
+      cr_shell: cryMat({ hit: b.hit }), cr_head: cryMat({ hit: b.hit }), cr_paw: cryMat({ hit: b.hit }), eyelid: std({ color: new THREE.Color(.20, .16, .10), roughness: .6 }, { key: 'lid' }),
+    }; },
+  },
+  hedge: {
+    eye: { iris: 1.32, pupil: .52, slit: 1, c1: [.018, .008, .004], c2: [.20, .075, .015], white: [.05, .03, .02], limb: .16 },
+    eyes: [1, -1].map(s => ({ bone: 'head', c: [.395 * s, 1.55, 2.80], r: .142, dir: [.74 * s, .10, .66] })), lid: [-.62, .98, .60, .60],
+    mats: b => ({
+      body: skinMat(b.t, { key: 'hg', hit: b.hit, coat: .5, coatR: .22, trans: [1, .55, .16, 2.4], thin: 'kM.b*max(.12,vA.g)', micro: 90, bump: .35 }),
+      fur: furMat(b.t, { key: 'hg', hit: b.hit, len: .135, rep: 58, droop: .55, tip: [1.45, 1.38, 1.28], trans: [1, .75, .5, 3] }),
+      quill: partMat({ key: 'qu', hit: b.hit, rough: .42, side: THREE.FrontSide, sway: '.01', trans: [1, .7, .35, 4], tk: '.35' }), quill_b: partMat({ key: 'qu', hit: b.hit, rough: .42, side: THREE.FrontSide, sway: '.01', trans: [1, .7, .35, 4], tk: '.35' }),
+      nuts: partMat({ key: 'nut', hit: b.hit, rough: .26, side: THREE.FrontSide, coat: 1, coatR: .10, tk: '0.', sway: '0.' }), flora: partMat({ key: 'fl', hit: b.hit, rough: .5, sway: '.02', trans: [1, .8, .3, 3] }),
+      cr_back: cryMat({ hit: b.hit }), cr_head: cryMat({ hit: b.hit }), cr_paw: cryMat({ hit: b.hit }), eyelid: std({ color: new THREE.Color(.075, .04, .022), roughness: .7 }, { key: 'lid' }),
+    }),
+  },
+  owl: {
+    eye: { iris: 1.06, pupil: .50, slit: 1, c1: [.80, .34, .01], c2: [1, .74, .05], white: [.03, .03, .03], limb: .06 },
+    eyes: [1, -1].map(s => ({ bone: 'head', c: [.43 * s, 5.03, 1.095], r: .268, dir: [.22 * s, .0, 1] })), lid: [-.60, 1.05, .45, .45],
+    mats: b => { const fe = (o = {}) => partMat({ key: 'fe', hit: b.hit, rough: .78, sway: '.03', trans: [.9, .95, 1, 3], tk: '.55', fMap: FEATHER, ...o }); return {
+      body: skinMat(b.t, { key: 'ow', hit: b.hit, coat: .4, coatR: .25, trans: [.8, .9, 1, 3], thin: '.10', micro: 90, bump: .3 }),
+      fur: furMat(b.t, { key: 'ow', hit: b.hit, len: .13, rep: 46, droop: .35, tip: [1.18, 1.18, 1.20], trans: [.9, .95, 1, 3] }),
+      feath: fe(), prim: fe(), cov: fe(), tail: fe(), cr_head: cryMat({ hit: b.hit }), cr_wing: cryMat({ hit: b.hit }), cr_claw: cryMat({ hit: b.hit }), eyelid: std({ color: new THREE.Color(.50, .54, .62), roughness: .8 }, { key: 'lid' }),
+    }; },
+  },
+};

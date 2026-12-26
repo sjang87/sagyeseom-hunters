@@ -13,3 +13,11 @@ def save(path, parts, meta=None):
         if p.get('jnt') is not None: W = np.asarray(p['wgt'], np.float64).reshape(-1, 4); W = W / np.maximum(W.sum(1, keepdims=True), 1e-9); Q = np.round(W * 255).astype(int); Q[np.arange(len(Q)), Q.argmax(1)] += 255 - Q.sum(1); e['wgt'] = put(Q.astype(np.uint8)); e['jnt'] = put(np.asarray(p['jnt']).reshape(-1, 4).astype(np.uint8))
         I = np.asarray(p['idx']).ravel(); e['idx'] = put(I.astype(np.uint16 if len(P) < 65536 else np.uint32)); e['x'] = p.get('x'); H['parts'][n] = e
     h = json.dumps(H, separators=(',', ':'), ensure_ascii=False).encode(); h += b' ' * (-len(h) % 4); d = gzip.compress(struct.pack('<I', len(h)) + h + blob, 9, mtime=0); open(path, 'wb').write(d); return len(d)
+def load(path):
+    d = gzip.decompress(open(path, 'rb').read()); n = struct.unpack('<I', d[:4])[0]; h = json.loads(d[4:4 + n]); D = {'s': 'i2', 'S': 'u2', 'b': 'i1', 'B': 'u1', 'I': 'u4', 'f': 'f4'}; g = lambda q: np.frombuffer(d, D[q[2]], q[1], 4 + n + q[0]); o = {}
+    for k, e in h['parts'].items():
+        p = dict(pos=np.array(e['lo']) + g(e['pos']).reshape(-1, 3) * np.array(e['sc']), nor=g(e['nor']).reshape(-1, 3) / 127., idx=g(e['idx']))
+        for a, m in (('col', 4), ('jnt', 4), ('wgt', 4)):
+            if e.get(a): p[a] = g(e[a]).reshape(-1, m)
+        o[k] = p
+    return h['meta'], o
