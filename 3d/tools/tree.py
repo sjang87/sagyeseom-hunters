@@ -8,6 +8,9 @@ SP = {
  'cherry': dict(seed=5, h=2.6, r=.30, trunk=dict(seg=9, wob=.22, up=.16), lim=(5, .50, 4.6, .60), up=(.10, .02, -.03), sub=(9, .85, 1.9, .38), sub2=(6, .75, .85, .34), card=(1.18, 2), bark='bark', flare=1.6, root=.5),
  'cherry2': dict(seed=9, h=1.7, r=.23, trunk=dict(seg=8, wob=.26, up=.14), lim=(4, .62, 3.7, .62), up=(.06, -.02, -.05), sub=(8, .9, 1.65, .4), sub2=(5, .8, .8, .34), card=(1.12, 2), bark='bark', flare=1.6, root=.5),
  'bonsai': dict(seed=14, h=.62, r=.15, trunk=dict(seg=7, wob=.34, up=.10), lim=(5, .86, 1.75, .62), up=(.07, .02, -.05), sub=(6, .9, .78, .42), sub2=(4, .8, .36, .36), card=(.50, 2), bark='bark', flare=1.5, root=.8),
+ 'maple': dict(seed=31, h=3.1, r=.27, trunk=dict(seg=10, wob=.20, up=.18), lim=(6, .55, 4.5, .58), up=(.13, .02, -.02), sub=(9, .85, 1.9, .38), sub2=(6, .75, .85, .34), card=(1.16, 2), bark='bark', flare=1.6, root=.6),
+ 'maple2': dict(seed=43, h=1.9, r=.20, trunk=dict(seg=8, wob=.26, up=.14), lim=(5, .66, 3.5, .60), up=(.05, -.01, -.05), sub=(8, .9, 1.55, .4), sub2=(5, .8, .75, .34), card=(1.08, 2), bark='bark', flare=1.6, root=.6),
+ 'oak': dict(seed=52, h=2.7, r=.40, trunk=dict(seg=9, wob=.20, up=.16), lim=(6, .68, 5.0, .58), up=(.09, .02, -.02), sub=(9, .85, 2.1, .38), sub2=(6, .75, .95, .34), card=(1.30, 2), bark='bark', flare=1.8, root=.9),
  'elder': dict(seed=21, h=7.5, r=1.75, trunk=dict(seg=20, wob=.15, up=.2), lim=(9, .72, 11.5, .5), up=(.05, .03, -.02), sub=(13, .8, 5.2, .36), sub2=(9, .8, 2.1, .32), card=(1.35, 4), bark='bark', flare=2.1, root=3.2),
 }
 def grow(k):
@@ -59,6 +62,81 @@ def cards(tips, size, per, frac, grow_, rng, bent):
                 for x in range(g): a = n + y * (g + 1) + x; I += [a, a + 1, a + g + 1, a + 1, a + g + 2, a + g + 1]
             n += (g + 1) ** 2
     return dict(pos=V, nor=N, uv=T, col=C, idx=I)
+def strip(o, d, L, w, seg, sag, rng, u0, ph, de):
+    '''야자 잎 한 장'''
+    V = []; N = []; T = []; C = []; I = []; p = np.array(o, float); d = nrm(np.array(d, float)); P = [p.copy()]; D = [d.copy()]
+    for i in range(seg): d = nrm(d + np.array([0, -sag * (.4 + 1.5 * i / seg), 0])); p = p + d * L / seg; P.append(p.copy()); D.append(d.copy())
+    for i in range(seg + 1):
+        t = i / seg; s = nrm(np.cross(D[i], [0, 1, 0])); up = np.cross(s, D[i])
+        for k in (-1, 0, 1): fold = -.34 * abs(k) * (.6 + .5 * t); V.append(P[i] + s * k * w * .5 + up * fold * w * .5); N.append(nrm(up * .8 + s * k * -.25 + np.array([0, .35, 0]))); T.append((u0 + .25 + k * .245, .994 - .988 * t)); C.append((.30 + .70 * min(1, t * 1.6) * de, .25 + .75 * t * t, ph, ph))
+    for i in range(seg):
+        for k in range(2): a = i * 3 + k; I += [a, a + 1, a + 3, a + 1, a + 4, a + 3]
+    return V, N, T, C, I
+def join(L):
+    o = dict(pos=[], nor=[], uv=[], col=[], idx=[])
+    for V, N, T, C, I in L: n = len(o['pos']); o['pos'] += V; o['nor'] += N; o['uv'] += T; o['col'] += C; o['idx'] += [i + n for i in I]
+    return o
+def palm(seed, h, n):
+    rng = np.random.default_rng(seed); P = []; d = nrm(np.array([.30, 1., .06])); p = np.array([0., -.4, 0.]); seg = 46
+    for i in range(seg + 1): P.append(p.copy()); d = nrm(d + np.array([-.010, .012, 0]) + rng.normal(size=3) * .006); p = p + d * (h + .4) / seg
+    P = np.array(P); t = np.arange(seg + 1) / seg; R = (.155 - .055 * t + .13 * np.exp(-t * 11)) * (1 + .055 * np.where(np.arange(seg + 1) % 2 == 0, 1, -1)); top = P[-1]; B = tubes([(P, R, 0)], (13,), 0, (1,), .42, 0, rng, .16); B1 = tubes([(P, R, 0)], (7,), 0, (5,), .42, 0, rng, .16); F0 = []; F1 = []
+    for i in range(n):
+        a = i * 2.39996 + rng.normal() * .12; k = i / (n - 1); el = 1.25 - 1.45 * k ** .8 + rng.normal() * .05; L = (2.5 + 1.0 * math.sin(k * 2.6 + .3)) * (.92 + .16 * rng.random()); d = (math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el)); u0 = .5 * (i % 2); ph = rng.random(); sag = .10 + .09 * k; w = 1.55; de = .72 + .28 * (1 - k)
+        F0.append(strip(top + np.array(d) * .05, d, L, w, 9, sag, rng, u0, ph, de)); F1.append(strip(top, d, L, w * 1.05, 4, sag * 2.2, rng, u0, ph, de))
+    for i in range(5):
+        a = i * 1.257 + .4; c = top + np.array([math.cos(a) * .17, -.12 - .05 * (i % 2), math.sin(a) * .17]); n0 = len(B['pos'])
+        for v in range(7):
+            for u in range(9): f = v / 6 * math.pi; g = u / 8 * 6.2832; q = np.array([math.sin(f) * math.cos(g), math.cos(f) * 1.12, math.sin(f) * math.sin(g)]); B['pos'].append(c + q * .125); B['nor'].append(nrm(q)); B['uv'].append((u / 8 * .3, v / 6 * .3)); B['col'].append((.62, .1, .5, 0))
+        for v in range(6):
+            for u in range(8): a_ = n0 + v * 9 + u; B['idx'] += [a_, a_ + 1, a_ + 9, a_ + 1, a_ + 10, a_ + 9]
+    return {'bark0': B, 'leaf0': join(F0), 'bark1': B1, 'leaf1': join(F1)}, .16
+def pine(seed, h, w0):
+    rng = np.random.default_rng(seed); T = np.array([[rng.normal() * .015 * i, -.4 + (h + .4) * i / 14, rng.normal() * .015 * i] for i in range(15)]); R = .17 * h / 8 * (1 - np.arange(15) / 14.6) + .012; B = [(T, R, 0)]; C0 = []; C1 = []; y = 1.05; A0 = rng.random() * 6
+    def card(o, f, S, roll, de, ph, g):
+        s = nrm(np.cross(f, [0, 1, 0])); u = np.cross(s, f); s2 = s * math.cos(roll) + u * math.sin(roll); z = np.cross(s2, f); z = z if z[1] > 0 else -z; q = rng.integers(0, 4); u0, v0 = (q % 2) * .5, (q // 2) * .5; V = []; N = []; T_ = []; C = []; I = []; ou = nrm(np.array([f[0], .0, f[2]]))
+        for b in range(g + 1):
+            for a in range(g + 1): x, e = a / g, b / g; V.append(o + s2 * (x - .5) * S + f * (e - .08) * S + z * (-.16 * S * e * e - .10 * S * (2 * x - 1) ** 2)); N.append(nrm(z * .55 + ou * .45 + np.array([0, .45, 0]))); T_.append((u0 + .008 + x * .484, v0 + .492 - e * .484)); C.append((min(1, de + .32 * e), .35 + .3 * e, ph, ph))
+        for b in range(g):
+            for a in range(g): n = b * (g + 1) + a; I += [n, n + 1, n + g + 1, n + 1, n + g + 2, n + g + 1]
+        return V, N, T_, C, I
+    lv = 0
+    while y < h * .965:
+        k = y / h; L = w0 * (1 - k) ** .82 * (1 + .10 * math.sin(lv * 2.1)) + .16; n = max(4, int(7.4 - 3 * k)); el = -.22 + .62 * k ** 1.5
+        for i in range(n):
+            a = A0 + lv * 1.05 + i * 6.2832 / n + rng.normal() * .10; l = L * (.88 + .24 * rng.random()); f = nrm(np.array([math.cos(a), math.tan(el + rng.normal() * .06), math.sin(a)])); o = np.array([0, y + rng.normal() * .05, 0]); m = 6; P = []; g = f.copy(); p = o.copy()
+            for j in range(m): P.append(p.copy()); g = nrm(g + np.array([0, -.075 + .05 * j / m * 2, 0])); p = p + g * l / (m - 1)
+            P = np.array(P); B.append((P, np.linspace(.035 * (1 - k) + .012, .006, m), 1)); S = min(1.15, .55 + l * .30); c = max(1, int(round((l - S * .45) / .50)))
+            for j in range(c + 1):
+                t = min(.999, max(.05, (l - S * .80) * j / max(1, c) / l)); q = t * (m - 1); ii = int(q); pt = P[ii] + (P[min(m - 1, ii + 1)] - P[ii]) * (q - ii); fd = nrm(P[min(m - 1, ii + 1)] - P[ii] + 1e-6); ph = rng.random(); de = .12 + .56 * t
+                for ro in ((.42, -.42) if j % 2 else (.0,)): C0.append(card(pt, fd, S, ro + rng.normal() * .12, de, ph, 2))
+                if j == c or (c > 2 and j == c - 2): C1.append(card(pt, fd, S * 1.18, rng.normal() * .15, de, ph, 1))
+        y += .40 * (1 - .35 * k); lv += 1
+    for i in range(3): C0.append(card(np.array([0, h - .75, 0]), np.array([.02, 1, .02]), .95, i * 1.05, .7, .5, 1)); C1.append(card(np.array([0, h - .8, 0]), np.array([.02, 1, .02]), 1.05, i * 1.05, .7, .5, 1))
+    return {'bark0': tubes(B, (10, 4), 1, (1, 2), .9, .3, rng, .17), 'leaf0': join(C0), 'bark1': tubes(B, (6, 3), 0, (3, 3), .9, .3, rng, .17), 'leaf1': join(C1)}, .17
+def bcard(o, f, S, roll, de, ph, g, rng, bend=.22):
+    '''잎가지 그림 한 장: f 쪽으로 뻗고 바깥을 본다'''
+    f = nrm(f); s = np.cross(f, [0, 1, 0]); s = nrm(s) if np.linalg.norm(s) > .05 else np.array([1., 0, 0]); u = np.cross(s, f); s2 = s * math.cos(roll) + u * math.sin(roll); z = np.cross(s2, f); z = z if z[1] > 0 else -z; q = rng.integers(0, 4); u0, v0 = (q % 2) * .5, (q // 2) * .5; V = []; N = []; T_ = []; C = []; I = []; ou = nrm(np.array([o[0], .35 * abs(o[1]) + .3, o[2]]) + 1e-4)
+    for b in range(g + 1):
+        for a in range(g + 1): x, e = a / g, b / g; V.append(o + s2 * (x - .5) * S + f * (e - .10) * S + z * (-bend * S * e * e - .10 * S * (2 * x - 1) ** 2)); N.append(nrm(z * .35 + ou * .8)); T_.append((u0 + .008 + x * .484, v0 + .492 - e * .484)); C.append((min(1, de + .3 * e), .25 + .35 * e, ph, ph))
+    for b in range(g):
+        for a in range(g): n = b * (g + 1) + a; I += [n, n + 1, n + g + 1, n + 1, n + g + 2, n + g + 1]
+    return V, N, T_, C, I
+def bush(seed, R, h, n):
+    rng = np.random.default_rng(seed); B = []; C0 = []; C1 = []; G = (1 + 5 ** .5) / 2
+    for i in range(9):
+        a = i * 2.4; r = R * (.25 + .55 * rng.random()); e = np.array([math.cos(a) * r, h * (.55 + .3 * rng.random()), math.sin(a) * r]); t = np.linspace(0, 1, 6)[:, None]; P = e * t + np.array([0, -.1, 0]) * (1 - t) + np.array([math.cos(a) * r, 0, math.sin(a) * r]) * (-.35 * t * (1 - t)); B.append((P, np.linspace(.024, .007, 6), 0))
+    for i in range(n):
+        y = 1 - (i + .5) / n * 1.08; q = math.sqrt(max(0, 1 - y * y)); a = 6.28318 * i / G + rng.normal() * .2; d = np.array([math.cos(a) * q, y, math.sin(a) * q]); lump = .80 + .30 * math.sin(a * 3 + seed) * q + .16 * rng.random(); k = .60 + .42 * rng.random() ** .6; S = .52 + .16 * rng.random(); p = np.array([d[0] * R * k * lump, max(.05, (.12 + .74 * max(0, y)) * h * k), d[2] * R * k * lump]) - d * S * .30; C0.append(bcard(p, d * np.array([1, .85, 1]) + rng.normal(size=3) * .28 + np.array([0, .22, 0]), S, rng.normal() * .5, .10 + .62 * k * (.5 + .5 * max(0, y + .35)), rng.random(), 2, rng))
+        if i % 5 == 0: C1.append(bcard(p, d + np.array([0, .3, 0]), S * 1.55, rng.normal() * .4, .22 + .5 * k * (.5 + .5 * max(0, y + .35)), rng.random(), 1, rng))
+    return {'bark0': tubes(B, (6,), 0, (1,), .9, .2, rng, .17), 'leaf0': join(C0), 'bark1': tubes(B[:4], (3,), 0, (3,), .9, .2, rng, .17), 'leaf1': join(C1)}, .1
+def fern(seed, n, L0):
+    rng = np.random.default_rng(seed); F0 = []; F1 = []; B = [(np.array([[0, -.1, 0], [0, .02, 0], [0, .06, 0]], float), np.array([.05, .05, .02]), 0)]
+    for i in range(n):
+        a = i * 2.39996 + rng.normal() * .15; k = i / (n - 1); el = 1.30 - .95 * k + rng.normal() * .08; L = L0 * (.75 + .4 * rng.random()) * (1.05 - .2 * abs(k - .5)); d = (math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el)); o = np.array([math.cos(a) * .05, 0, math.sin(a) * .05]); u0 = .5 * (i % 2); ph = rng.random(); F0.append(strip(o, d, L, L * .46, 8, .17 + .05 * k, rng, u0, ph, .55 + .45 * k)); F1.append(strip(o, d, L, L * .50, 3, .44 + .12 * k, rng, u0, ph, .55 + .45 * k))
+    return {'bark0': tubes(B, (5,), 0, (1,), .9, .2, rng, .17), 'leaf0': join(F0), 'bark1': tubes(B, (3,), 0, (1,), .9, .2, rng, .17), 'leaf1': join(F1)}, .05
+def write(k, out, parts, r): A = np.concatenate([np.array(parts['bark0']['pos']), np.array(parts['leaf0']['pos'])]); n = mdl.save(out, parts, dict(r=r, lo=A.min(0).round(2).tolist(), hi=A.max(0).round(2).tolist())); print(k, {a: len(b['idx']) // 3 for a, b in parts.items()}, 'size', A.min(0).round(1), A.max(0).round(1), n // 1024, 'KB')
+if __name__ == '__main__' and sys.argv[1] in ('palm', 'palm2', 'pine', 'pine2', 'bush', 'bush2', 'fern'):
+    k = sys.argv[1]; write(k, sys.argv[2], *{'palm': lambda: palm(4, 7.6, 17), 'palm2': lambda: palm(9, 5.4, 15), 'pine': lambda: pine(5, 8.6, 2.35), 'pine2': lambda: pine(8, 5.4, 1.75), 'bush': lambda: bush(3, .95, 1.05, 74), 'bush2': lambda: bush(8, 1.35, .80, 92), 'fern': lambda: fern(6, 15, 1.15)}[k]()); sys.exit()
 if __name__ == '__main__':
     k, out = sys.argv[1], sys.argv[2]; p, B, tips, rng = grow(k); big = k == 'elder'; uv = .9 if not big else 2.4; sz, per = p['card']
     parts = {'bark0': tubes(B, (14, 9, 6, 4) if not big else (30, 14, 8, 5), 3 if not big else 2, (1, 1, 1, 2), uv, p['root'], rng, p['r']), 'leaf0': cards(tips, sz, per, .74 if not big else .8, 1, rng, True), 'bark1': tubes(B, (8, 5, 3, 3), 2, (2, 2, 3, 3), uv, p['root'], rng, p['r']), 'leaf1': cards(tips, sz, 1, .85 if not big else .9, 1.22, rng, False)}

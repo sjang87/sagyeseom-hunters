@@ -80,6 +80,52 @@ def twig(kind, seed):
                     h = rng.random(); c0, c1 = [((.62, .055, .012), (.80, .16, .02)), ((.74, .18, .015), (.85, .36, .04)), ((.42, .02, .012), (.66, .06, .015))][0 if h < .5 else 1 if h < .8 else 2]
                     e = o + ou * .07; b.tube([o, e], .004, .003, (.5, .1, .05), 4); maple(b, Matrix.Translation(e) @ Matrix.Rotation(math.atan2(-ou.x, ou.y) + rng.normal() * .4, 4, 'Z') @ Matrix.Rotation(rng.normal() * .55, 4, 'Y') @ Matrix.Rotation(rng.normal() * .5, 4, 'X'), .19 + rng.random() * .07, c0, c1)
     return b
+def needle(b, o, d, L, w, c):
+    d = Vector(d).normalized(); sd = d.cross(Vector((0, 0, 1))); sd = (sd.normalized() if sd.length > .05 else Vector((1, 0, 0))) * w; m = o + d * L * .5 + Vector((0, 0, .02 * L)); e = o + d * L; P = [o - sd, o + sd, m + sd * .9, m - sd * .9, e + sd * .15, e - sd * .15]; b.add(np.array([list(p) for p in P]), [(0, 1, 2, 3), (3, 2, 4, 5)], np.array([[x * .55 for x in c]] * 2 + [c] * 2 + [[x * 1.25 for x in c]] * 2), Matrix())
+def lump(b, o, r, c):
+    """눈 한 덩이"""
+    n, m = 7, 5; P = []; sd = rng.random() * 6
+    for i in range(m + 1):
+        for j in range(n): a = i / m * math.pi; q = j / n * 6.2832; k = r * (1 + .16 * math.sin(q * 3 + sd) * math.sin(a * 2 + sd)); P.append((o[0] + math.sin(a) * math.cos(q) * k, o[1] + math.sin(a) * math.sin(q) * k * .8, o[2] + math.cos(a) * k * .6))
+    b.add(np.array(P), [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(m) for j in range(n)], np.array([c]) * (1 + rng.normal() * .015), Matrix())
+def pine(seed, snow):
+    global rng; rng = np.random.default_rng(seed); b = B(); wood = (.10, .066, .045); main = [Vector((0, -1.0, 0))]; d = Vector((0, 1, 0))
+    for i in range(12): d = (d + Vector((rng.normal() * .06 - main[-1].x * .3, 0, rng.normal() * .04))).normalized(); main.append(main[-1] + d * .155)
+    paths = [(main, .020)]
+    for i in range(1, 12):
+        for sd in (1, -1):
+            q = [main[i]]; e = Vector((sd * (.86 + rng.random() * .2), .55 + rng.random() * .2, rng.normal() * .18)).normalized(); n = max(2, int(6.6 - i * .42)); 
+            for j in range(n): e = (e + Vector((rng.normal() * .08, .05, rng.normal() * .07))).normalized(); q.append(q[-1] + e * .125)
+            paths.append((q, .010))
+            if n > 3:
+                for k in (1, 2, 3):
+                    if k < n - 1:
+                        for s2 in (1, -1): q2 = [q[k]]; f = (e * .75 + Vector((-e.y, e.x, 0)) * s2 * .75).normalized(); q2 += [q[k] + f * .10, q[k] + f * .19]; paths.append((q2, .006))
+    for p, r in paths: b.tube(p, r, r * .4, wood, 5)
+    for p, r in paths:
+        for i in range(len(p) - 1):
+            n = int((p[i + 1] - p[i]).length * 330); dd = (p[i + 1] - p[i]).normalized(); s1 = dd.orthogonal().normalized(); s2 = dd.cross(s1)
+            for k in range(n):
+                o = p[i].lerp(p[i + 1], rng.random()); a = rng.random() * 6.283; e = dd * (.55 + .5 * rng.random()) + (s1 * math.cos(a) + s2 * math.sin(a)) * .8; h = rng.random(); needle(b, o, e, .085 + .045 * rng.random(), .0032, (.020 + .03 * h, .062 + .05 * h, .030 + .012 * h))
+            if snow:
+                if rng.random() < (.50 if r > .008 else .30):
+                    o = p[i].lerp(p[i + 1], .5); q0 = .030 + .030 * rng.random(); L = (p[i + 1] - p[i]).length
+                    for k in range(-2, 3): lump(b, tuple(o + dd * k * L * .24 + Vector((rng.normal() * .006, .010 + rng.normal() * .005, .035))), q0 * (1.05 - .16 * abs(k)) * (.85 + .3 * rng.random()), (.86, .91, .98))
+    return b
+def palm(seed):
+    """야자 잎 한 장: 폭 2, 길이 4 (아래가 줄기 쪽)"""
+    global rng; rng = np.random.default_rng(seed); b = B(); n = 58; pt = lambda t: Vector((.10 * math.sin(t * 2.2 + seed), -1.98 + 3.9 * t, .05 * math.sin(t * 3)))
+    b.tube([pt(i / 30) for i in range(31)], .034, .006, (.30, .31, .08), 7)
+    for i in range(n):
+        t = .10 + .895 * (i / (n - 1)) ** .94
+        for sd in (1, -1):
+            if rng.random() < .025: continue
+            o = pt(t); L = (.97 * math.sin(math.pi * min(1, (t * .90 + .10)) ** .72) ** .55 + .06) * (.90 + .16 * rng.random()); an = lerp_(1.02, .20, t ** 1.6) + rng.normal() * .05; h = rng.random(); dry = rng.random() < .05
+            P, Q, UV = sheet(lambda q: .026 * (min(1, q * 7 + .35)) * (1 - q ** 2.4) ** .8 + .001, L, 2, 16, .0, 0, .55, 0, .10, rng.random() * 6); y = P[:, 1] / L; P[:, 0] += sd * (-.10 * L * y ** 2); P[:, 2] += -.10 * L * y ** 2 + rng.normal() * .03 * y
+            c0, c1 = ((.045, .115, .020), (.13, .235, .040)) if not dry else ((.22, .16, .05), (.34, .25, .09)); C = np.array(c0) + (np.array(c1) - np.array(c0)) * np.clip(UV[:, 1:] * .7 + h * .35, 0, 1); C = C * (1 + .5 * np.exp(-(UV[:, :1] / .14) ** 2)) * (1 + rng.normal() * .08); C = np.where(UV[:, 1:] > .94, np.array([.26, .19, .07]), C)
+            b.add(P, Q, C, Matrix.Translation(o) @ Matrix.Rotation(-sd * an, 4, 'Z') @ Matrix.Rotation(sd * .25 + rng.normal() * .1, 4, 'Y'))
+    return b
+def lerp_(a, b, t): return a + (b - a) * t
 def scene(res, half):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = int(os.environ.get('SPP', '48')); s.cycles.use_denoising = False; s.cycles.max_bounces = 6; s.render.film_transparent = True; s.render.resolution_x = s.render.resolution_y = res; s.view_settings.view_transform = 'Standard'; s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'; s.render.threads_mode = 'FIXED'; s.render.threads = 4
     c = bpy.data.cameras.new('c'); c.type = 'ORTHO'; c.ortho_scale = half * 2; o = bpy.data.objects.new('c', c); o.location = (0, 0, 10); s.collection.objects.link(o); s.camera = o
@@ -114,5 +160,8 @@ if __name__ == '__main__' and sys.argv[1].startswith('litter'):
 if __name__ == '__main__':
     kind, out, res = sys.argv[1], sys.argv[2], int(sys.argv[3]); s = scene(res, 2.0); objs = []
     for i in range(4):
-        o = twig(kind, 10 + i * 7).mesh(f't{i}'); o.location = (-1 + 2 * (i % 2), 1 - 2 * (i // 2), i * 3 - 6); objs.append(o)
+        if kind == 'palm':
+            if i < 2: o = palm(3 + i * 8).mesh(f't{i}'); o.location = (-1 + 2 * i, 0, i * 3); objs.append(o)
+            continue
+        o = (pine(10 + i * 7, kind == 'pinesnow') if kind[:4] == 'pine' else twig(kind, 10 + i * 7)).mesh(f't{i}'); o.location = (-1 + 2 * (i % 2), 1 - 2 * (i // 2), i * 3 - 6); objs.append(o)
     s.camera.location.z = 20; shoot(s, out, objs); print('ok', sum(len(o.data.polygons) for o in objs))

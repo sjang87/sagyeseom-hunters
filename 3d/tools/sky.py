@@ -73,6 +73,13 @@ def mtn(x, z, o, P):
     h += fbm(x * .0042, 7.7, z * .0042, max(2, o - 2), s + 33) * 34 * e * sst(-.02, .3, mask)
     return h - 55 * (1 - sst(-.06, .16, mask))
 
+@njit(fastmath=True, cache=True)
+def cseah(x, z, o):
+    '''구름 바다의 높이'''
+    wx = x + 160 * fbm(x * .0016, .5, z * .0016, 3, 190); wz = z + 160 * fbm(x * .0016, 9.5, z * .0016, 3, 191); h = 0.; a = 1.; f = .0021
+    for i in range(o): h += a * abs(gn(wx * f + i * 7.3, i * 3.1, wz * f, 180 + i)); a *= .50; f *= 2.13
+    return h * 165 - 96 + 95 * fbm(x * .0004, 2.5, z * .0004, 2, 195)
+
 @njit(parallel=True, fastmath=True, cache=True)
 def render(W, H, sd, mie, CL, MT, C, atL, scol, exp, sea, W0, y0, CA, RG):
     out = np.zeros((H, W, 3), np.float32); sx, sy, sz = sd
@@ -121,15 +128,33 @@ def render(W, H, sd, mie, CL, MT, C, atL, scol, exp, sea, W0, y0, CA, RG):
                 for k in range(3): col[k] = mix(col[k], scol[k] * g * .5 + C[0, k] * .6, c * .75)
             # 먼 산과 바다
             hit = 0; t = W0
-            if dy < .36 and MT[2] > 0:
+            if dy < .56 and MT[2] > 0:
                 t = W0; pd = 0.
+                yb = y0 + (190. if sea == 2 else 0.)
                 for n in range(260):
-                    y = y0 + dy * t; x, z = dx * t, dz * t; h = max(mtn(x, z, 6, MT), 0.) ; d = y - h
+                    y = yb + dy * t; x, z = dx * t, dz * t; h = max(mtn(x, z, 6, MT), 0.) ; d = y - h
                     if d < t * .0006: hit = 1; break
                     t += max(6., d * .42, t * .006)
                     if t > 15000 or y > 1900: break
-            tsea = y0 / -dy if dy < -.0003 else 1e9
-            if hit or (sea > 0 and tsea < 30000):
+            tsea = y0 / -dy if dy < -.0003 and sea == 1 else 1e9
+            if sea == 2 and dy < .16:
+                t2 = 90.; hc = 0
+                for n in range(420):
+                    y = y0 + 34 + dy * t2; x, z = dx * t2, dz * t2; d = y - cseah(x, z, 5 if t2 < 2500 else 4)
+                    if d < 0: hc = 1; break
+                    t2 += max(3., d * .42, t2 * .005)
+                    if t2 > 30000 or (dy > 0 and y > 330): break
+                if dy < -.002 and hc == 0: hc = 1; t2 = min(30000., (y0 + 80) / -dy)
+                if hc and (hit == 0 or t2 < t):
+                    x, z = dx * t2, dz * t2; e = max(3.5, t2 * .0022); o_ = 8 if t2 < 1200 else 7 if t2 < 3000 else 5; h0 = cseah(x, z, o_); nx = cseah(x - e, z, o_) - cseah(x + e, z, o_); nz_ = cseah(x, z - e, o_) - cseah(x, z + e, o_); l = math.sqrt(nx * nx + 4 * e * e + nz_ * nz_); nx /= l; ny = 2 * e / l; nz_ /= l
+                    sh = 1.; q = 14.
+                    for m in range(9): sh = min(sh, clp(.55 + (h0 + sy * q - cseah(x + sx * q, z + sz * q, 4)) / (q * .55), 0., 1.)); q *= 1.55
+                    dif = clp(.34 + .72 * (nx * sx + ny * sy + nz_ * sz), 0., 1.3) * (.30 + .70 * sh); cav = clp(.62 + h0 * .006, .42, 1.); fw = clp(mu, 0., 1.) ** 5 * .55 * (.4 + .6 * sh)
+                    hl = int(((.035) / (math.pi / 2)) ** .5 * ah); hx = int(fx); hz = 1 - math.exp(-(t2 / 15000.) ** 1.3)
+                    for k in range(3): col[k] = mix((dif * scol[k] * .98 + fw * scol[k] + CA[k] * (.50 + .25 * ny) * cav) * C[5, k], atL[hl, hx, k] * 1.04, hz)
+                    hit = 0; tsea = 1e9; t = 1e9
+                elif hit == 1 and mtn(dx * t, dz * t, 5, MT) < 60: hit = 0
+            if hit or (sea == 1 and tsea < 30000):
                 if (not hit) or (tsea < t and mtn(dx * tsea, dz * tsea, 5, MT) < 0): t = tsea; hit = 2
                 x, z = dx * t, dz * t; r = g = b_ = 0.; hm = mtn(x, z, 9, MT) if hit == 1 else -1.
                 if hit == 1 and hm > .5:
@@ -142,7 +167,7 @@ def render(W, H, sd, mie, CL, MT, C, atL, scol, exp, sea, W0, y0, CA, RG):
                         sh = min(sh, max(0., .5 + dd / (q * .09))); q *= 1.38
                         if sh <= 0: break
                     n1 = fbm(x * .011, 1.1, z * .011, 4, 21); n2 = fbm(x * .06, 4.1, z * .06, 3, 22); n3 = gn(x * .19, .5, z * .19, 23)
-                    rk = sst(.8, .62, ny + n1 * .22); sn = sst(MT[5] - 90, MT[5] + 120, hm + n1 * 260) * sst(.5, .72, ny + n1 * .1)
+                    rk = sst(.8, .62, ny + n1 * .22); sn = sst(MT[5] - 90, MT[5] + 120, hm + n1 * 260) * sst(.5 - MT[8], .72 - MT[8], ny + n1 * .1)
                     tr1 = clp(.5 + n1 * 1.7 + n2 * .5, 0., 1.); cav = clp(.72 + n2 * .75 + n3 * .28, .25, 1.2)
                     dif = max(0., nx * sx + ny * sy + nz_ * sz) * sh; am = .5 + .5 * ny
                     for k in range(3):
@@ -171,10 +196,12 @@ S = {  # 해 높이, 해 방향, 먼지, 구름[양,밑,위,크기,씨앗,x,z,�
     c=[(.16, .30, .58), (.030, .080, .018), (.10, .16, .04), (.24, .21, .17), (.8, .82, .85), (.62, .55, .42), (.004, .06, .11), (.03, .30, .30)]),
  'autumn': dict(sun=(13, 205), mie=3.4, cl=[-.02, 1500, 2600, .00038, 31, 0, 0, .026, 24000, .24], ca=(.44, .38, .40), low=(1.22, 1.0, .74), top=(.95, .94, 1.0), mt=[21, 430, 1900, .05, 0, 2300, 3600, 1.05], sea=0,
     c=[(.20, .22, .30), (.17, .060, .015), (.24, .125, .025), (.20, .125, .085), (.8, .8, .82), (.35, .27, .18), (.01, .04, .06), (.03, .12, .12)]),
- 'winter': dict(sun=(8.5, 150), mie=2.0, cl=[-.04, 1500, 2300, .00036, 47, 0, 300, .024, 26000, .28], ca=(.40, .38, .52), low=(1.18, .94, .98), top=(.86, .93, 1.10), mt=[34, 430, 2300, .08, 0, 60, 5200, 1.0], sea=0,
-    c=[(.20, .27, .46), (.10, .125, .13), (.30, .34, .38), (.13, .13, .15), (.80, .86, .95), (.6, .62, .66), (.02, .05, .08), (.10, .18, .22)]),
+ 'winter': dict(sun=(14, 150), mie=1.5, cl=[-.05, 1500, 2300, .00036, 47, 0, 300, .024, 26000, .22], ca=(.48, .52, .66), low=(1.05, 1.0, 1.02), top=(.86, .95, 1.10), mt=[34, 500, 2350, .10, 0, 20, 8200, 1.0, .20], sea=0,
+    c=[(.24, .33, .54), (.20, .25, .27), (.46, .52, .57), (.17, .175, .20), (.86, .91, .98), (.7, .74, .8), (.02, .05, .08), (.10, .18, .22)]),
  'village': dict(sun=(23, 250), mie=2.0, cl=[-.08, 1300, 2600, .00038, 59, 2600, 900, .028, 28000, .20], ca=(.46, .42, .46), low=(1.14, 1.0, .84), top=(.93, .96, 1.04), mt=[43, 620, 1250, .52, 0, 1500, 6000, 1.0], sea=1,
     c=[(.19, .25, .38), (.050, .080, .024), (.13, .135, .05), (.20, .17, .13), (.8, .8, .82), (.5, .42, .3), (.008, .045, .07), (.03, .17, .18)]),
+ 'sky': dict(sun=(24, 300), mie=1.5, cl=[-.16, 1500, 2900, .00036, 71, 900, 4200, .028, 30000, .30], ca=(.52, .52, .66), low=(1.16, .99, .92), top=(.88, .95, 1.09), mt=[61, 1500, 1500, .50, 0, 700, 9000, 1.0], sea=2,
+    c=[(.19, .26, .46), (.045, .075, .03), (.11, .125, .05), (.17, .16, .15), (.8, .84, .9), (.90, .92, .98), (.01, .05, .08), (.03, .16, .17)]),
 }
 if __name__ == '__main__':
     from PIL import Image
@@ -185,7 +212,7 @@ if __name__ == '__main__':
         e = ((a + .5) / ah) ** 2 * math.pi / 2
         for b in range(aw): z = (b + .5) / aw * 2 * math.pi; at[a, b] = atmo(math.cos(e) * math.cos(z), math.sin(e), math.cos(e) * math.sin(z), *sd, s['mie'])
     at *= 20; sc = suncol(sd[1], s['mie']) * 1.0
-    C = np.array(s['c'], float); m = np.array(s['mt'], float)
+    C = np.array(s['c'], float); m = np.array((list(s['mt']) + [0., 0.])[:10], float)
     A = sys.argv[4:]; RG = np.array([int(float(A[0]) / 360 * W), int(float(A[1]) / 360 * W), int(((float(A[2]) + 4) / 94) ** (1 / 1.5) * H), int(((float(A[3]) + 4) / 94) ** (1 / 1.5) * H)]) if A else np.array([0, W, 0, H])
     img = render(W, H, sd, s['mie'], np.array(s['cl'], float), m, C, at, sc, 1., s['sea'], 420., 26., np.array(s['ca'], float), RG)
     e_ = -4 + 94 * ((np.arange(H)[::-1] + .5) / H) ** 1.5; k_ = np.clip(1 - e_ / 38, 0, 1)[:, None, None] ** 1.4; img = (img * (np.array(s['top']) * (1 - k_) + np.array(s['low']) * k_)).astype(np.float32); sc = sc * (np.array(s['low']) * .5 + .5)

@@ -1,12 +1,14 @@
 /* 소품 그리기: 손에 드는 것, 날아다니는 것, 바닥에 놓인 것, 캠프, 채집하는 것, 잘린 꼬리 */
 import * as THREE from '../lib/three.module.js';
-import * as L from './load.js'; import { bin } from './model.js'; import { std } from './mat.js'; import { partMat, cryMat, Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { wepMat } from './arms.js';
+import * as L from './load.js'; import { bin, dropBin } from './model.js'; import { std } from './mat.js'; import { partMat, cryMat, Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { wepMat } from './arms.js';
 import { G, FX, V, TAU, PI, clamp, lerp, rnd, smooth } from './core.js'; import { ITEM } from './data.js'; import { tailAt, TAILF } from './foe.js'; import { put } from './fx.js';
-const ATLAS = { hand: 'bottle cork rice whet pick knife flash bell chili bean', trap: 'keg bigkeg vtrap ztrap', camp: 'tent bed chest fire pot flag crate sack lamp seat', node: 'ore bone hive mush bug vine fruit crop herb gim' }, OF = {}; for (const k in ATLAS) for (const n of ATLAS[k].split(' ')) OF[n] = k;
+const ATLAS = { hand: 'bottle cork rice whet pick knife flash bell chili bean', trap: 'keg bigkeg vtrap ztrap', camp: 'tent bed chest fire pot flag crate sack lamp seat', node: 'ore bone hive mush bug vine fruit crop herb gim', beach: 'melon shellA shellB seastar coral driftwood', wood: 'stump log burr nut toad', frost: 'icespike icicle snowlump snowman crystal' }; export const OF = {}; for (const k in ATLAS) for (const n of ATLAS[k].split(' ')) OF[n] = k;
 const M = {}, T = {}, GE = {}; let sc = null, gx = null;
 const XM = { leaf: () => partMat({ key: 'pl', rough: .5, trans: [.75, 1, .35, 3], tk: '.9', sway: '.05' }), gem: () => cryMat({ key: 'pg', c: [.16, .42, 1], glow: .8 }) };
 /* 소품 묶음 불러오기 */
 export async function loadProps(...sets) { await Promise.all(sets.map(async s => { if (GE[s]) return; const u = 'prop/' + s, [m, c, n, k] = await Promise.all([bin(u + '.bin'), L.tex(u + '_c.webp', { srgb: 1, aniso: 8 }), L.tex(u + '_n.jpg', { aniso: 8 }), L.tex(u + '_m.jpg', { aniso: 4 })]); T[s] = { c, n, m: k }; GE[s] = m.parts; })); }
+/* 사냥터 장식 묶음은 떠날 때 내린다 */
+export function dropProps(...sets) { for (const s of sets) { if (!GE[s]) continue; for (const q of Object.values(GE[s])) q.dispose(); for (const t of Object.values(T[s])) t.dispose(); for (const k in M) if (k.startsWith(s)) { M[k].dispose(); delete M[k]; } delete GE[s]; delete T[s]; L.drop(new RegExp('^prop/' + s)); dropBin(new RegExp('^prop/' + s)); } }
 const mat = (s, tint, glow = 1) => M[s + (tint || '') + glow] ||= wepMat(T[s], { tint: tint ? (t => [t.r, t.g, t.b])(new THREE.Color(tint).multiplyScalar(1.12)) : undefined, glow, micro: s === 'hand' ? 300 : 90 });
 export function prop(n, o = {}) { const s = OF[n], g = new THREE.Group(); for (const [k, ge] of Object.entries(GE[s] || {})) { const [p, x] = k.split('_'); if (p !== n) continue; const q = new THREE.Mesh(ge, x ? M['x' + x] ||= XM[x]() : mat(s, o.tint, o.glow)); q.castShadow = o.cast ?? true; q.receiveShadow = true; g.add(q); } g.name = n; return g; }
 /* ── 날아다니는 것 ── 같은 모양을 한꺼번에 그린다 */

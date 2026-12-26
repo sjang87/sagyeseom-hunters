@@ -10,13 +10,13 @@ export class Land {
     this.D = new Uint8Array(hb, n * n * 2, f.nd * f.nd); this.f = f; this.n = n; this.cell = f.cell; this.x0 = -(n - 1) * f.cell / 2; this.size = (n - 1) * f.cell; this.water = f.water ?? -99;
     const ht = this.ht = new THREE.DataTexture(H, n, n, THREE.RedFormat, THREE.FloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true;
     U.uLand.value = land; U.uHgt.value = ht; U.uRect.value.set(this.x0, this.x0, 1 / this.size, f.rooms[1]?.y || 0); this.mask = { value: mask };
-    const [c, nn, li, ln] = await Promise.all([L.texArray(o.tex.map(t => `land/${t}_c.webp`), 1024, true), L.texArray(o.tex.map(t => `land/${t}_n.jpg`), 1024, false), L.tex(`land/${o.litter || 'petal'}_c.webp`, { srgb: 1, rep: 1, aniso: 8 }), L.tex(`land/${o.litter || 'petal'}_n.jpg`, { rep: 1 })]);
-    this.build(c, nn, o, li, ln); if (o.grass) this.grass(o.grass); return this;
+    const [c, nn, li, ln] = await Promise.all([L.texArray(o.tex.map(t => `land/${t}_c.webp`), 1024, true), L.texArray(o.tex.map(t => `land/${t}_n.jpg`), 1024, false), L.tex(`land/${o.litter || 'petal'}_c.webp`, { srgb: 1, rep: 1, aniso: 8 }), L.tex(`land/${o.litter || 'petal'}_n.jpg`, { rep: 1 })]), ic = o.ice ? await L.tex('land/ice.jpg', { rep: 1, aniso: 8 }) : null;
+    this.build(c, nn, o, li, ln, ic); if (o.grass) this.grass(o.grass); return this;
   }
   h(x, z) { const n = this.n, a = Math.min(n - 1.001, Math.max(0, (x - this.x0) / this.cell)), b = Math.min(n - 1.001, Math.max(0, (z - this.x0) / this.cell)), i = a | 0, j = b | 0, u = a - i, v = b - j, H = this.H, q = j * n + i; return (H[q] * (1 - u) + H[q + 1] * u) * (1 - v) + (H[q + n] * (1 - u) + H[q + n + 1] * u) * v; }
   d(x, z) { const n = this.f.nd, c = this.cell * 2, a = Math.min(n - 1.001, Math.max(0, (x - this.x0) / c)), b = Math.min(n - 1.001, Math.max(0, (z - this.x0) / c)), i = a | 0, j = b | 0, u = a - i, v = b - j, H = this.D, q = j * n + i; return ((H[q] * (1 - u) + H[q + 1] * u) * (1 - v) + (H[q + n] * (1 - u) + H[q + n + 1] * u) * v) / 2 - 32; }
   nor(x, z, o = new THREE.Vector3()) { const e = .5; return o.set(this.h(x - e, z) - this.h(x + e, z), 2 * e, this.h(x, z - e) - this.h(x, z + e)).normalize(); }
-  build(tc, tn, o, li, ln) {
+  build(tc, tn, o, li, ln, ic) {
     const n = this.n, H = this.H, C = this.cell, x0 = this.x0, m = (n - 1) / CH, idx = [];
     for (const s of [1, 2, 4, 8]) {
       const a = [], w = CH + 1, q = (x, y) => y * w + x; for (let y = 0; y < CH; y += s) for (let x = 0; x < CH; x += s) a.push(q(x, y), q(x, y + s), q(x + s, y), q(x + s, y), q(x, y + s), q(x + s, y + s));
@@ -24,9 +24,9 @@ export class Land {
       idx.push(new THREE.BufferAttribute(new Uint16Array(a), 1));
     }
     const mat = this.mat = std({ color: 0xffffff, roughness: 1, metalness: 0 }, {
-      key: 'land', uni: { tC: { value: tc }, tN: { value: tn }, tM: this.mask, uSc: { value: new THREE.Vector4(...(o.scale || [.32, .36, .16, .3])) }, uT0: { value: new THREE.Color(...(o.tint?.[0] || [1, 1, 1])) }, uT1: { value: new THREE.Color(...(o.tint?.[1] || [1, 1, 1])) }, uT2: { value: new THREE.Color(...(o.tint?.[2] || [1, 1, 1])) }, uT3: { value: new THREE.Color(...(o.tint?.[3] || [1, 1, 1])) }, uRgh: { value: new THREE.Vector4(...(o.rough || [.95, .9, .82, .95])) }, uWl: { value: this.water }, uGl: { value: o.under || 1 }, uPet: { value: this.pet = new THREE.Vector4(...(o.petal || [1, .8, .86, 0])) }, tLi: { value: li }, tLn: { value: ln }, uLs: { value: o.litterSize || 1 } },
+      key: 'land' + (ic ? 'i' : '') + (o.spark ? 's' : ''), uni: { tIce: { value: ic }, uUw: { value: new THREE.Color(...(o.deep || [.16, .34, .30])) }, uSpk: { value: o.spark || 0 }, tC: { value: tc }, tN: { value: tn }, tM: this.mask, uSc: { value: new THREE.Vector4(...(o.scale || [.32, .36, .16, .3])) }, uT0: { value: new THREE.Color(...(o.tint?.[0] || [1, 1, 1])) }, uT1: { value: new THREE.Color(...(o.tint?.[1] || [1, 1, 1])) }, uT2: { value: new THREE.Color(...(o.tint?.[2] || [1, 1, 1])) }, uT3: { value: new THREE.Color(...(o.tint?.[3] || [1, 1, 1])) }, uRgh: { value: new THREE.Vector4(...(o.rough || [.95, .9, .82, .95])) }, uWl: { value: this.water }, uGl: { value: o.under || 1 }, uPet: { value: this.pet = new THREE.Vector4(...(o.petal || [1, .8, .86, 0])) }, tLi: { value: li }, tLn: { value: ln }, uLs: { value: o.litterSize || 1 } },
       vPars: 'varying vec3 vNW;', vEnd: 'vNW=objectNormal;',
-      fPars: `uniform mediump sampler2DArray tC,tN;uniform sampler2D tM;uniform vec4 uSc,uRgh;uniform vec3 uT0,uT1,uT2,uT3;uniform float uWl,uGl;varying vec3 vNW;vec3 lN;float lR,lH,lWet;uniform vec4 uPet;uniform sampler2D tLi,tLn;uniform float uLs;
+      fPars: `uniform mediump sampler2DArray tC,tN;uniform sampler2D tM;uniform vec4 uSc,uRgh;uniform vec3 uT0,uT1,uT2,uT3;uniform float uWl,uGl;varying vec3 vNW;vec3 lN;float lR,lH,lWet;uniform vec4 uPet;uniform sampler2D tLi,tLn,tIce;uniform float uLs,uSpk;uniform vec3 uUw;float lIc,lSp;
 vec2 rot(vec2 p){return mat2(.8,.6,-.6,.8)*p;}
 void lay(int l,vec2 p,vec2 dx,vec2 dy,float k,float mx,inout vec3 C,inout vec3 N,inout float W,vec3 tint){vec3 c=textureGrad(tC,vec3(p,l),dx,dy).rgb,n=textureGrad(tN,vec3(p,l),dx,dy).rgb;
 if(mx>.02){vec2 q=rot(p)*.61+.37;vec3 c2=textureGrad(tC,vec3(q,l),rot(dx)*.61,rot(dy)*.61).rgb,n2=textureGrad(tN,vec3(q,l),rot(dx)*.61,rot(dy)*.61).rgb;n2.xy=(n2.xy-.5)*mat2(.8,.6,-.6,.8)+.5;float a=smoothstep(.3,.7,mx+(n2.z-n.z)*.35);c=mix(c,c2,a);n=mix(n,n2,a);}
@@ -43,11 +43,14 @@ if(a.z>.04){vec3 t=textureGrad(tN,vec3(q.xy,2),qx.xy,qy.xy).rgb;c+=textureGrad(t
 float st=.78+.3*vn(vec2(vW.y*.9+na*2.,nb*4.))+.12*vn(vec2(vW.y*4.1+na*3.,3.));float w=kR*pow(max(.02,.5+kR),7.);Cc+=c*uT2*st*w;Ww+=w;wN=normalize(mix(wN,normalize(gN+n*2.4),smoothstep(.2,.7,kR)));}
 Cc/=max(Ww,1e-5);Cc*=.72+.56*nb;Cc*=mix(.62,1.06,smoothstep(.0,.55,tNn.z));lH=tNn.z;lWet=clamp(texture2D(uLand,(P-uRect.xy)*uRect.z).b*1.2,0.,1.);
 float gd=smoothstep(.1,.8,mk.b);Cc=mix(Cc,Cc*uGl,gd*smoothstep(40.,10.,D));
-if(vW.y<uWl+.05){float u=uWl-vW.y;Cc*=mix(vec3(.62,.66,.62),vec3(.16,.34,.30),clamp(u*.8,0.,1.));float ca=vn(P*2.6+uTime*vec2(.5,.2))+vn(P*2.9-uTime*vec2(.3,.45)+5.);Cc*=1.+.9*pow(1.-abs(ca-1.),7.)*smoothstep(0.,.35,u)*smoothstep(2.4,.8,u);}
+if(vW.y<uWl+.05){float u=uWl-vW.y;Cc*=mix(mix(vec3(.62,.66,.62),vec3(.9),step(.4,uUw.g)),uUw,clamp(u*.8,0.,1.));float ca=vn(P*2.6+uTime*vec2(.5,.2))+vn(P*2.9-uTime*vec2(.3,.45)+5.);Cc*=1.+.9*pow(1.-abs(ca-1.),7.)*smoothstep(0.,.35,u)*smoothstep(2.4,.8,u);}
 if(uPet.w>0.){float pd=smoothstep(.95,.30,landTex().g)*uPet.w*(1.-kR*.85);pd=clamp(pd*(.25+1.35*vf(P*.45))+.012,0.,1.)*(1.-lWet);vec2 q=P*uLs;vec4 li=texture2D(tLi,q);float th=1.-pd;float w=max(.06,fwidth(li.a)*.7);float c1=smoothstep(th-w,th+w,li.a)*step(.02,li.a);float av=pd*.62;float far=smoothstep(9.,34.,D);float pc=mix(c1,av,far);vec3 ln=texture2D(tLn,q).rgb;Cc=mix(Cc,li.rgb*uPet.rgb*mix(1.,.92,far),pc);wN=normalize(mix(wN,normalize(vec3(gN.x+(ln.x-.5)*1.5,gN.y,gN.z-(ln.y-.5)*1.5)),pc*(1.-far)));tNn.z=mix(tNn.z,.8,pc);}
-Cc*=mix(1.,.55,lWet);lN=wN;lR=dot(vec4(kG,kD,kR,kS),uRgh);lR=mix(lR,.32,lWet*.75)-lH*.06;diffuseColor.rgb*=Cc;`,
+${ic ? `{lIc=smoothstep(.42,.58,lWet+(na-.5)*.12);if(lIc>.004){vec3 V=normalize(vW-cameraPosition);vec2 q=P*.105,pv=V.xz/max(.14,-V.y)*.75;vec3 s0=texture2D(tIce,q*1.9+.2).rgb,s1=texture2D(tIce,q+pv*.022).rgb,s2=texture2D(tIce,q*1.27+.37+pv*.062).rgb,s3=texture2D(tIce,q*.71+.11+pv*.13).rgb;
+vec3 c=mix(vec3(.012,.058,.080),vec3(.055,.225,.275),clamp(s1.g*.75+s3.g*.25,0.,1.));c+=vec3(.50,.74,.82)*(s1.r*.62+s2.r*.34+s3.r*.18);c+=vec3(.55,.78,.84)*(s1.b*.20+s2.b*.34);float dz=vf(P*.16+3.)*.75+vf(P*1.1)*.30+vn(P*vec2(5.,1.4))*.10;float sd=smoothstep(.55,.72,dz+smoothstep(.95,.62,lWet)*.35);c=mix(c+s0.r*.10,vec3(.80,.85,.92)*(.86+.2*vn(P*9.)),sd);
+Cc=mix(Cc,c,lIc);wN=normalize(mix(wN,normalize(vec3((s0.g-.5)*.05+(vn(P*1.3)-.5)*.03,1.,(s0.r-.2)*.05+(vn(P*1.3+7.)-.5)*.03)),lIc*(1.-sd*.6)));tNn.z=mix(tNn.z,.9,lIc);lH=mix(lH,.9,lIc);lIc*=1.-sd;}else lIc=0.;}lN=wN;lR=dot(vec4(kG,kD,kR,kS),uRgh);lR=mix(lR-lH*.06,.10,lIc);` : 'lIc=0.;Cc*=mix(1.,.55,lWet);lN=wN;lR=dot(vec4(kG,kD,kR,kS),uRgh);lR=mix(lR,.32,lWet*.75)-lH*.06;'}
+${o.spark ? `{vec2 g=floor(P*95.);vec3 rn=vec3(h12(g),h12(g+17.3),h12(g+41.7))-.5;vec3 H=normalize(uSunDir-normalize(vW-cameraPosition));lSp=pow(max(dot(normalize(wN+rn*1.15),H),0.),220.)*step(.62,h12(g+3.7))*smoothstep(15.,2.,D)*uSpk*(1.-lIc)*(1.-kR);}` : 'lSp=0.;'}diffuseColor.rgb*=Cc;`,
       fRough: 'roughnessFactor=clamp(lR,.08,1.);', fNor: 'normal=normalize((viewMatrix*vec4(lN,0.)).xyz);',
-      fLit: 'irradiance*=mix(.55,1.,smoothstep(0.,.5,lH));',
+      fLit: `irradiance*=mix(${o.spark ? '.86' : '.55'},1.,smoothstep(0.,.5,lH));${ic ? 'radiance*=1.-lIc;' : ''}`, fEnd: o.spark ? 'gl_FragColor.rgb+=lSp*uSunCol*gSun*.55;' : '',
     });
     this.chunks = []; const w = CH + 1;
     for (let cj = 0; cj < m; cj++) for (let ci = 0; ci < m; ci++) {
@@ -68,12 +71,12 @@ Cc*=mix(1.,.55,lWet);lN=wN;lR=dot(vec4(kG,kD,kR,kS),uRgh);lR=mix(lR,.32,lWet*.75
       ord.forEach((c, i) => { const gx = c % side, gz = (c / side) | 0; I[i * 4] = (gx + R()) / side - .5; I[i * 4 + 1] = (gz + R()) / side - .5; I[i * 4 + 2] = R(); I[i * 4 + 3] = (i + .5) / N; }); g.setAttribute('aI', new THREE.InstancedBufferAttribute(I, 4)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 9); return g;
     };
     const S = this.GS = 8, base = Math.round((o.n || 4600) * this.g.q.grass); this.gb = base; const geo = [mk(4, base, 7, 4), mk(3, base, 7, 3), mk(2, base, 7, 2)];
-    const uni = { tM: this.mask, uHgt: U.uHgt, uPush: U.uPush, uGa: { value: new THREE.Color(...(o.a || [.028, .06, .012])) }, uGb: { value: new THREE.Color(...(o.b || [.13, .2, .045])) }, uGc: { value: new THREE.Color(...(o.c || [.21, .19, .07])) }, uGh: { value: new THREE.Vector4(o.h || .40, o.hv || .5, o.w || .0062, S) }, uGl: { value: new THREE.Vector4(this.g.q.grass, 13, 40, o.far || 88) }, uGs: { value: o.snow || 0 }, uWl: { value: this.water }, uPet: { value: this.pet }, uLandV: U.uLand };
+    const uni = { tM: this.mask, uHgt: U.uHgt, uPush: U.uPush, uGa: { value: new THREE.Color(...(o.a || [.028, .06, .012])) }, uGb: { value: new THREE.Color(...(o.b || [.13, .2, .045])) }, uGc: { value: new THREE.Color(...(o.c || [.21, .19, .07])) }, uGh: { value: new THREE.Vector4(o.h || .40, o.hv || .5, o.w || .0062, S) }, uGl: { value: new THREE.Vector4(this.g.q.grass, 13, 40, o.far || 88) }, uGs: { value: o.snow || 0 }, uGcl: { value: o.clump || 0 }, uWl: { value: this.water }, uPet: { value: this.pet }, uLandV: U.uLand };
     const m = this.gm = std({ color: 0xffffff, roughness: .62, metalness: 0, side: THREE.DoubleSide }, {
       key: 'grass', uni, trans: new THREE.Vector4(1.0, 1.05, .5, 3),
-      vPars: `attribute vec4 aI;uniform sampler2D tM,uHgt;uniform vec4 uGh,uGl;uniform vec4 uPush[6];uniform float uWl;varying vec4 vG;varying vec2 vGs;varying float vPt;uniform vec4 uPet;uniform sampler2D uLandV;vec3 gP,gN;float gK;${NOISE}`,
+      vPars: `attribute vec4 aI;uniform sampler2D tM,uHgt;uniform vec4 uGh,uGl;uniform vec4 uPush[6];uniform float uWl,uGcl;varying vec4 vG;varying vec2 vGs;varying float vPt;uniform vec4 uPet;uniform sampler2D uLandV;vec3 gP,gN;float gK;${NOISE}`,
       vNor: `{vec2 c=(modelMatrix*vec4(aI.x*uGh.w,0.,aI.y*uGh.w,1.)).xz;vec2 uv=(c-uRect.xy)*uRect.z;vec3 mk=textureLod(tM,uv,0.).rgb;float gh=textureLod(uHgt,uv,0.).r;float D=length(cameraPosition-vec3(c.x,gh,c.y));
-float r3=h12(c*11.7+9.);vec2 bo=vec2(h12(c*5.1+position.z*7.7),h12(c*8.3+position.z*3.1));c+=(bo-.5)*.17;float r1=h12(c*7.13),r2=h12(c*3.71+5.);float cl=vf(c*.16),cs=vn(c*.9);
+float r3=h12(c*11.7+9.);vec2 bo=vec2(h12(c*5.1+position.z*7.7),h12(c*8.3+position.z*3.1));c+=(bo-.5)*.17;float r1=h12(c*7.13),r2=h12(c*3.71+5.);float cl=vf(c*.16),cs=vn(c*.9);mk.b*=mix(1.,smoothstep(.42,.66,vn(c*.85+3.7)*.65+vn(c*2.3)*.35),uGcl);
 float dn=D<uGl.y?1.:D<uGl.z?mix(1.,.27,(D-uGl.y)/(uGl.z-uGl.y)):mix(.27,.045,clamp((D-uGl.z)/(uGl.w-uGl.z),0.,1.));
 float k=smoothstep(0.,.10,dn-aI.w)*smoothstep(uGl.w,uGl.w*.86,D);float dens=mk.b;k*=smoothstep(r3*.75,r3*.75+.22,dens);k*=smoothstep(.35,1.7,distance(cameraPosition,vec3(c.x,gh+.2,c.y)));if(gh<uWl+.02)k=0.;
 float H=uGh.x*(.42+.85*r1*r1+uGh.y*cl)*(.55+.55*dens)*mix(.7,1.25,cs)*k;float W=uGh.z*(.75+.6*r2)*min(4.6,1./sqrt(max(.05,dn)))*sqrt(1./max(uGl.x,.2));
