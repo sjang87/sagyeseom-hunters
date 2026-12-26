@@ -1,7 +1,7 @@
 /* 몬스터의 몸과 생각. 방장 쪽에서만 생각하고(cast), 결과는 모두의 화면에서 똑같이 일어난다(doEv) */
 import * as THREE from '../lib/three.module.js';
 import { G, FX, SND, UI, NET, V, PI, TAU, Spr, clamp, lerp, rnd, pick, roll1, angDiff, wrap, dirTo, gdist, ease } from './core.js';
-import { MON, ITEM } from './data.js'; import { Rig } from './rig.js'; import { DRIVE, KEYS, SPEC } from './poses.js'; import { BRAIN, roar, detour } from './acts.js';
+import { MON, ITEM } from './data.js'; import { Rig } from './rig.js'; import { DRIVE, KEYS, SPEC } from './poses.js'; import { BRAIN, roar, detour } from './acts.js'; import './turtle.js'; import './hedge.js'; import './owl.js'; import './whale.js';
 import { hitMe, heal, pickup, rare, strikeMon, shotHit, hittable, detonate, KEGS, OPEN, lob } from './fight.js';
 const DT = 1 / 60, r2 = v => Math.round(v * 100) / 100; export const num = (v, a = -1e6, b = 1e6) => { v = +v; return Number.isFinite(v) ? clamp(v, a, b) : 0; };
 /* 쓰러지는 장면: 마지막 울부짖음, 넘어가기, 갈무리할 수 있는 때 */
@@ -112,7 +112,7 @@ export class Foe {
     this.P = {}; for (const n of KEYS) this.P[n] = new Spr(0, 60, 11); this.p = {}; for (const n of KEYS) this.p[n] = 0; if (!NET.host) this.remote = 1;
   }
   /* 몸통 모델 붙이기(있을 때만 그림이 나온다). 뼈대는 모델 없이도 계산할 수 있어야 하므로 여기서 만든다 */
-  body(b) { this.b = b; this.rig = new Rig(b); this.jg = {}; const X = this.X, R = b.rest; this.hd = []; for (const id in X.hits) for (const [n, x, y, z, r] of X.hits[id]) { this.hd.push({ id, i: this.rig.ix[n], o: V(x, y, z).sub(R[n]), r }); this.hits.push({ id, x: 0, y: 0, z: 0, r }); } this.all = this.hits.slice(); this.dd = X.discs.map(([n, r, up = 0]) => ({ i: this.rig.ix[n], r, up })); this.discs = this.dd.map(() => ({ x: 0, z: 0, r: 0, y0: 0 })); b.root.scale.setScalar(this.scale); this.drive(1 / 60); return this; }
+  body(b) { this.b = b; this.rig = new Rig(b); this.jg = {}; const X = this.X, R = b.rest; this.hd = []; for (const id in X.hits) for (const [n, x, y, z, r] of X.hits[id]) { this.hd.push({ id, i: this.rig.ix[n], o: V(x, y, z).sub(R[n]), r }); this.hits.push({ id, x: 0, y: 0, z: 0, r }); } this.all = this.hits.slice(); this.dd = X.discs.map(([n, r, up = 0, o]) => ({ i: this.rig.ix[n], r, up, o: o && V(...o).sub(R[n]) })); this.discs = this.dd.map(() => ({ x: 0, z: 0, r: 0, y0: 0 })); b.root.scale.setScalar(this.scale); this.drive(1 / 60); X.init?.(this); return this; }
   put(x, z, ry) { this.x = this.px = x; this.z = this.pz = z; this.y = this.py = G.area.h(x, z); this.ry = this.pry = ry ?? this.ry; this.lx = x; this.lz = z; if (this.rig) this.drive(DT); return this; }
   pw(k) { return this.pow * k * (this.rage ? 1.14 : 1); }
   q(f) { return Math.max(3, Math.round(f / this.sp)); }
@@ -120,7 +120,8 @@ export class Foe {
   to(o = {}, k = 60, d) { for (const n of KEYS) { const s = this.P[n]; s.g = o[n] || 0; s.k = k; s.d = d ?? 1.45 * Math.sqrt(k); } return this; }
   add(o, k = 60, d) { for (const n in o) { const s = this.P[n]; s.g = o[n]; s.k = k; s.d = d ?? 1.45 * Math.sqrt(k); } return this; }
   kick(o) { for (const n in o) this.P[n].v += o[n]; return this; }
-  ball(v) { this.ballK = v; if (!v) { this.spv = 0; } } unball() { if (this.ballK) { this.ballK = 0; this.spv = 0; } this.hot = null; }
+  /* 껍데기에 숨거나 나오기. 옆으로 돌던 몬스터는 나올 때 바라보던 쪽을 그대로 앞으로 삼는다 */
+  ball(v) { this.ballK = v; if (v) return; this.spv = 0; if (this.X.yaw && this.spin) { this.ry = wrap(this.ry + this.spin); this.pry = this.lr = this.ry; } this.spin = 0; } unball() { if (this.ballK) this.ball(0); this.hot = null; }
   get balled() { return this.p.ball > .5; }
   /* t 쪽으로 몸을 돌린다. 남은 각도를 돌려준다 */
   face(t, k = 1) { const a = typeof t === 'number' ? t : dirTo(this, t), v = this.X.turn * k * this.sp * DT, d = angDiff(this.ry, a); this.ry = wrap(this.ry + clamp(d * .14, -v, v)); return Math.abs(d); }
@@ -152,11 +153,13 @@ export class Foe {
   at(n, x, y, z, out = V()) { const r = this.rig, i = r.ix[n]; return out.set(x, y, z).sub(this.b.rest[n]).multiplyScalar(r.sm[i]).applyQuaternion(r.qm[i]).add(r.pm[i]).applyMatrix4(this.b.root.matrix); }
   /* 자세를 계산하고 맞는 자리를 세계로 옮긴다 */
   drive(dt) {
-    const F = G.area, P = this.P, p = this.p; for (const n in P) p[n] = P[n].step(dt); this.life += dt; const X = this.X, L = X.sl || 2.2, gy = F.h(this.x, this.z), s = this.up > .3 || X.fly ? [0, 0] : F.slope(this.x, this.z, this.ry, L, L * .7); const k = ease(8, dt); this.sl[0] += (s[0] - this.sl[0]) * k; this.sl[1] += (s[1] - this.sl[1]) * k; this.y = this.y === undefined || Math.abs(gy - this.y) > 3 ? gy : this.y + (gy - this.y) * ease(12, dt);
+    const F = G.area, P = this.P, p = this.p; for (const n in P) p[n] = P[n].step(dt); this.life += dt; const X = this.X, L = X.sl || 2.2, gy = F.h(this.x, this.z), s = this.up > .3 || X.fly || X.flat ? [0, 0] : F.slope(this.x, this.z, this.ry, L, L * .7); const k = ease(8, dt); this.sl[0] += (s[0] - this.sl[0]) * k; this.sl[1] += (s[1] - this.sl[1]) * k; this.y = this.y === undefined || Math.abs(gy - this.y) > 3 ? gy : this.y + (gy - this.y) * ease(12, dt);
     const R = this.b.root; R.position.set(this.x, this.y + this.up, this.z); te.set(-this.sl[0], this.ry, this.sl[1]); R.quaternion.setFromEuler(te); R.updateMatrix(); this.g = (x, z) => { tv.set(x, 0, z).applyMatrix4(R.matrix); return (F.h(tv.x, tv.z) - tv.y) / this.scale; };
     const r = this.rig; r.clear(); DRIVE[this.kind](this, r, p, dt); r.solve();
     let j = 0; this.hits.length = 0; for (const h of this.hd) { const o = this.all[j++], i = h.i, sm = r.sm[i]; if (h.id === 'tail' && this.sev || h.r * sm < .16) continue; tv.copy(h.o).multiplyScalar(sm).applyQuaternion(r.qm[i]).add(r.pm[i]).applyMatrix4(R.matrix); o.x = tv.x; o.y = tv.y; o.z = tv.z; o.r = h.r * sm * this.scale; this.hits.push(o); }
-    this.dd.forEach((d, i) => { const o = this.discs[i]; tv.copy(r.pm[d.i]).applyMatrix4(R.matrix); o.x = tv.x; o.z = tv.z; o.r = d.r * r.sm[d.i] * this.scale; o.y0 = tv.y + d.up; });
+    this.dd.forEach((d, i) => { const o = this.discs[i]; if (d.o) tv.copy(d.o).multiplyScalar(r.sm[d.i]).applyQuaternion(r.qm[d.i]).add(r.pm[d.i]).applyMatrix4(R.matrix); else tv.copy(r.pm[d.i]).applyMatrix4(R.matrix); o.x = tv.x; o.z = tv.z; o.r = d.r * r.sm[d.i] * this.scale; o.y0 = tv.y + d.up; });
+    /* 동그랗게 말리면 공 하나로 친다 */
+    if (this.orb && p.ball > .5) { const b = this.orb, o = b.o ||= { id: b.id, x: 0, y: 0, z: 0, r: 0 }; tv.copy(b.p).applyMatrix4(R.matrix); o.x = tv.x; o.y = tv.y; o.z = tv.z; o.r = b.r * this.scale; this.hits.length = 0; this.hits.push(o); this.discs.forEach((q, i) => { q.x = tv.x; q.z = tv.z; q.r = i ? 0 : b.d * this.scale; q.y0 = tv.y - 1.2; }); }
   }
   hz(id, k) { const P = MON[this.kind].parts[id]; return (this.brk[id] && P.hzb ? P.hzb : P.hz)[k] / 100; }
   /* 카메라가 바라볼 곳 */
@@ -166,7 +169,7 @@ export class Foe {
     const dx = this.x - (this.lx ?? this.x), dz = this.z - (this.lz ?? this.z), jump = Math.hypot(dx, dz) > 2; this.vx += ((jump ? 0 : dx * 60) - this.vx) * .25; this.vz += ((jump ? 0 : dz * 60) - this.vz) * .25; this.vr += (angDiff(this.lr ?? this.ry, this.ry) * 60 - this.vr) * .25; this.lx = this.x; this.lz = this.z; this.lr = this.ry; this.fw = this.vx * Math.sin(this.ry) + this.vz * Math.cos(this.ry); this.walk += (Math.abs(this.fw) + Math.abs(this.vr) * 1.1) * DT;
     this.t++; if (this.st === 'dead') { if (this.cap) this.dk++; else this.fall(); } if (this.flash > 0) this.flash--; const st = this.st, rd = st === 'down' && this.ridden(), lie = st === 'dead' && !this.cap && this.dk >= FALL[0]; this.rid = rd;
     /* 상태에 따라 저절로 정해지는 자세 */
-    const on = (n, v, k = 40) => { const s = this.P[n]; s.g = v; s.k = k; s.d = 1.7 * Math.sqrt(k); }; on('flop', st === 'down' && !rd ? 1 : 0, 70); on('sit', st === 'sleep' || this.cap ? 1 : 0, 14); on('limp', st === 'travel' && this.limp ? 1 : 0, 30); on('weary', this.tired > 0 && st === 'fight' && !this.act ? 1 : 0, 20); on('daze', st === 'dizzy' || st === 'stun' ? 1 : 0, 40); on('bind', st === 'trap' ? 1 : 0, 50); on('shock', st === 'zap' ? 1 : 0, 90); on('buck', rd ? 1 : 0, 50); on('dead', lie ? 1 : 0, 26); on('cry', st === 'dead' && !this.cap && !this.low && this.dk < FALL[0] ? 1 : 0, 60); on('ball', this.ballK, 70); on('blind', st === 'blind' ? 1 : 0, 50);
+    const on = (n, v, k = 40) => { const s = this.P[n]; s.g = v; s.k = k; s.d = 1.7 * Math.sqrt(k); }; on('flop', st === 'down' && !rd || lie && this.low ? 1 : 0, 70); on('sit', st === 'sleep' || this.cap ? 1 : 0, 14); on('limp', st === 'travel' && this.limp ? 1 : 0, 30); on('weary', this.tired > 0 && st === 'fight' && !this.act ? 1 : 0, 20); on('daze', st === 'dizzy' || st === 'stun' ? 1 : 0, 40); on('bind', st === 'trap' ? 1 : 0, 50); on('shock', st === 'zap' ? 1 : 0, 90); on('buck', rd ? 1 : 0, 50); on('dead', lie ? 1 : 0, 26); on('cry', st === 'dead' && !this.cap && !this.low && this.dk < FALL[0] ? 1 : 0, 60); on('ball', this.ballK, 70); on('blind', st === 'blind' ? 1 : 0, 50);
     this.spin += this.spv; const shut = st === 'sleep' || st === 'dead' && (this.cap || this.dk > FALL[0]) || st === 'zap' || st === 'blind' ? 1 : this.tired > 0 || this.limp ? .42 : this.rage > 0 ? .12 : 0; if (--this.bk < -7 || this.bk === undefined) this.bk = rnd(90, 320) | 0; this.eye += (Math.max(shut, this.bk < 0 ? 1 : 0) - this.eye) * (this.bk < 0 ? .5 : .2);
     this.drive(DT); FX.beastTick(this); const h = G.me; if (!h) return;
     /* 닿으면 아픈 부위: 사냥꾼 몸(세로로 긴 알약)과 견준다 */
@@ -179,7 +182,7 @@ export class Foe {
   }
   think() {
     if (this.st === 'dead') return; if (this.rage > 0 && --this.rage === 0) { this.tired = 900; cast('M', 'tired', this.kind); } if (this.tired > 0) this.tired--; if (this.pois > 0) { this.pois--; if (this.pois % 30 === 0) this.bleed(this.max * .0021); if (this.st === 'dead') return; } this.sp = (this.rage ? 1.2 : this.tired ? .84 : 1) * (this.hard ? 1.1 : 1); const D = MON[this.kind], spd = D.spd * this.X.pace;
-    if (this.up > 0 && !this.act && !this.X.fly) { this.fz = (this.fz || 0) + .011; this.up = Math.max(0, this.up - .05 - this.fz); } else this.fz = 0; if (this.hy0 !== undefined) this.look(this.tgt);
+    const LIE = ['down', 'stun', 'trap', 'zap', 'sleep', 'dizzy', 'blind'].includes(this.st); if (this.act) this.fz = 0; else if (this.X.fly && !LIE) { this.fz = 0; this.up += (this.X.fly - this.up) * .045; } else if (this.up > 0) { this.fz = (this.fz || 0) + .011; this.up = Math.max(0, this.up - .05 - this.fz); } else this.fz = 0; if (this.hy0 !== undefined) this.look(this.tgt);
     if (['flinch', 'down', 'stun', 'trap', 'zap', 'sleep', 'dizzy', 'blind'].includes(this.st)) { if (this.st === 'sleep' && this.nest && this.t % 60 === 0) this.hp = Math.min(this.max * .3, this.hp + this.max * .004); if (this.st === 'stun' && this.t % 70 === 0) cast('F', 'stun', this.x, this.z, 0, this.uid); if (--this.sT <= 0) { this.st = 'fight'; this.to(); this.nest = 0; this.cool = 16; this.lull = 0; } return; }
     const near1 = this.foes().map(p => [gdist(this, p), p]).sort((a, b) => a[0] - b[0])[0];
     if (this.st === 'calm') {
@@ -208,6 +211,8 @@ export class Foe {
     const F = G.area, now = F.roomAt(this.x, this.z), c = F.rooms.map((_, i) => i).filter(i => i !== now && i !== 0 && i !== F.def.nest); this.goal = to ?? pick(c); if (this.goal === undefined || F.rooms.length < 3 || this.goal === now) { if (limp) { this.nest = 1; this.st = 'sleep'; this.sT = 3600; } this.stay = 5000; return; }
     this.way = this.kind === 'owl' && !limp ? F.route(now, this.goal) : [F.rooms[this.goal]]; this.wpT = 0; this.end = false; this.limp = limp; this.st = 'travel'; this.act = null; this.hot = null; this.to(); cast('M', limp ? 'limp' : 'move', this.kind);
   }
+  /* 맞았을 때의 반짝임, 모습을 감출 때의 흩어짐 */
+  tint() { const h = this.b.hit.value, f = this.fade ?? 1; if (f < 1) h.set(.55, .78, 1, f - 1); else h.set(1, .35, .2, this.flash / 4); }
   bleed(d) { this.hp -= d; if (G.q && G.q.def.type === 'capture') this.hp = Math.max(this.hp, this.max * .04); if (this.hp <= 0) this.die(); }
 }
 /* 방장 쪽에서 실제로 체력을 깎는다 */

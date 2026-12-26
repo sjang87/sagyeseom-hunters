@@ -122,7 +122,7 @@ function lockOn() { const c = G.cam; if (c.lock) { c.lock = null; SND.play('ui')
 const PUSH = Array.from({ length: 6 }, () => [0, 0, 0, 0]);
 export function render(dt, al = 1) {
   const g = W.g, h = G.me, ts = W.ts; G.al = al; W.t += dt * ts; U.uTime.value = W.t; if (G.land && W.world.id) {
-    h?.lag?.mix(al); for (const p of G.pals.values()) { p.lag?.mix(al); if (p.body) p.body.root.visible = p.map === h.map; } for (const m of G.mons) { if (!m.lag) continue; m.lag.mix(al); m.b.blink(m.eye); m.b.hit.value.w = m.flash / 4; m.b.root.visible = (m.fade ?? 1) > .06; }
+    h?.lag?.mix(al); for (const p of G.pals.values()) { p.lag?.mix(al); if (p.body) p.body.root.visible = p.map === h.map; } for (const m of G.mons) { if (!m.lag) continue; m.lag.mix(al); m.b.blink(m.eye); m.tint(); }
     G.cam.update(dt, al); let i = 0; const P = U.uPush.value, add = (x, z, r, s) => { if (i < P.length) P[i++].set(x, z, r, s); }; if (h) add(h.x, h.z, .75, .85); for (const m of G.mons) if (m.up < 1) for (const d of m.discs.slice(0, 3)) add(d.x, d.z, d.r * 1.5, 1); if (G.bean) add(G.bean.x, G.bean.z, .5, .7); while (i < P.length) P[i++].set(0, 0, 0, 0);
     propFrame(dt * ts); UI.town(dt * ts); UI.critters(dt * ts, al); fxFrame(dt, ts); W.world.update(g.cam);
   } g.render(W.t); void PUSH;

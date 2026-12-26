@@ -71,6 +71,12 @@ float ray=n3(vec3(cos(an)*9.,sin(an)*9.,r*2.2))*.6+n3(vec3(cos(an)*26.,sin(an)*2
 float ve=pow(n3(n*vec3(7.,16.,7.)+3.),4.)*.8;vec3 sc=uSc*(.8+.35*n3(n*11.));sc=mix(sc,sc*vec3(.75,.35,.28),ve);sc*=mix(.45,1.,smoothstep(1.,1.35,r));diffuseColor.rgb=mix(ir,sc,step(0.,-(cs-.25))+smoothstep(.98,1.05,r)*step(0.,cs-.25));${o.lidAO ? 'diffuseColor.rgb*=mix(.30,1.,smoothstep(.62,.12,vE.y))*mix(.55,1.,smoothstep(.95,.55,abs(vE.x)));' : ''}}`,
     fEnd: `gl_FragColor.rgb+=diffuseColor.rgb*uEg*(1.-eyP);gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.2;` });
 }
+/* 눈꺼풀: 얼굴 살갗에서 이어지는 결 (0 매끈한 주름, 1 비늘, 2 잔털, 3 잔깃털). 테두리는 속눈썹처럼 짙다 */
+const LID = ['k=n3(vec3(an*3.,h*26.,1.))*.6+n3(p*22.)*.4;e=smoothstep(.55,.8,sin(h*46.+n3(p*6.)*5.)*.5+.5)*.30;', 'vec2 q=vec2(an*7.,h*10.);q.x+=floor(q.y)*.5;vec2 f=abs(fract(q)-.5);k=h3(vec3(floor(q),3.))*.7+n3(p*30.)*.3;e=smoothstep(.32,.5,max(f.x,f.y))*.7;', 'k=n3(vec3(an*44.,h*7.,2.))*.7+n3(p*9.)*.3;e=.3*(1.-k);', 'vec2 q=vec2(an*11.,h*9.);q.x+=floor(q.y)*.5;vec2 f=fract(q);float u=abs(f.x-.5)*2.;k=h3(vec3(floor(q),5.))*.45+.55*n3(vec3(an*80.,h*18.,1.));e=smoothstep(.6,1.05,1.-f.y+u*u*.45)*.62;'];
+export function lidMat(a, b, kind = 0, rough = .6, hit) {
+  return std({ roughness: rough }, { key: 'lid' + kind, uni: { uL1: v(C3(a)), uL2: v(C3(b)), uHit: hit || v(new THREE.Vector4()) }, vPars: 'varying vec3 vL;', vEnd: 'vL=position;', fPars: `varying vec3 vL;uniform vec3 uL1,uL2;uniform vec4 uHit;${MICRO}`,
+    fMap: `{vec3 p=normalize(vL);float an=atan(p.x,p.z),h=asin(clamp(p.y,-1.,1.)),k=0.,e=0.;${LID[kind]}diffuseColor.rgb=mix(uL1,uL2,k)*(1.-e)*mix(.22,1.,smoothstep(.0,.15,h));}`, fEnd: 'gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;' });
+}
 /* 멈춤결정: 안에서 보랏빛이 새어 나오는 수정 */
 export function cryMat(o = {}) {
   return std({ roughness: .12, metalness: 0, flatShading: true }, { key: 'cry' + (o.key || ''), uni: { uCr: v(C3(o.c || [.42, .12, .95])), uCg: v(o.glow ?? 1.6), uHit: o.hit || v(new THREE.Vector4()) }, vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;',

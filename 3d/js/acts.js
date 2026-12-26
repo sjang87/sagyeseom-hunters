@@ -34,3 +34,4 @@ export const BRAIN = {
   snail: (m, t, d, back) => back && d < 6.4 ? [[snTail, 5], [snRoll, 1], [snBloom, 1]] : d < 6 ? [[snButt, 6], [snBloom, 2.4], [snRoll, 1.4], [snSpin, m.rage ? 2.5 : .6]] : d < 16 ? [[snRoll, 4], [snSpit, 3.6], [snWalk, 2.6], [snSpin, m.rage ? 2 : 0]] : [[snRoll, 5], [snWalk, 3], [snSpit, 1]],
 };
 export const MOVESET = { snail: { snButt, snTail, snSpit, snBloom, snRoll, snSpin } };
+export { aim, turnFace, hot, cool, at, lunge, leap, openUp, fast, tuck, cast, open };
