@@ -1,0 +1,182 @@
+"""사냥터 땅 만들기: 방과 길 배치 -> 높이 -> 침식 -> 물 -> 나무와 바위 자리 -> 햇빛과 그늘 지도. 결과는 assets/f_이름/ 에 저장."""
+import sys, os, math, time, json, gzip, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from numba import njit, prange
+from nz import *
+N, CELL = 641, .6; SIZE = (N - 1) * CELL; X0 = -SIZE / 2
+S = .2
+F = {
+ 'spring': dict(seed=11, W=1480, H=1100, rooms=[['캠프',190,890,95,2.2],['꽃길 들판',480,800,150,3.4],['버찌 언덕',900,880,150,8.6],['이끼 샘터',520,420,165,1.2],['큰나무 그늘',990,470,175,6.2],['달팽이 쉼터',1290,700,115,11.5]],
+    links=[[0,1],[1,2],[1,3],[2,4],[3,4],[4,5],[2,5]], rise=(7, 24), cliff=.35, pond=(430, 330, 15.5, -.35), tree=[('cherry', .72), ('cherry2', .28)], tsp=6.2, rock=('mossy',), nrock=62, big=(990, 400, 'elder'), sun=(36, 118), edge=0),
+}
+@njit(fastmath=True, cache=True)
+def seg(px, pz, ax, az, bx, bz):
+    dx, dz = bx - ax, bz - az; t = clp(((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz), 0., 1.)
+    return math.hypot(px - ax - dx * t, pz - az - dz * t), t
+
+@njit(parallel=True, fastmath=True, cache=True)
+def shape(N, cell, x0, R, L, seed, rise0, rise1, cliff, edge):
+    H = np.zeros((N, N), np.float32); D = np.zeros((N, N), np.float32); P = np.zeros((N, N), np.float32)
+    for j in prange(N):
+        for i in range(N):
+            x = x0 + i * cell; z = x0 + j * cell
+            wx = x + 7 * fbm(x * .021, .3, z * .021, 3, seed + 1); wz = z + 7 * fbm(x * .021, 5.3, z * .021, 3, seed + 2)
+            d = 1e9; sw = 0.; sh = 0.; pd = 1e9
+            for a in range(R.shape[0]):
+                q = math.hypot(wx - R[a, 0], wz - R[a, 1]) - R[a, 2]; k = 9.; e = clp(.5 + .5 * (d - q) / k, 0., 1.); d = d * (1 - e) + q * e - k * e * (1 - e) if d < 1e8 else q
+                w = 1 / (max(q + R[a, 2] * .55, 0.) + 3.) ** 3; sw += w; sh += w * R[a, 3]
+            for b in range(L.shape[0]):
+                a0, a1 = L[b, 0], L[b, 1]; q, t = seg(wx, wz, R[a0, 0], R[a0, 1], R[a1, 0], R[a1, 1]); pd = min(pd, q)
+                q2 = q - 8.5; k = 9.; e = clp(.5 + .5 * (d - q2) / k, 0., 1.); d = d * (1 - e) + q2 * e - k * e * (1 - e)
+                w = .8 / (max(q - 4., 0.) + 3.) ** 3; t = t * t * (3 - 2 * t); sw += w; sh += w * (R[a0, 3] * (1 - t) + R[a1, 3] * t)
+            d += 2.6 * fbm(x * .06, 1.3, z * .06, 3, seed + 3) + .8 * gn(x * .22, 4.3, z * .22, seed + 4)
+            h = sh / sw; h += .9 * fbm(x * .035, 2.3, z * .035, 3, seed + 5) + .16 * fbm(x * .23, 3.3, z * .23, 2, seed + 6)
+            o = max(0., d); n = fbm(x * .017, 6.1, z * .017, 4, seed + 7); rg = ridge(x * .022, 8.8, z * .022, 5, seed + 8)
+            am = rise0 + (rise1 - rise0) * clp(.45 + n * 1.5 + rg * .25, 0., 1.)
+            up = am * sst(0., 34., o) * (.55 + .8 * rg) + o * .06
+            c = sst(.02, .25, fbm(x * .03, 7.7, z * .03, 3, seed + 9) + cliff - .3); st = 4.6; q = up / st; f = q - math.floor(q); cl = (math.floor(q) + sst(.30, .62, f)) * st
+            up = mix(up, cl, c * .8 * sst(1., 6., o))
+            H[j, i] = h + up; D[j, i] = d; P[j, i] = pd
+    return H, D, P
+
+@njit(fastmath=True, cache=True)
+def erode(H, D, n, seed, amt):
+    N = H.shape[0]; np.random.seed(seed)
+    for k in range(n):
+        x = np.random.random() * (N - 3) + 1; z = np.random.random() * (N - 3) + 1; dx = dz = 0.; sp = 1.; w = 1.; sd = 0.
+        for t in range(46):
+            i, j = int(x), int(z); u, v = x - i, z - j
+            if i < 1 or j < 1 or i > N - 3 or j > N - 3: break
+            a, b, c, d = H[j, i], H[j, i + 1], H[j + 1, i], H[j + 1, i + 1]; gx = (b - a) * (1 - v) + (d - c) * v; gz = (c - a) * (1 - u) + (d - b) * u; h = a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v
+            dx = dx * .35 - gx * .65; dz = dz * .35 - gz * .65; l = math.hypot(dx, dz)
+            if l < 1e-5: break
+            dx /= l; dz /= l; x += dx; z += dz; i2, j2 = int(x), int(z)
+            if i2 < 1 or j2 < 1 or i2 > N - 3 or j2 > N - 3: break
+            u2, v2 = x - i2, z - j2; h2 = H[j2, i2] * (1 - u2) * (1 - v2) + H[j2, i2 + 1] * u2 * (1 - v2) + H[j2 + 1, i2] * (1 - u2) * v2 + H[j2 + 1, i2 + 1] * u2 * v2; dh = h2 - h
+            cap = max(-dh, .008) * sp * w * 5.; soft = amt * (.15 + .85 * sst(-3., 8., D[j, i]))
+            if sd > cap or dh > 0:
+                q = min(dh, sd) if dh > 0 else (sd - cap) * .3
+                sd -= q; H[j, i] += q * (1 - u) * (1 - v); H[j, i + 1] += q * u * (1 - v); H[j + 1, i] += q * (1 - u) * v; H[j + 1, i + 1] += q * u * v
+            else:
+                q = min((cap - sd) * .3, -dh) * soft; sd += q
+                for jj in range(-1, 3):
+                    for ii in range(-1, 3): 
+                        e = max(0., 1.6 - math.hypot(ii - u, jj - v)); H[clp(j + jj, 0, N - 1), clp(i + ii, 0, N - 1)] -= q * e * .19
+            sp = math.sqrt(max(0., sp * sp - dh * 3.)); w *= .97
+
+@njit(fastmath=True, cache=True)
+def bil(A, x, z):
+    N = A.shape[0]; x = clp(x, 0., N - 1.001); z = clp(z, 0., N - 1.001); i, j = int(x), int(z); u, v = x - i, z - j
+    return (A[j, i] * (1 - u) + A[j, i + 1] * u) * (1 - v) + (A[j + 1, i] * (1 - u) + A[j + 1, i + 1] * u) * v
+
+@njit(parallel=True, fastmath=True, cache=True)
+def light(H, cell, x0, M, T, sun, rays, water):
+    """T: 나무 [x,z,밑,위,반지름,빽빽함]. 땅 높이에서 해가 보이는 정도와 하늘 트임."""
+    N = H.shape[0]; out = np.zeros((M, M, 2), np.float32); size = cell * (N - 1); G = 48; gs = size / G
+    cnt = np.zeros((G, G), np.int32); lst = np.zeros((G, G, 48), np.int32)
+    for t in range(T.shape[0]):
+        r = T[t, 4]
+        for b in range(int(clp((T[t, 1] - r - x0) / gs, 0, G - 1)), int(clp((T[t, 1] + r - x0) / gs, 0, G - 1)) + 1):
+            for a in range(int(clp((T[t, 0] - r - x0) / gs, 0, G - 1)), int(clp((T[t, 0] + r - x0) / gs, 0, G - 1)) + 1):
+                if cnt[b, a] < 48: lst[b, a, cnt[b, a]] = t; cnt[b, a] += 1
+    for j in prange(M):
+        for i in range(M):
+            px = x0 + (i + .5) / M * size; pz = x0 + (j + .5) / M * size; py = max(bil(H, (px - x0) / cell, (pz - x0) / cell), water) + .25
+            sv = 0.; wv = 0.; sn = 0.
+            for r in range(rays.shape[0] + 5):
+                if r < 5: dx = sun[0] + (h01(i, j, r, 1) - .5) * .035; dy = sun[1] + (h01(i, j, r, 2) - .5) * .035; dz = sun[2] + (h01(i, j, r, 3) - .5) * .035
+                else: dx, dy, dz = rays[r - 5]
+                tr = 1.; t = .6; hz = math.hypot(dx, dz)
+                for n in range(34):
+                    x = px + dx * t; y = py + dy * t; z = pz + dz * t
+                    if y > 90: break
+                    gd = bil(H, (x - x0) / cell, (z - x0) / cell) - y
+                    if gd > 0: tr *= max(0., 1 - gd * 1.2)
+                    if tr < .02: break
+                    st = max(.9, t * .16); a = int((x - x0) / gs); b = int((z - x0) / gs)
+                    if 0 <= a < G and 0 <= b < G:
+                        for c in range(cnt[b, a]):
+                            q = lst[b, a, c]; cy = (T[q, 2] + T[q, 3]) * .5; ry = (T[q, 3] - T[q, 2]) * .5
+                            e = ((x - T[q, 0]) / T[q, 4]) ** 2 + ((z - T[q, 1]) / T[q, 4]) ** 2 + ((y - cy) / ry) ** 2
+                            if e < 1: tr *= math.exp(-T[q, 5] * st * (1 - e) * (.55 + 1.1 * h01(int(x * 1.6), int(y * 1.6), int(z * 1.6), 7)))
+                    t += st
+                if r < 5: sv += tr / 5
+                else: wv += tr * dy; sn += dy
+            out[j, i, 0] = sv; out[j, i, 1] = wv / sn
+    return out
+
+def main(k, assets):
+    t0 = time.time(); f = F[k]; rng = np.random.default_rng(f['seed']); s = f['seed'] * 100
+    wx = lambda x: (x - f['W'] / 2) * S
+    wz = lambda y: (y - f['H'] / 2) * S
+    R = np.array([[wx(r[1]), wz(r[2]), r[3] * S, r[4]] for r in f['rooms']], float); L = np.array(f['links'], np.int64)
+    H, D, P = shape(N, CELL, X0, R, L, s, *f['rise'], f['cliff'], f['edge']); erode(H, D, 260000, s, .9)
+    from scipy.ndimage import gaussian_filter as gf
+    H = np.where(D < 1, gf(H, 1.6), H).astype(np.float32)
+    ii = np.arange(N) * CELL + X0; XX, ZZ = np.meshgrid(ii, ii); water = -99.
+    fb = np.vectorize(lambda x, z, q, o, sd: fbm(x * q, .7, z * q, o, sd), otypes=[np.float32])
+    n1 = fb(XX[::2, ::2], ZZ[::2, ::2], .05, 4, s + 50); n1 = np.kron(n1, np.ones((2, 2), np.float32))[:N, :N]; n1 = gf(n1, 1); n2 = fb(XX, ZZ, .16, 3, s + 51)
+    wet = np.zeros((N, N), np.float32)
+    if f.get('pond'):
+        px, pz, pr, wl = f['pond']; px, pz = wx(px), wz(pz); q = np.hypot((XX - px) * .82, ZZ - pz) + n1 * 9 + n2 * 1.6; e = np.clip((pr - q) / 6.5, -1.2, 1); lv = wl + R[3, 3]
+        bank = np.clip((pr + 7 - q) / 7, 0, 1); bank = bank * bank * (3 - 2 * bank); H = H * (1 - bank) + bank * (lv + .32 - np.clip(e, -.25, 1) * 2.1 + n2 * .1); water = lv; wet = np.clip((pr + 2.6 - q) / 3.2, 0, 1)
+    gy, gx = np.gradient(H, CELL); slope = np.hypot(gx, gy)
+    # 자리 잡기
+    hq = lambda x, z: float(bil(H, (x - X0) / CELL, (z - X0) / CELL)); dq = lambda x, z: float(bil(D, (x - X0) / CELL, (z - X0) / CELL)); sq = lambda x, z: float(bil(slope.astype(np.float32), (x - X0) / CELL, (z - X0) / CELL)); wq = lambda x, z: float(bil(wet, (x - X0) / CELL, (z - X0) / CELL))
+    trees = []; grid = {}
+    def near(x, z, r):
+        a, b = int(x // 8), int(z // 8)
+        for i in range(a - 2, a + 3):
+            for j in range(b - 2, b + 3):
+                for q in grid.get((i, j), ()):
+                    if math.hypot(q[0] - x, q[1] - z) < r + q[2]: return True
+        return False
+    def add(x, z, r): grid.setdefault((int(x // 8), int(z // 8)), []).append((x, z, r))
+    if f.get('big'): bx, bz, bn = f['big']; bx, bz = wx(bx), wz(bz); trees.append([bn, bx, hq(bx, bz) - .3, bz, 1., .7]); add(bx, bz, 8)
+    names = [t[0] for t in f['tree']]; pr = np.array([t[1] for t in f['tree']]); sp = f['tsp']; tries = 26000
+    for a in range(tries):
+        x, z = (rng.random(2) - .5) * (SIZE - 14); d = dq(x, z)
+        if d < -3.2 or wq(x, z) > .02 or sq(x, z) > 1.25: continue
+        if d < 1.2 and rng.random() > .10: continue
+        r = sp * (.42 + .16 * rng.random()) * (1.45 if d < 1.2 else 1 + max(0, d - 45) * .006)
+        if near(x, z, r): continue
+        add(x, z, r); sc = .78 + .5 * rng.random(); trees.append([names[int(rng.choice(len(names), p=pr))], x, hq(x, z) - .15, z, sc, rng.random() * 6.283])
+    rocks = []
+    for a in range(9000):
+        if len(rocks) >= f['nrock']: break
+        x, z = (rng.random(2) - .5) * (SIZE - 60); d = dq(x, z)
+        if not (-5 < d < 7) or wq(x, z) > .75: continue
+        if d < -1 and rng.random() > .12: continue
+        sc = .7 + 2.4 * rng.random() ** 2.2
+        if near(x, z, sc * 1.15): continue
+        add(x, z, sc * 1.1); rocks.append([int(rng.integers(0, 6)), x, hq(x, z) - sc * .22, z, sc, rng.random() * 6.283])
+    if f.get('pond'):
+        for a in range(400):
+            an = rng.random() * 6.283; rr = pr_ = f['pond'][2] + rng.normal() * 2.2; x, z = px + math.cos(an) * rr / .82, pz + math.sin(an) * rr; w = wq(x, z)
+            if .15 < w < .95 and not near(x, z, .8): sc = .35 + 1.1 * rng.random() ** 2; add(x, z, sc * .8); rocks.append([int(rng.integers(0, 6)), x, hq(x, z) - sc * .25, z, sc, rng.random() * 6.283])
+    # 채집 자리
+    json.dump({}, open(os.devnull, 'w'))
+    M = 768; el, az = math.radians(f['sun'][0]), math.radians(f['sun'][1]); sun = np.array([math.cos(el) * math.cos(az), math.sin(el), math.cos(el) * math.sin(az)])
+    TS = {'cherry': (2.6, 8.4, 4.6, .30), 'cherry2': (2.2, 6.6, 3.7, .32), 'elder': (7, 25, 15, .16)}
+    T = np.array([[t[1], t[3], t[2] + TS[t[0]][0] * t[4], t[2] + TS[t[0]][1] * t[4], TS[t[0]][2] * t[4], TS[t[0]][3]] for t in trees])
+    g = (1 + 5 ** .5) / 2; rays = np.array([[math.cos(6.28318 * n / g) * math.sqrt(1 - y * y), y, math.sin(6.28318 * n / g) * math.sqrt(1 - y * y)] for n in range(22) for y in [((n + .5) / 22) ** .6 * .94 + .05]])
+    lm = light(H, CELL, X0, M, T, sun, rays, water); lm = gf(lm, (.8, .8, 0))
+    from PIL import Image
+    up = lambda A: np.array(Image.fromarray(A.astype(np.float32)).resize((M, M), Image.BICUBIC))
+    un1, un2, uP, uD, uS, uW = up(n1), up(n2), up(P), up(D), up(slope), up(wet)
+    path = np.clip(1.25 - (uP + un1 * 5.5 + un2 * 2.2 - .2) / 1.9, 0, 1) * (uD < 4); camp = np.hypot(up(XX) - R[0, 0], up(ZZ) - R[0, 1]); path = np.maximum(path, np.clip((9 - camp + un2 * 4) / 3, 0, 1)); path = np.maximum(path, np.clip(uW * 1.4 - .1, 0, 1) * .9)
+    moss = np.clip(.5 + un1 * 2.4 - (lm[..., 1] - .45) * 1.4, 0, 1)
+    grass = np.clip(1.15 + un1 * 1.9 + un2 * .7, .12, 1) * (1 - np.clip(path * 1.25, 0, 1)) * np.clip((1.05 - uS) / .35, 0, 1) * (1 - np.clip(uW * 1.5, 0, 1)) * np.clip(.35 + lm[..., 1] * 1.1, 0, 1)
+    out = f'{assets}/f_{k}'; os.makedirs(out, exist_ok=True); q8 = lambda *c: (np.clip(np.stack(c, -1), 0, 1) * 255 + .5).astype(np.uint8)
+    Image.fromarray(q8(lm[..., 0], lm[..., 1], uW)).save(out + '/land.webp', quality=92, method=6); Image.fromarray(q8(path, moss, grass)).save(out + '/mask.webp', quality=92, method=6)
+    lo, hi = float(H.min()), float(H.max()); hh = ((H - lo) / (hi - lo) * 65535 + .5).astype(np.uint16); dd = np.clip((D + 32) * 2, 0, 255).astype(np.uint8)[::2, ::2]
+    dl = hh.astype(np.int32); dl = np.diff(dl, axis=1, prepend=0).astype(np.int16)
+    open(out + '/h.bin', 'wb').write(gzip.compress(dl.tobytes() + dd.tobytes(), 9))
+    json.dump(dict(n=N, cell=CELL, lo=lo, hi=hi, nd=dd.shape[0], water=None if water < -50 else round(water, 3), sun=[round(float(v), 4) for v in sun], rooms=[dict(n=r[0], x=round(R[i, 0], 2), z=round(R[i, 1], 2), r=round(R[i, 2], 2), y=round(hq(R[i, 0], R[i, 1]), 2)) for i, r in enumerate(f['rooms'])], links=f['links'],
+        trees=[[t[0]] + [round(float(v), 2) for v in t[1:]] for t in trees], rocks=[[r[0]] + [round(float(v), 2) for v in r[1:]] for r in rocks]), open(out + '/field.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    # 미리보기
+    n = np.dstack([-gx, np.ones_like(H), -gy]); n /= np.linalg.norm(n, axis=2, keepdims=True); sh = np.clip((n * sun).sum(2), 0, 1); al = np.dstack([.16 + .1 * n1, .26 + .1 * n1, .09 + 0 * n1]); rk = np.clip((slope - .75) / .3, 0, 1)[..., None]; al = al * (1 - rk) + np.array([.33, .31, .28]) * rk
+    pm = np.array(Image.fromarray((path * 255).astype(np.uint8)).resize((N, N)))[..., None] / 255.; al = al * (1 - pm) + np.array([.42, .32, .22]) * pm; al = np.where((H < water)[..., None], np.array([.05, .2, .25]), al); lu = np.array(Image.fromarray((lm[..., 0] * 255).astype(np.uint8)).resize((N, N)))[..., None] / 255.; sk = np.array(Image.fromarray((lm[..., 1] * 255).astype(np.uint8)).resize((N, N)))[..., None] / 255.
+    im = al * (sh[..., None] * lu * 1.6 + sk * .7); Image.fromarray((np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(sys.argv[3] if len(sys.argv) > 3 else out + '/prev.png')
+    print(k, 'h', round(lo, 1), round(hi, 1), 'trees', len(trees), 'rocks', len(rocks), 'water', water, {n: os.path.getsize(f'{out}/{n}') // 1024 for n in os.listdir(out)}, round(time.time() - t0, 1), 's')
+if __name__ == '__main__': main(sys.argv[1], sys.argv[2])

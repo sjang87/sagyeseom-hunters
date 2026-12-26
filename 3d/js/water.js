@@ -1,0 +1,22 @@
+/* 물: 바닥이 휘어 비치고(굴절), 둘레 풍경이 비치고(반사), 얕은 곳은 맑고 깊은 곳은 짙다 */
+import * as THREE from '../lib/three.module.js';
+import { U, NOISE } from './mat.js'; import { V2, V2G } from './gfx.js'; import * as L from './load.js';
+export async function water(g, land, sky, o = {}) {
+  const tn = await L.tex('tree/water_n.jpg', { rep: 1, aniso: 8 }), n = o.seg || 1, S = o.size || land.size, ge = new THREE.PlaneGeometry(S, S, n, n); ge.rotateX(-Math.PI / 2);
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: true, toneMapped: false, uniforms: { ...U, ...V2, tN: { value: tn }, tS: sky.u.tS, uM: sky.u.uM, uGain: sky.u.uGain, uAbs: { value: new THREE.Vector3(...(o.abs || [.62, .22, .24])) }, uSca: { value: new THREE.Color(...(o.sca || [.012, .055, .045])) }, uWv: { value: new THREE.Vector4(o.wave ?? .25, o.scale ?? .22, o.speed ?? .03, o.swell || 0) }, uFoam: { value: o.foam || 0 }, uRing: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, -99, 0)) } },
+    vertexShader: `varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    fragmentShader: `${V2G}uniform sampler2D tN,tS,uHgt,uLand;uniform mat4 uVP;uniform vec3 uAbs,uSca,uSunDir,uSunCol,uFogCol,uFogSun;uniform vec4 uWv,uRect,uFogP,uRing[8];uniform float uM,uGain,uTime,uFoam;varying vec3 vW;${NOISE}
+vec3 pano(vec3 d){float el=degrees(asin(clamp(d.y,-1.,1.)));float v=pow(clamp((el+4.)/94.,0.,1.),1./1.5);float u=atan(d.z,d.x)/6.2831853;vec3 c=textureGrad(tS,vec2(fract(u+1.),1.-v),vec2(0.),vec2(0.)).rgb;return c*c*uM*uGain;}
+vec3 fog(vec3 c,vec3 p){vec3 V=p-cameraPosition;float d=length(V);V/=d;float dd=max(0.,d-uFogP.w),k=uFogP.y,vy=V.y;float a=abs(vy*k)<1e-4?dd:(1.-exp(-dd*vy*k))/(vy*k);float f=1.-exp(-uFogP.x*exp(-(cameraPosition.y-uFogP.z)*k)*max(0.,a));float m=max(dot(V,uSunDir),0.);return mix(c,mix(uFogCol,uFogSun,pow(m,6.)*.75+pow(m,48.)*.25),clamp(f,0.,1.));}
+void main(){vec2 uv=gl_FragCoord.xy/uRes;vec3 V=vW-cameraPosition;float D=length(V);V/=D;float t=uTime;vec2 p=vW.xz*uWv.y;vec3 a=texture2D(tN,p+t*uWv.z*vec2(1.,.6)).xyz-.5,b=texture2D(tN,p*1.7+t*uWv.z*vec2(-.8,1.1)+.3).xyz-.5,c=texture2D(tN,p*.31+t*uWv.z*vec2(.3,-.35)).xyz-.5;vec2 n=(a.xy+b.xy*.7+c.xy*1.2)*uWv.x*2.;n*=mix(1.,.16,smoothstep(4.,70.,D));
+for(int i=0;i<8;i++){vec2 q=vW.xz-uRing[i].xy;float l=length(q),e=t-uRing[i].z;if(e<4.&&e>0.){float w=l-e*1.5;n+=q/max(l,.1)*sin(w*14.)*exp(-w*w*5.)*uRing[i].w*exp(-e*1.1);}}
+vec3 N=normalize(vec3(n.x,1.,n.y));float dz=1./gl_FragCoord.w;float sz=linZ(texture2D(tDepth,uv).x);if(uSS>.5&&sz<dz-.02)discard;float gh=textureLod(uHgt,(vW.xz-uRect.xy)*uRect.z,0.).r,dp=max(0.,vW.y-gh);
+vec2 ru=uv+n*.12*min(1.,dp)*vec2(uProj.x,uProj.y)/max(1.,D*.35);float s2=linZ(texture2D(tDepth,ru).x);if(s2<dz)ru=uv,s2=sz;vec3 bg=texture2D(tScene,ru).rgb;float th=max(0.,s2-dz)*D/dz;vec3 T=exp(-uAbs*th);float sv=texture2D(uLand,(vW.xz-uRect.xy)*uRect.z).r;vec3 body=uSca*(uSunCol*sv*.9*max(uSunDir.y,.1)+pano(vec3(0.,1.,0.))*2.2);vec3 col=bg*T+body*(1.-T);
+vec3 R=reflect(V,N);R.y=abs(R.y)+.01;R=normalize(R);vec3 rf=pano(R);
+if(uSS>.5){vec3 q=vW;float st=.35+D*.02,hit=0.;vec2 hu;float pz=0.;for(int i=0;i<26;i++){q+=R*st;st*=1.16;vec4 k=uVP*vec4(q,1.);if(k.w<=0.)break;vec2 u=k.xy/k.w*.5+.5;if(u.x<0.||u.x>1.||u.y>1.||u.y<0.)break;float z=linZ(texture2D(tDepth,u).x);if(z<k.w&&k.w-z<st*2.2+.4&&z>.3){vec3 lo=q-R*st*.862,hi=q;for(int j=0;j<4;j++){vec3 mi=(lo+hi)*.5;vec4 e=uVP*vec4(mi,1.);vec2 w=e.xy/e.w*.5+.5;if(linZ(texture2D(tDepth,w).x)<e.w)hi=mi;else lo=mi;hu=w;}hit=1.;break;}}
+if(hit>.5){vec2 e=smoothstep(vec2(0.),vec2(.08),hu)*smoothstep(vec2(1.),vec2(.92),hu);rf=mix(rf,min(texture2D(tScene,hu).rgb,vec3(8.)),e.x*e.y);}}
+float F=.02+.98*pow(1.-max(dot(-V,N),0.),5.);vec3 H=normalize(uSunDir-V);float nh=max(dot(N,H),0.);float sp=pow(nh,900.)*42.+pow(nh,140.)*1.6;col=mix(col,rf,F)+uSunCol*sv*sp*(.25+F);
+if(uFoam>0.){float w=sin(dp*2.6+t*.9+vf(vW.xz*.12)*6.)*.5+.5;float fo=smoothstep(.55,.0,dp)*.8+smoothstep(.8,1.,w)*smoothstep(1.7,.2,dp);float tx=vf(vW.xz*2.1+n*3.+t*.1)*.6+vf(vW.xz*7.-t*.15)*.5;fo*=smoothstep(.35,.75,tx+fo*.35);col=mix(col,vec3(.85,.9,.92)*(uSunCol*sv*.24+pano(vec3(0.,1.,0.))*.9),clamp(fo*uFoam,0.,.95));}
+float al=smoothstep(0.,.05,th);gl_FragColor=vec4(fog(col,vW),al);}` });
+  const me = new THREE.Mesh(ge, m); me.position.y = land.water; me.layers.set(1); me.frustumCulled = false; me.renderOrder = 10; g.scene.add(me); let ri = 0; me.ring = (x, z, k) => { m.uniforms.uRing.value[ri++ & 7].set(x, z, U.uTime.value, k); }; return me;
+}

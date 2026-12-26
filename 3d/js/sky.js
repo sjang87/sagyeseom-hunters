@@ -1,0 +1,26 @@
+/* 하늘: 미리 계산한 풍경 그림 + 해. 같은 그림으로 주변 빛(환경광)도 만든다. */
+import * as THREE from '../lib/three.module.js';
+import { U } from './mat.js'; import * as L from './load.js';
+const F = `uniform sampler2D tS;uniform float uM,uGain,uStar,uSpin;uniform vec3 uSunDir,uSunC,uGnd,uTintH;uniform float uEnv,uDisk;varying vec3 vD;
+vec3 pano(vec3 d){float el=degrees(asin(clamp(d.y,-1.,1.)));float v=pow(clamp((el+4.)/94.,0.,1.),1./1.5);float u=atan(d.z,d.x)/6.2831853;vec2 q=vec2(fract(u+1.),1.-v);vec3 c=textureGrad(tS,q,vec2(0.),vec2(0.)).rgb;return c*c*uM;}
+float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+void main(){vec3 d=normalize(vD);vec3 c=pano(d)*uGain;
+if(uStar>0.&&d.y>0.){vec3 p=d*190.,i=floor(p);float s=h13(i);vec3 f=fract(p)-.5;c+=vec3(1.,.95,.9)*step(.9965,s)*smoothstep(.28,.0,length(f))*uStar*smoothstep(.05,.4,d.y)*(s-.9965)*280.;}
+float m=max(dot(d,uSunDir),0.);
+if(uEnv>.5){c=mix(uGnd,c,smoothstep(-.06,.01,d.y));c+=uSunC*pow(m,60.)*.6;}
+else{float a=acos(min(1.,m));c+=uSunC*(smoothstep(.0125,.0085,a)*26.*uDisk+pow(m,900.)*1.6+pow(m,90.)*.16);}
+gl_FragColor=vec4(c,1.);}`;
+export class Sky {
+  constructor(gfx) {
+    this.g = gfx; this.u = { tS: { value: null }, uM: { value: 4 }, uGain: { value: 1 }, uStar: { value: 0 }, uSpin: { value: 0 }, uSunDir: U.uSunDir, uSunC: { value: new THREE.Color() }, uGnd: { value: new THREE.Color(.1, .12, .08) }, uTintH: { value: new THREE.Color() }, uEnv: { value: 0 }, uDisk: { value: 1 } };
+    const vs = `varying vec3 vD;void main(){vD=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`;
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: F, uniforms: this.u, side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth, toneMapped: false })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 900; gfx.scene.add(this.mesh);
+    const eu = { ...this.u, uEnv: { value: 1 } }; this.es = new THREE.Scene(); this.es.add(new THREE.Mesh(new THREE.SphereGeometry(5, 32, 24), new THREE.ShaderMaterial({ vertexShader: `varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: F, uniforms: eu, side: THREE.BackSide, toneMapped: false })));
+  }
+  async set(name, o = {}) {
+    const [t, j] = await Promise.all([L.tex(`sky/${name}.webp`, { nomip: 1, max: o.max || 8192, aniso: 1 }), L.json(`sky/${name}.json`)]); t.wrapS = THREE.RepeatWrapping; const u = this.u, g = this.g;
+    u.tS.value = t; u.uM.value = j.max; u.uGain.value = o.gain ?? 1; u.uStar.value = o.star || 0; u.uDisk.value = o.disk ?? 1; U.uSunDir.value.set(...j.sun).normalize(); const sc = new THREE.Color(...j.sc); if (o.sunTint) sc.multiply(new THREE.Color(...o.sunTint)); u.uSunC.value.copy(sc); u.uGnd.value.set(...(o.gnd || [.10, .12, .07]));
+    g.sun.color.copy(sc); g.sun.intensity = o.sun ?? 4.6; U.uSunCol.value.copy(sc).multiplyScalar(g.sun.intensity); U.uFogCol.value.set(...(o.fog || [.62, .72, .82])); U.uFogSun.value.set(...(o.fogSun || [1, .92, .78])); U.uFogP.value.set(...(o.fogP || [.0032, .035, 0, 10])); U.uCloud.value.y = o.cloud ?? .3; U.uAmb.value = o.amb ?? 1;
+    this.env?.dispose(); const p = new THREE.PMREMGenerator(g.r); this.env = p.fromScene(this.es, 0, .1, 20); p.dispose(); g.scene.environment = this.env.texture; g.scene.environmentIntensity = o.env ?? 1;
+  }
+}
