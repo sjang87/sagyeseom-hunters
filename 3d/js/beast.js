@@ -1,6 +1,6 @@
 /* 큰 몬스터: 뼈대, 살갗, 털과 이끼, 눈, 떨어져 나가는 부위 */
 import * as THREE from '../lib/three.module.js';
-import { U, std, phys } from './mat.js'; import * as L from './load.js'; import { bin } from './model.js';
+import { U, std, phys } from './mat.js'; import * as L from './load.js'; import { bin, faces, thinOn } from './model.js';
 const C3 = a => new THREE.Color(...a), v = value => ({ value });
 /* 잔털 무늬: R 털 높이, G 저마다 다른 값. 이어 붙여도 티 나지 않는다 */
 let FUR = null;
@@ -19,7 +19,7 @@ export const MICRO = `float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);re
 /* o: coat 젖은 막, coatR, trans 비치는 살 [r,g,b,뾰족함], thin 얇은 곳 식, micro 잔결 크기, bump, tint, spec */
 export function skinMat(t, o = {}) {
   const uni = { ...(o.uni || {}), tC: v(t.c), tN: v(t.n), tM: v(t.m), uHit: o.hit || v(new THREE.Vector4()), uTin: v(C3(o.tint || [1, 1, 1])) }, mi = o.micro || 70;
-  const m = phys({ roughness: 1, metalness: 0, clearcoat: o.coat ?? 0, clearcoatRoughness: o.coatR ?? .2, specularIntensity: o.spec ?? 1, iridescence: o.iri ?? 0, iridescenceIOR: 1.3 }, { see: 2, key: 'skin' + (o.key || ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .45, .3, 2.5])), trK: `trK=${o.thin || 'kM.b*.35'};`,
+  const m = phys({ roughness: 1, metalness: 0, clearcoat: o.coat ?? 0, clearcoatRoughness: o.coatR ?? .2, specularIntensity: o.spec ?? 1, iridescence: o.iri ?? 0, iridescenceIOR: 1.3 }, { see: o.see ?? 2, key: 'skin' + (o.key || ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .45, .3, 2.5])), trK: `trK=${o.thin || 'kM.b*.35'};`,
     vPars: SKV + (o.vPars || ''), vPos: o.vPos, vEnd: SKE + (o.vEnd || ''), fPars: SKF + MICRO + (o.fPars || ''),
     fMap: `kC=texture2D(tC,vT);kM=texture2D(tM,vT).rgb;diffuseColor.rgb=kC.rgb*uTin;${o.fMap || ''}`,
     fRough: `roughnessFactor=clamp(kM.g+(n3(vB*${(mi * .6).toFixed(1)})-.5)*.16,.06,1.);${o.fRough || ''}`,
@@ -97,9 +97,9 @@ export class Beast {
   build() {
     const { m, def, t } = this, G = this.root = new THREE.Group(); this.hit = v(new THREE.Vector4(1, .35, .2, 0)); this.b = {}; this.rest = {}; const list = m.meta.bones.map(([n, p, q]) => { const o = new THREE.Bone(); o.name = n; this.b[n] = o; this.rest[n] = new THREE.Vector3(...q); return o; });
     m.meta.bones.forEach(([n, p, q], i) => { const o = list[i]; o.position.set(...q); if (p >= 0) { o.position.sub(this.rest[m.meta.bones[p][0]]); list[p].add(o); } else G.add(o); o.userData.p = o.position.clone(); }); this.list = list; G.updateMatrixWorld(true); this.sk = new THREE.Skeleton(list);
-    this.mesh = {}; const add = (k, geo, mat, o = {}) => { const s = new THREE.SkinnedMesh(geo, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = o.cast ?? true; s.receiveShadow = true; G.add(s); this.mesh[k] = s; return s; };
+    this.mesh = {}; const add = (k, geo, mat, o = {}) => { const s = new THREE.SkinnedMesh(geo, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = o.cast ?? true; s.receiveShadow = true; G.add(s); this.mesh[k] = s; return thinOn(s, G, def.reach || 2.4); };
     const M = this.mat = def.mats(this), P = m.parts; add('body', P.body, M.body); if (def.sole) add('sole', soleGeo(P.body, def.sole), M.sole);
-    this.furs = []; const furry = (k, g0, mat) => { const ix = g0.index.array, a = g0.attributes.aC, f = g0.userData.furIx ||= new THREE.BufferAttribute((() => { const f = []; for (let i = 0; i < ix.length; i += 3) if (Math.max(a.getX(ix[i]), a.getX(ix[i + 1]), a.getX(ix[i + 2])) > .04) f.push(ix[i], ix[i + 1], ix[i + 2]); return new (g0.attributes.position.count < 65536 ? Uint16Array : Uint32Array)(f); })(), 1), g = new THREE.InstancedBufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(f); this.furs.push([g, mat]); add(k, g, mat, { cast: false }); };
+    this.furs = []; const furry = (k, g0, mat) => { const ix = faces(g0), a = g0.attributes.aC, f = g0.userData.furIx ||= new THREE.BufferAttribute((() => { const f = []; for (let i = 0; i < ix.length; i += 3) if (Math.max(a.getX(ix[i]), a.getX(ix[i + 1]), a.getX(ix[i + 2])) > .04) f.push(ix[i], ix[i + 1], ix[i + 2]); return new (g0.attributes.position.count < 65536 ? Uint16Array : Uint32Array)(f); })(), 1), g = new THREE.InstancedBufferGeometry(); for (const k in g0.attributes) g.setAttribute(k, g0.attributes[k]); g.setIndex(f); this.furs.push([g, mat]); add(k, g, mat, { cast: false }); };
     if (M.fur) furry('fur', P.body, M.fur); for (const q of def.sets || []) if (M['fur_' + q]) furry('fur_' + q, P[q], M['fur_' + q]); this.shells([8, 12, 18, 24][this.g.level]);
     for (const k in P) if (k !== 'body' && M[k]) add(k, P[k], M[k]);
     this.eyes = (def.eyes || []).map(e => { const o = new THREE.Group(), r = this.rest[e.bone]; o.position.set(e.c[0] - r.x, e.c[1] - r.y, e.c[2] - r.z); const ga = v(new THREE.Vector3(...e.dir).normalize()), ball = new THREE.Mesh(ICO, eyeMat({ ...def.eye, gaze: ga, hit: this.hit })); ball.scale.setScalar(e.r); ball.castShadow = true; ball.receiveShadow = true; o.add(ball); let lid = null; if (def.lid) { lid = [0, 1].map(i => { const q = new THREE.Group(), l = new THREE.Mesh(HALF[def.small ? 1 : 0], M.eyelid); l.scale.setScalar(e.r * 1.045); l.receiveShadow = true; q.add(l); o.add(q); return q; }); } this.b[e.bone].add(o); return { o, ball, lid, ga, e, base: ga.value.clone(), k: 0 }; });

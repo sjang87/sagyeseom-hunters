@@ -34,7 +34,7 @@ vec3 wildFog(vec3 c,vec3 p){vec3 V=p-cameraPosition;float d=length(V);V/=d;float
 float a=abs(vy*k)<1e-4?dd:(1.-exp(-dd*vy*k))/(vy*k);float f=1.-exp(-uFogP.x*exp(-(cameraPosition.y-uFogP.z)*k)*max(0.,a));
 float m=max(dot(V,uSunDir),0.);return mix(c,mix(uFogCol,uFogSun,pow(m,6.)*.75+pow(m,48.)*.25),clamp(f,0.,1.));}
 `;
-/* see: 1 나뭇잎처럼 사냥꾼을 가리면 비쳐 보인다, 2 카메라에 너무 가까울 때만 */
+/* see: 1 나뭇잎처럼 사냥꾼을 가리면 비쳐 보인다, 2 카메라에 너무 가까울 때만, 3 집과 기둥과 바위: 사냥꾼을 가리는 곳과 코앞만 */
 /* still: 땅과 집처럼 움직이지 않는 것. 화소의 투명도 칸에 0 을 적어 두면, 장면을 겹칠 때 움직이는 몸과 구별된다 */
 /* o: vPars vNor vPos vEnd (꼭짓점) / fPars fMap fNor fRough fLit fEnd (화소) / trans [색, 세기, 뾰족함] / uni / key / noFog */
 export function wild(m, o = {}) {
@@ -57,7 +57,7 @@ float d=vSunShadowWorldPosition.w;s=mix(s,${o.far || 'landTex().r'},smoothstep(u
 #endif
 s*=cloudSh(vW);gSun=s;return s;}
 `);
-    if (o.fMap || o.see) R('#include <map_fragment>', (o.see ? `seeThru(${o.see > 1 ? '0.' : '1.'});\n` : '') + (o.fMap || '#include <map_fragment>'));
+    if (o.fMap || o.see) R('#include <map_fragment>', (o.see ? `seeThru(${['', '1.', '0.', '.3'][o.see]});\n` : '') + (o.fMap || '#include <map_fragment>'));
     if (o.fRough) R('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + o.fRough);
     if (o.fNor) R('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + o.fNor);
     const li = THREE.ShaderChunk.lights_fragment_begin.replace('getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ) : 1.0;', 'wildSun( getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ) ) : 1.0;');

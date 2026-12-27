@@ -1,6 +1,6 @@
 /* 마을 건물: 재질 열 가지를 한 장의 배열 질감에 담아, 건물 하나를 한 번에 그린다 */
 import * as THREE from '../lib/three.module.js';
-import * as L from './load.js'; import { bin, dropBin } from './model.js'; import { std } from './mat.js';
+import * as L from './load.js'; import { bin, dropBin, thinOn } from './model.js'; import { std } from './mat.js';
 const LAY = ['beam', 'siding', 'plaster', 'rubble', 'tile', 'cloth', 'metal', 'straw', 'deck'], v = value => ({ value });
 /* 재질마다: 1미터에 몇 번 되풀이되는지, 거칠기, 쇠인지, 울퉁불퉁한 정도 / 평균 색으로 나누는 값 */
 const SC = [1.15, .72, .42, .55, .85, 2.1, 1.2, .95, .46, 1], RO = [.74, .84, .93, .86, .66, .92, .40, .93, .78, .55], ME = [0, 0, 0, 0, 0, 0, .85, 0, 0, 0], NO = [1.15, 1, .9, 1.25, .8, .7, .5, 1.1, 1, 0], IM = [[2, 2, 2], [2, 2.04, 2.08], [1.52, 1.74, 2.25], [1.78, 1.98, 2.31], [2, 2, 2], [2, 2, 2], [2, 2, 2], [1.43, 1.89, 3.69], [2.05, 2.08, 2.16], [1, 1, 1]];
@@ -10,7 +10,7 @@ let MAT = null, MP = null, TX = [];
 export const houseMat = (level = 2) => MP ||= makeMat(level);
 async function makeMat(level) {
   const n = level < 1 ? 512 : 1024; const [c, nn] = TX = await Promise.all([L.texArray(LAY.map(k => `house/${k}_c.webp`), n, 1), L.texArray(LAY.map(k => `house/${k}_n.jpg`), n)]);
-  MAT = std({ roughness: 1, metalness: 1, side: THREE.DoubleSide }, { still: 1,
+  MAT = std({ roughness: 1, metalness: 1, side: THREE.DoubleSide }, { still: 1, see: 3,
     key: 'house', uni: { hC: v(c), hN: v(nn) },
     vPars: 'attribute vec4 aC;attribute vec4 skinIndex;centroid varying vec4 vC;flat varying int vL;centroid varying vec3 vQ;varying vec2 vT;varying vec3 vN;', vEnd: 'vC=aC;vL=int(skinIndex.x+.5);vQ=skinIndex.yzw/255.;vT=uv;vN=mat3(modelMatrix)*normal;\n#ifdef USE_INSTANCING\nvN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#endif\n',
     fPars: `precision highp sampler2DArray;uniform sampler2DArray hC,hN;centroid varying vec4 vC;flat varying int vL;centroid varying vec3 vQ;varying vec2 vT;varying vec3 vN;vec3 hT;float hA,hMo,hW,hG;
@@ -28,14 +28,14 @@ hG=vQ.x;diffuseColor.rgb=hG>0.?ht*.25:hc;`,
     fEnd: `if(hG>0.){float w=1.;if(hG<.6){vec3 V=normalize(vViewPosition);vec2 o=vT*2.3+V.xy*1.1;w=.28+1.25*smoothstep(.25,.85,vn(o)*.6+vn(o*2.7+5.)*.4);}gl_FragColor.rgb+=ht*hG*hG*(hG<.6?3.6:2.6)*w*(hG>.7?.92+.08*sin(uTime*7.+vW.x*5.)*sin(uTime*11.3+vW.z*3.):1.);}`,
   }); MAT.shadowSide = THREE.DoubleSide; return MAT;
 }
-export async function house(name, level) { const [m, q] = await Promise.all([houseMat(level), bin(`house/${name}.bin`)]), g = new THREE.Group(); for (const [k, ge] of Object.entries(q.parts)) { const e = new THREE.Mesh(ge, m); e.castShadow = e.receiveShadow = true; e.userData.keep = 1; if (q.meta.at?.[k]) e.position.set(...q.meta.at[k]); e.name = k; g.add(e); } g.name = name; return g; }
+export async function house(name, level) { const [m, q] = await Promise.all([houseMat(level), bin(`house/${name}.bin`)]), g = new THREE.Group(); for (const [k, ge] of Object.entries(q.parts)) { const e = new THREE.Mesh(ge, m); e.castShadow = e.receiveShadow = true; e.userData.keep = 1; thinOn(e); if (q.meta.at?.[k]) e.position.set(...q.meta.at[k]); e.name = k; g.add(e); } g.name = name; return g; }
 /* 터에 적힌 자리마다 세운다. 같은 것이 셋 이상이면 한꺼번에 그린다 */
 export async function placeAll(g, land, level) {
   const grp = new THREE.Group(), by = {}, o = new THREE.Object3D(); for (const p of land.f.place) (by[p[0]] ||= []).push(p); grp.userData.at = by; grp.userData.sail = [];
   await Promise.all(Object.entries(by).map(async ([n, L]) => {
     const h = await house(n, level), set = (q, [, x, z, r]) => { q.position.set(x, land.h(x, z), z); q.rotation.y = r || 0; };
     if (n === 'fence') for (const p of L) { const c = Math.cos(p[3]), s = Math.sin(p[3]); p.y = land.h(p[1], p[2]); p.t = Math.atan2(land.h(p[1] + c, p[2] - s) - land.h(p[1] - c, p[2] + s), 2); }
-    if (L.length > 2) for (const e of [...h.children]) { const m = new THREE.InstancedMesh(e.geometry, e.material, L.length); m.castShadow = m.receiveShadow = true; m.userData.keep = 1; L.forEach((p, i) => { set(o, p); o.rotation.z = p.t || 0; o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); grp.add(m); } else L.forEach((p, i) => { const q = i ? h.clone() : h; q.name = n; set(q, p); grp.add(q); q.traverse(e => { if (e.name === 'sail') grp.userData.sail.push(e); }); });
+    if (L.length > 2) for (const e of [...h.children]) { const m = new THREE.InstancedMesh(e.geometry, e.material, L.length); m.castShadow = m.receiveShadow = true; m.userData.keep = 1; L.forEach((p, i) => { set(o, p); o.rotation.z = p.t || 0; o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); thinOn(m); grp.add(m); } else L.forEach((p, i) => { const q = i ? h.clone() : h; if (i) q.traverse(e => { if (e.isMesh) thinOn(e); }); q.name = n; set(q, p); grp.add(q); q.traverse(e => { if (e.name === 'sail') grp.userData.sail.push(e); }); });
   }));
   /* 기둥과 기둥 사이에 줄 깃발을 건다 */
   if (by.pole?.length === 4) { const P = by.pole, y = p => land.h(p[1], p[2]) + 4.55, f = await house('flags', level); [[0, 1], [1, 3], [3, 2], [2, 0]].forEach(([a, b], i) => { const p = P[a], q = P[b], e = i ? f.clone() : f, dx = q[1] - p[1], dz = q[2] - p[2], d = Math.hypot(dx, dz); e.position.set(p[1], y(p), p[2]); e.rotation.set(0, Math.atan2(-dz, dx), 0); e.rotateZ(Math.atan2(y(q) - y(p), d)); e.scale.set(Math.hypot(d, y(q) - y(p)) / 9, 1, 1); grp.add(e); }); }

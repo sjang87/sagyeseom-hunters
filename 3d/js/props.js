@@ -10,7 +10,7 @@ export async function loadProps(...sets) { await Promise.all(sets.map(async s =>
 /* 사냥터 장식 묶음은 떠날 때 내린다 */
 export function dropProps(...sets) { for (const s of sets) { if (!GE[s]) continue; for (const q of Object.values(GE[s])) q.dispose(); for (const t of Object.values(T[s])) t.dispose(); for (const k in M) if (k.startsWith(s)) { M[k].dispose(); delete M[k]; } delete GE[s]; delete T[s]; L.drop(new RegExp('^prop/' + s)); dropBin(new RegExp('^prop/' + s)); } }
 export const FGR = () => FG;
-const mat = (s, tint, glow = 1) => M[s + (tint || '') + glow] ||= wepMat(T[s], { tint: tint ? (t => [t.r, t.g, t.b])(new THREE.Color(tint).multiplyScalar(1.12)) : undefined, glow, micro: s === 'hand' ? 300 : 90 });
+const mat = (s, tint, glow = 1) => M[s + (tint || '') + glow] ||= wepMat(T[s], { tint: tint ? (t => [t.r, t.g, t.b])(new THREE.Color(tint).multiplyScalar(1.12)) : undefined, glow, micro: s === 'hand' ? 300 : 90, see: s === 'hand' ? 2 : 3 });
 export function prop(n, o = {}) { const s = OF[n], g = new THREE.Group(); for (const [k, ge] of Object.entries(GE[s] || {})) { const [p, x] = k.split('_'); if (p !== n) continue; const q = new THREE.Mesh(ge, x ? M['x' + x] ||= XM[x]() : mat(s, o.tint, o.glow)); q.castShadow = o.cast ?? true; q.receiveShadow = true; g.add(q); } g.name = n; return g; }
 /* ── 날아다니는 것 ── 같은 모양을 한꺼번에 그린다 */
 const shape = {

@@ -25,8 +25,10 @@ export class Land {
     for (const s of [1, 2, 4, 8]) {
       const a = [], w = CH + 1, q = (x, y) => y * w + x; for (let y = 0; y < CH; y += s) for (let x = 0; x < CH; x += s) a.push(q(x, y), q(x, y + s), q(x + s, y), q(x + s, y), q(x, y + s), q(x + s, y + s));
       const ed = [i => i, i => CH * w + i, i => i * w, i => i * w + CH]; ed.forEach((e, S) => { for (let i = 0; i < CH; i += s) { const A = w * w + S * w + i, B = A + s, p = e(i), r = e(i + s); a.push(p, A, r, r, A, B, p, r, A, r, B, A); } });
-      idx.push(new THREE.BufferAttribute(new Uint16Array(a), 1));
+      idx.push(a);
     }
+    /* 네 단계를 한 줄로 이어 두고 토막만 골라 그린다 */
+    const ir = this.ir = []; { let at = 0; for (const a of idx) { ir.push([at, a.length]); at += a.length; } } const all = new THREE.BufferAttribute(new Uint16Array(idx.flat()), 1), use = (g, l) => { g.drawRange.start = ir[l][0]; g.drawRange.count = ir[l][1]; }; this.use = use;
     const se = this.se, mat = this.mat = std({ color: 0xffffff, roughness: 1, metalness: 0 }, { still: 1,
       key: 'land' + (ic ? 'i' : '') + (o.spark ? 's' : '') + (se ? '4' : ''), uni: { ...(se || {}), tIce: { value: ic }, uUw: { value: new THREE.Color(...(o.deep || [.16, .34, .30])) }, uSpk: { value: o.spark || 0 }, tC: { value: tc }, tN: { value: tn }, tM: this.mask, uSc: { value: new THREE.Vector4(...(o.scale || [.32, .36, .16, .3])) }, uT0: { value: new THREE.Color(...(o.tint?.[0] || [1, 1, 1])) }, uT1: { value: new THREE.Color(...(o.tint?.[1] || [1, 1, 1])) }, uT2: { value: new THREE.Color(...(o.tint?.[2] || [1, 1, 1])) }, uT3: { value: new THREE.Color(...(o.tint?.[3] || [1, 1, 1])) }, uRgh: { value: new THREE.Vector4(...(o.rough || [.95, .9, .82, .95])) }, uWl: { value: this.water }, uGl: { value: o.under || 1 }, uPet: { value: this.pet = new THREE.Vector4(...(o.petal || [1, .8, .86, 0])) }, tLi: { value: li }, tLn: { value: ln }, uLs: { value: o.litterSize || 1 } },
       vPars: 'varying vec3 vNW;', vEnd: 'vNW=objectNormal;',
@@ -63,11 +65,10 @@ ${o.spark ? `{vec2 g=floor(P*95.);vec3 rn=vec3(h12(g),h12(g+17.3),h12(g+41.7))-.
       const put = (o, i, j, dy) => { const h = H[j * n + i], a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), c = Math.max(0, j - 1), d = Math.min(n - 1, j + 1); p[o] = x0 + i * C; p[o + 1] = h - dy; p[o + 2] = x0 + j * C; let nx = (H[j * n + a] - H[j * n + b]) / ((b - a) * C), nz = (H[c * n + i] - H[d * n + i]) / ((d - c) * C), l = 1 / Math.hypot(nx, 1, nz); nn[o] = nx * l; nn[o + 1] = l; nn[o + 2] = nz * l; if (h < lo) lo = h; if (h > hi) hi = h; };
       let o = 0; for (let y = 0; y < w; y++) for (let x = 0; x < w; x++, o += 3) put(o, i0 + x, j0 + y, 0);
       for (let s = 0; s < 4; s++) for (let i = 0; i < w; i++, o += 3) put(o, i0 + (s < 2 ? i : s === 2 ? 0 : CH), j0 + (s === 0 ? 0 : s === 1 ? CH : i), 2.5);
-      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(p, 3)); ge.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); ge.setIndex(idx[0]);
+      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(p, 3)); ge.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); ge.setIndex(all); use(ge, 0);
       const cx = x0 + (i0 + CH / 2) * C, cz = x0 + (j0 + CH / 2) * C; ge.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, (lo + hi) / 2, cz), Math.hypot(CH * C * .71, (hi - lo) / 2 + 2.5));
-      const me = new THREE.Mesh(ge, mat); me.receiveShadow = true; me.castShadow = true; this.grp.add(me); this.chunks.push({ me, cx, cz, y: (lo + hi) / 2, l: 0 });
+      const me = new THREE.Mesh(ge, mat); me.receiveShadow = true; me.castShadow = true; this.grp.add(me); const q = { me, cx, cz, y: (lo + hi) / 2, l: 0 }; this.chunks.push(q); me.onBeforeShadow = (_, o, c, s) => use(ge, Math.max(q.l, s.right > 26 ? 1 : 0)); me.onAfterShadow = () => use(ge, q.l);
     }
-    this.idx = idx;
   }
   /* 풀밭을 여덟 미터 칸으로 나누고 칸마다 풀이 가장 빽빽한 곳의 양을 적어 둔다: 꼭 필요한 포기만 그린다 */
   gcell(im) {
@@ -107,7 +108,7 @@ objectNormal=(vec4(gN,0.)*modelMatrix).xyz;`,
     this.gpool = []; this.ggeo = geo; for (let i = 0; i < 520; i++) { const me = new THREE.Mesh(geo[0], m); me.visible = false; me.receiveShadow = true; me.matrixAutoUpdate = false; me.frustumCulled = false; this.grp.add(me); this.gpool.push(me); }
   }
   update(cam) {
-    const c = cam.position; for (const k of this.chunks) { const d = Math.max(0, Math.hypot(k.cx - c.x, k.cz - c.z) - 17), l = d < 40 ? 0 : d < 90 ? 1 : d < 170 ? 2 : 3; if (l !== k.l) { k.l = l; k.me.geometry.setIndex(this.idx[l]); } }
+    const c = cam.position, K = [.45, .75, 1, 1][this.g.level]; for (const k of this.chunks) { const d = Math.max(0, Math.hypot(k.cx - c.x, k.cz - c.z) - 17) / K, l = d < 40 ? 0 : d < 90 ? 1 : d < 170 ? 2 : 3; if (l !== k.l) { k.l = l; this.use(k.me.geometry, l); } }
     if (!this.gpool) return;
     const S = this.GS, far = 88, pm = this._pm ||= new THREE.Matrix4(), fr = this._fr ||= new THREE.Frustum(), sp = this._sp ||= new THREE.Sphere(); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let u = 0; this.gt = 0;
     const a0 = Math.floor((c.x - far) / S), a1 = Math.floor((c.x + far) / S), b0 = Math.floor((c.z - far) / S), b1 = Math.floor((c.z + far) / S);

@@ -1,5 +1,5 @@
 /* 알밤도치: 가을을 짊어진 고슴도치. 잰걸음으로 쪼르르 달리고, 밤송이처럼 몸을 말아 튀어 오른다 */
-import * as THREE from '../lib/three.module.js';
+import { faces } from './model.js'; import * as THREE from '../lib/three.module.js';
 import { PI, TAU, lerp, rnd, wrap, dirTo, gdist } from './core.js';
 import { SPEC, DRIVE, KEYS, sin, cos, mix, cl, ss, jig, paws, lay, ease, V } from './poses.js';
 import { BRAIN, MOVESET, hold, aim, turnFace, hot, cool, at, lunge, leap, openUp, fast, walkTo, cast } from './acts.js';
@@ -83,7 +83,7 @@ let BURR = null;
 function burr(b) {
   const P = [], N = [], C = [], I = [], v = V(), n = V(), o = V(), d = V(), u = V(), q = new THREE.Quaternion(), core = new THREE.IcosahedronGeometry(1.33, 7), cp = core.attributes.position; for (let i = 0; i < cp.count; i++) { P.push(cp.getX(i), cp.getY(i), cp.getZ(i)); N.push(cp.getX(i) / 1.33, cp.getY(i) / 1.33, cp.getZ(i) / 1.33); C.push(.20, .12, .07, 0); I.push(i); }
   const all = [['quill', 10, 9, 1.22, .34], ['quill_b', 10, 9, 1.22, .34], ['flora', 39, 0, 1.5, .5]].filter(a => b.m.parts[a[0]]), tot = all.slice(0, 2).reduce((s, a) => s + b.m.parts[a[0]].attributes.position.count / 10, 0); let k = 0, seed = 7; const rn = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (const [nm, sz, tip, s, ji] of all) { const g = b.m.parts[nm], p = g.attributes.position, m = g.attributes.normal, c = g.attributes.aC, ix = g.index.array, leaf = nm === 'flora', cnt = Math.floor(p.count / sz), base = P.length / 3; for (let i = 0; i < cnt; i++) {
+  for (const [nm, sz, tip, s, ji] of all) { const g = b.m.parts[nm], p = g.attributes.position, m = g.attributes.normal, c = g.attributes.aC, ix = faces(g), leaf = nm === 'flora', cnt = Math.floor(p.count / sz), base = P.length / 3; for (let i = 0; i < cnt; i++) {
     o.set(0, 0, 0); if (leaf) { o.fromBufferAttribute(p, i * sz); d.fromBufferAttribute(m, i * sz).normalize(); } else { for (let j = 0; j < 3; j++) o.add(v.fromBufferAttribute(p, i * sz + j)); o.multiplyScalar(1 / 3); d.fromBufferAttribute(p, i * sz + tip).sub(o).normalize(); }
     const t = leaf ? rn() * tot : k++, y = 1 - 2 * (t + .5) / tot, r = Math.sqrt(Math.max(0, 1 - y * y)), a = t * 2.399963; u.set(Math.cos(a) * r, y, Math.sin(a) * r); v.set(rn() - .5, rn() - .5, rn() - .5).multiplyScalar(ji * 2).add(u).normalize(); q.setFromUnitVectors(d, v); const R = leaf ? 1.62 + rn() * .22 : 1.27; for (let j = 0; j < sz; j++) { v.fromBufferAttribute(p, i * sz + j).sub(o).applyQuaternion(q).multiplyScalar(s).addScaledVector(u, R); n.fromBufferAttribute(m, i * sz + j).applyQuaternion(q); P.push(v.x, v.y, v.z); N.push(n.x, n.y, n.z); C.push(c.getX(i * sz + j), c.getY(i * sz + j), c.getZ(i * sz + j), 0); }
   } for (let i = 0; i < ix.length; i++) I.push(base + ix[i]); }

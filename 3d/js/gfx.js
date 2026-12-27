@@ -1,6 +1,6 @@
 /* 화면 그리기: 빛과 그림자, 접촉 그늘(AO), 빛줄기, 번짐(블룸), 색 보정, 외곽 다듬기. 화질 단계도 여기에 있다. */
 import * as THREE from '../lib/three.module.js';
-import { SunLight } from '../lib/SunLight.js';
+import { SunLight } from '../lib/SunLight.js'; import { SunMap } from './sun.js'; import { thin } from './model.js';
 import { U, SUNV } from './mat.js';
 { /* 그림자 가장자리: 점무늬 없이 매끈한 5x5 거르기 */
   const c = THREE.ShaderChunk.shadowmap_pars_fragment, a = c.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), b = c.indexOf('* 0.2;', a); if (a < 0 || b < 0) throw Error('pcf');
@@ -30,14 +30,14 @@ export class Gfx {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(55, 16 / 9, .12, 2600);
-    this.sun = new SunLight(0xffffff, 4); this.sun.castShadow = true; this.scene.add(this.sun);
+    this.sun = new SunLight(0xffffff, 4); this.sun.castShadow = true; this.sun.shadow = new SunMap(); this.scene.add(this.sun);
     this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .035; this.sun.shadow.radius = 1.6;
     this.tri = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))); this.tri.frustumCulled = false;
     this.fs = new THREE.Scene(); this.fs.add(this.tri); this.fc = new THREE.Camera();
     this.grade = { key: .2, adapt: .6, adMax: 2, exp: 1, sat: 1.06, con: 1.05, tint: new THREE.Color(1, 1, 1), shadow: new THREE.Color(0, 0, 0), vig: .32, bloom: .055, rays: .5, dof: 0, focus: 8, grain: .0035, fade: 0, hurt: 0, flash: 0, gray: 0 };
     this.over = true; this.taa = true; this.hi = 0; this.pv = new THREE.Matrix4(); this.mov = []; this.sun.layers.enableAll(); this.mats(); this.setLevel(level); this.scaleDyn = 1; this.w = this.h = 0;
   }
-  setLevel(l) { this.level = l; const q = this.q = { ...LEVEL[l] }; this.sun.shadow.mapSize.set(q.shadow, q.shadow); this.sun.shadow.camera.far = q.far; if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } U.uFar.value.set(q.far * .8, q.far * .98); this.w = 0; }
+  setLevel(l) { this.level = l; const q = this.q = { ...LEVEL[l] }; this.sun.shadow.mapSize.set(q.shadow, q.shadow); this.sun.shadow.every = [4, 3, 2, 1][l]; thin.tx = q.shadow; this.sun.shadow.camera.far = q.far; if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; } U.uFar.value.set(q.far * .8, q.far * .98); this.w = 0; }
   size(w, h, dpr = 1) {
     const s = this.q.res * this.scaleDyn, W = Math.max(64, Math.round(w * dpr * s)), H = Math.max(64, Math.round(h * dpr * s)), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (W === this.w && H === this.h && cw === this.cw && ch === this.ch) return;
@@ -107,6 +107,7 @@ gl_FragColor=vec4(r,1.);}`, { t: null, uPx: new THREE.Vector2(), uS: .5, uF: 1 }
   render(time) {
     const r = this.r, c = this.cam, g = this.grade, q = this.q, P = c.projectionMatrix.elements; r.info.reset(); r.autoClear = true;
     c.updateMatrixWorld(); const PE = c.projectionMatrix.elements, p8 = PE[8], p9 = PE[9], n = this.fi = ((this.fi || 0) + 1) % 16; M4.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); if (this.taa) { PE[8] += (HAL[n][0] - .5) * 2 / this.w; PE[9] += (HAL[n][1] - .5) * 2 / this.h; JIT.value.set(n * 5 & 3, n * 7 >> 2 & 3); U.uDz.value = n * 5.588238; } else { JIT.value.set(0, 0); U.uDz.value = 0; } SUNV.value.copy(U.uSunDir.value).transformDirection(c.matrixWorldInverse); this.sun.position.copy(U.uSunDir.value).multiplyScalar(100); this.sun.updateMatrixWorld();
+    this.sun.shadow.plan(c, U.uSunDir.value); thin.k = PE[5] * this.h / 2 / [2.4, 1.5, 1, .7][this.level];
     r.setRenderTarget(this.hdr); c.layers.set(0); r.shadowMap.autoUpdate = true; r.render(this.scene, c); r.autoClear = false; r.shadowMap.autoUpdate = false;
     /* 둘째 번: 물, 꽃잎, 불빛처럼 비치는 것들. 앞에서 그린 그림과 깊이를 읽을 수 있다. */
     V2.tScene.value = this.hdr.texture; V2.tDepth.value = this.hdr.depthTexture; V2.uProj.value.set(P[0], P[5], P[10], P[14]); V2.uRes.value.set(this.w, this.h); V2.uSS.value = q.msaa ? 1 : 0; V2.uVP.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
