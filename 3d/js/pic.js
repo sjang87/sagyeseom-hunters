@@ -8,7 +8,7 @@ export async function loadPics() {
 const cell = (sheet, key, c = '') => { const s = A[sheet], i = s?.k?.[key]; if (i === undefined) return `<i class="pc none ${c}"></i>`; const x = i % s.w, y = i / s.w | 0; return `<i class="pc ${sheet} ${c}" style="background-position:${s.w > 1 ? x / (s.w - 1) * 100 : 0}% ${s.h > 1 ? y / (s.h - 1) * 100 : 0}%"></i>`; };
 export const itemPic = (id, c) => cell('items', id, c), gemPic = (k, c) => cell('items', 'gem_' + k, c), charmPic = (id, c) => cell('items', id, c), mealPic = (id, c) => cell('items', id, c), wepPic = (id, c) => cell('weps', id, 'w ' + (c || '')), armPic = (id, c) => cell('arms', id, c);
 /* how: '' 살아 있는 모습, 'dead' 토벌한 모습, 'nap' 포획한 모습, 'who' 아직 못 만난 그림자 */
-export const monPic = (kind, how = '', c = '') => cell('mons', kind + (how && how !== 'who' ? '_' + how : ''), (how === 'who' ? 'who ' : '') + 'mo ' + c);
+export const monPic = (kind, how = '', c = '') => how === 'who' ? `<i class="wh ${c}">${cell('mons', kind, 'mo')}<b>?</b></i>` : cell('mons', kind + (how ? '_' + how : ''), 'mo ' + c);
 /* 큰 그림: 사냥터와 의뢰 */
 export const bigPic = n => A.big?.includes(n) ? `${BASE}ui/${n}.webp${VER}` : '';
 /* 네 꽃잎: 이 게임의 표식. 봄 여름 가을 겨울이 한 장씩 */

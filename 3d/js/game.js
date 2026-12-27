@@ -109,7 +109,7 @@ export function showResult() {
     for (const [, dr] of G.breaks) if (Math.random() < .85) add(dr, '부위 부수기'); if (d.star > 1) add('raw1', '원석', 1 + (d.star > 3 ? 1 : 0)); if (Math.random() < [0, 0, .1, .2, .4, .7, 1, 1][d.star]) add('raw2', '원석', d.hard ? 2 : 1); if (d.star > 1) add('dust', '원석', d.star); if (first && GIFT[q.id]) for (const id in GIFT[q.id]) add(id, '첫 완료 선물', GIFT[q.id][id]);
     v.done[q.id] = (v.done[q.id] || 0) + 1; for (const [k] of G.calmed) if (d.mon.length === 1 && !d.hard && (!v.log[k].best || q.used < v.log[k].best)) v.log[k].best = q.used; if (d.key && d.ch === v.ch) v.ch++;
   }
-  v.meal = null; save(); In.free(); UI.result({ win, list, coin, first, q, mon: G.calmed[G.calmed.length - 1], loot: { ...G.loot }, dealt: G.dealt, hit: G.nHit, dodge: G.nDodge, combo: G.maxCombo });
+  v.meal = null; save(); In.free(); UI.result({ win, list, coin, first, q, mons: G.calmed.slice(-4), loot: { ...G.loot }, dealt: G.dealt, hit: G.nHit, dodge: G.nDodge, combo: G.maxCombo });
 }
 /* ── 민들레 홀씨 ── 흔적으로, 그다음에는 몬스터에게 데려다준다 */
 function guide() {

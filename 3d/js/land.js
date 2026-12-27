@@ -9,7 +9,7 @@ export class Land {
     const n = f.n, d = new Int16Array(hb, 0, n * n), H = this.H = new Float32Array(n * n), k = (f.hi - f.lo) / 65535; for (let j = 0, i = 0; j < n; j++) { let a = 0; for (let x = 0; x < n; x++, i++) { a = (a + d[i]) & 65535; H[i] = f.lo + a * k; } }
     this.D = new Uint8Array(hb, n * n * 2, f.nd * f.nd); this.f = f; this.n = n; this.cell = f.cell; this.x0 = -(n - 1) * f.cell / 2; this.size = (n - 1) * f.cell; this.water = f.water ?? -99;
     const ht = this.ht = new THREE.DataTexture(H, n, n, THREE.RedFormat, THREE.FloatType); ht.minFilter = ht.magFilter = THREE.LinearFilter; ht.needsUpdate = true;
-    U.uLand.value = land; U.uHgt.value = ht; U.uRect.value.set(this.x0, this.x0, 1 / this.size, f.rooms[1]?.y || 0); mask.generateMipmaps = true; mask.minFilter = THREE.LinearMipmapLinearFilter; mask.needsUpdate = true; this.mask = { value: mask }; { const N = this.pn = 192, c = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true }); c.drawImage(mask.image, 0, 0, N, N); const d = c.getImageData(0, 0, N, N).data; this.P = Uint8Array.from({ length: N * N }, (_, i) => d[i * 4]); }
+    U.uLand.value = land; U.uHgt.value = ht; U.uRect.value.set(this.x0, this.x0, 1 / this.size, f.rooms[1]?.y || 0); mask.generateMipmaps = true; mask.minFilter = THREE.LinearMipmapLinearFilter; mask.needsUpdate = true; this.mask = { value: mask }; { const N = this.pn = 192, c = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true }); c.drawImage(mask.image, 0, 0, N, N); const d = c.getImageData(0, 0, N, N).data; this.P = Uint8Array.from({ length: N * N }, (_, i) => d[i * 4]); this.gcell(mask.image); }
     const [c, nn, li, ln] = await Promise.all([L.texArray(o.tex.map(t => `land/${t}_c.webp`), 1024, true), L.texArray(o.tex.map(t => `land/${t}_n.jpg`), 1024, false), L.tex(`land/${o.litter || 'petal'}_c.webp`, { srgb: 1, rep: 1, aniso: 8 }), L.tex(`land/${o.litter || 'petal'}_n.jpg`, { rep: 1 })]), ic = o.ice ? await L.tex('land/ice.jpg', { rep: 1, aniso: 8 }) : null;
     /* 계절이 땅을 타고 번지는 무대(하늘): 지금 색과 다음 색을 함께 들고, 동그라미가 커지며 갈아입는다 */
     const vv = x => ({ value: x }); this.se = o.season ? { uSe: vv(new THREE.Vector4(0, 0, 0, 0)), uSeC: vv(new THREE.Color(1, .9, .6)), uGa2: vv(new THREE.Color()), uGb2: vv(new THREE.Color()), uGc2: vv(new THREE.Color()), uSn: vv(new THREE.Vector2(0, 0)), uTa: vv(new THREE.Color(1, 1, 1)), uTb: vv(new THREE.Color(1, 1, 1)), uPet2: vv(new THREE.Vector4(1, 1, 1, 0)) } : null;
@@ -69,13 +69,19 @@ ${o.spark ? `{vec2 g=floor(P*95.);vec3 rn=vec3(h12(g),h12(g+17.3),h12(g+41.7))-.
     }
     this.idx = idx;
   }
+  /* 풀밭을 여덟 미터 칸으로 나누고 칸마다 풀이 가장 빽빽한 곳의 양을 적어 둔다: 꼭 필요한 포기만 그린다 */
+  gcell(im) {
+    const S = this.GS = 8, cn = this.gcn = Math.ceil(this.size / S), W = im.width, H = im.height, c = new OffscreenCanvas(W, H).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); const d = c.getImageData(0, 0, W, H).data, q = W / this.size, M = this.gz = new Float32Array(cn * cn);
+    for (let b = 0; b < cn; b++) for (let a = 0; a < cn; a++) { let m = 0; const i0 = Math.max(0, Math.floor(a * S * q) - 2), i1 = Math.min(W - 1, Math.ceil((a + 1) * S * q) + 1), j1 = Math.min(H - 1, Math.ceil((b + 1) * S * q) + 1); for (let j = Math.max(0, Math.floor(b * S * q) - 2); j <= j1 && m < 255; j++) for (let i = i0; i <= i1; i++) { const v = d[(j * W + i) * 4 + 2]; if (v > m) m = v; } M[b * cn + a] = Math.min(1, Math.max(0, (m / 255 - .03) / .82)); }
+  }
   grass(o) {
     const mk = (seg, N, seed, bl) => {
       const g = new THREE.InstancedBufferGeometry(), p = [], id = []; let n = 0; for (let b = 0; b < bl; b++) { for (let i = 0; i <= seg; i++) { const t = i / seg; if (i < seg) p.push(-1, t, b, 1, t, b); else p.push(0, 1, b); } for (let i = 0; i < seg - 1; i++) { const a = n + i * 2; id.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } const a = n + (seg - 1) * 2; id.push(a, a + 1, a + 2); n += seg * 2 + 1; }
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.length), 3)); g.setIndex(id); let s = seed; const R = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; const I = new Float32Array(N * 4), side = Math.ceil(Math.sqrt(N)), ord = [...Array(N).keys()]; for (let i = N - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; }
       ord.forEach((c, i) => { const gx = c % side, gz = (c / side) | 0; I[i * 4] = (gx + R()) / side - .5; I[i * 4 + 1] = (gz + R()) / side - .5; I[i * 4 + 2] = R(); I[i * 4 + 3] = (i + .5) / N; }); g.setAttribute('aI', new THREE.InstancedBufferAttribute(I, 4)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 9); return g;
     };
-    const S = this.GS = 8, base = Math.round((o.n || 4600) * this.g.q.grass); this.gb = base; const geo = [mk(4, base, 7, 4), mk(3, base, 7, 3), mk(2, base, 7, 2)];
+    const S = this.GS;
+    const base = Math.round((o.n || 4600) * this.g.q.grass); this.gb = base; const geo = [mk(4, base, 7, 4), mk(3, base, 7, 3), mk(2, base, 7, 2)];
     const uni = this.gu = { tM: this.mask, uHgt: U.uHgt, uPush: U.uPush, uGa: { value: new THREE.Color(...(o.a || [.028, .06, .012])) }, uGb: { value: new THREE.Color(...(o.b || [.13, .2, .045])) }, uGc: { value: new THREE.Color(...(o.c || [.21, .19, .07])) }, uGh: { value: new THREE.Vector4(o.h || .40, o.hv || .5, o.w || .0062, S) }, uGl: { value: new THREE.Vector4(this.g.q.grass, 13, 40, o.far || 88) }, uGs: { value: o.snow || 0 }, uGcl: { value: o.clump || 0 }, uWl: { value: this.water }, uPet: { value: this.pet }, uLandV: U.uLand };
     const se = this.se, m = this.gm = std({ color: 0xffffff, roughness: .62, metalness: 0, side: THREE.DoubleSide }, { still: 1,
       key: 'grass' + (se ? '4' : ''), uni: { ...uni, ...(se || {}) }, trans: new THREE.Vector4(1.0, 1.05, .5, 3),
@@ -83,7 +89,7 @@ ${o.spark ? `{vec2 g=floor(P*95.);vec3 rn=vec3(h12(g),h12(g+17.3),h12(g+41.7))-.
       vNor: `{vec2 c=(modelMatrix*vec4(aI.x*uGh.w,0.,aI.y*uGh.w,1.)).xz;vec2 uv=(c-uRect.xy)*uRect.z;vec3 mk=textureLod(tM,uv,0.).rgb;float gh=textureLod(uHgt,uv,0.).r;float D=length(cameraPosition-vec3(c.x,gh,c.y));
 float r3=h12(c*11.7+9.),pe=smoothstep(.03,.60,textureLod(tM,uv,2.4).r);vec2 bo=vec2(h12(c*5.1+position.z*7.7),h12(c*8.3+position.z*3.1));c+=(bo-.5)*.17;float r1=h12(c*7.13),r2=h12(c*3.71+5.);float cl=vf(c*.16),cs=vn(c*.9);mk.b*=mix(1.,smoothstep(.42,.66,vn(c*.85+3.7)*.65+vn(c*2.3)*.35),uGcl);
 float dn=D<uGl.y?1.:D<uGl.z?mix(1.,.27,(D-uGl.y)/(uGl.z-uGl.y)):mix(.27,.045,clamp((D-uGl.z)/(uGl.w-uGl.z),0.,1.));
-float k=smoothstep(0.,.10,dn-aI.w)*smoothstep(uGl.w,uGl.w*.86,D);float dens=mk.b;k*=smoothstep(r3*.75,r3*.75+.22,dens)*step(pe*.82,h12(c*3.3+1.7));k*=smoothstep(.35,1.7,distance(cameraPosition,vec3(c.x,gh+.2,c.y)));if(gh<uWl+.02)k=0.;
+float dens=mk.b,dg=clamp((dens-.03)/.82,0.,1.);float k=smoothstep(0.,.10*mix(.25,1.,dg),dn*dg-aI.w)*smoothstep(uGl.w,uGl.w*.86,D);k*=step(pe*.82,h12(c*3.3+1.7));k*=smoothstep(.35,1.7,distance(cameraPosition,vec3(c.x,gh+.2,c.y)));if(gh<uWl+.02)k=0.;
 float H=uGh.x*(.42+.85*r1*r1+uGh.y*cl)*(.55+.55*dens)*mix(.7,1.25,cs)*mix(1.,.40,pe)*k;float W=uGh.z*(.75+.6*r2)*min(4.6,1./sqrt(max(.05,dn)))*sqrt(1./max(uGl.x,.2));
 float a=(aI.z+bo.x*.8)*6.2831;vec2 f=vec2(cos(a),sin(a));float t=position.y;float ln=(.22+.7*r2)*(.8+.6*cs);
 vec2 wd=uWind.xy;float g1=vf(c*.055-wd*uTime*.62),g2=sin(uTime*(2.6+r1*2.)+r3*6.28+c.x*.8);float wb=(g1*1.35-.32+g2*.075)*uWind.z;vec2 bend=f*ln+wd*wb;
@@ -106,10 +112,10 @@ objectNormal=(vec4(gN,0.)*modelMatrix).xyz;`,
     const S = this.GS, far = 88, pm = this._pm ||= new THREE.Matrix4(), fr = this._fr ||= new THREE.Frustum(), sp = this._sp ||= new THREE.Sphere(); fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let u = 0; this.gt = 0;
     const a0 = Math.floor((c.x - far) / S), a1 = Math.floor((c.x + far) / S), b0 = Math.floor((c.z - far) / S), b1 = Math.floor((c.z + far) / S);
     for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) {
-      const x = (a + .5) * S, z = (b + .5) * S, D = Math.hypot(x - c.x, z - c.z); if (D > far + 5 || Math.abs(x) > this.size / 2 || Math.abs(z) > this.size / 2) continue; const y = this.h(x, z); sp.center.set(x, y, z); sp.radius = 7.2; if (!fr.intersectsSphere(sp)) continue;
+      const x = (a + .5) * S, z = (b + .5) * S, D = Math.hypot(x - c.x, z - c.z); if (D > far + 5 || Math.abs(x) > this.size / 2 || Math.abs(z) > this.size / 2) continue; const gm = this.gz[Math.floor((z - this.x0) / S) * this.gcn + Math.floor((x - this.x0) / S)]; if (!gm) continue; const y = this.h(x, z); sp.center.set(x, y, z); sp.radius = 7.2; if (!fr.intersectsSphere(sp)) continue;
       const d = Math.max(0, Math.hypot(x - c.x, y - c.y, z - c.z) - 5.8), dn = d < 13 ? 1 : d < 40 ? 1 + (.27 - 1) * (d - 13) / 27 : .27 + (.045 - .27) * Math.min(1, (d - 40) / 48), l = d < 9 ? 0 : d < 30 ? 1 : 2, me = this.gpool[u++]; if (!me) return;
       const ge = this.ggeo[l]; if (!me.userData.g || me.userData.l !== l) { me.userData.g = ge.clone(); me.userData.g.attributes = ge.attributes; me.userData.g.index = ge.index; me.geometry = me.userData.g; me.userData.l = l; }
-      me.geometry.instanceCount = Math.ceil(this.gb * Math.min(1, dn + .1)); this.gt += me.geometry.instanceCount; const q = (a * 7 + b * 13) & 3; me.matrix.makeRotationY(q * Math.PI / 2); me.matrix.setPosition(x, 0, z); me.matrixWorld.copy(me.matrix); me.visible = true;
+      me.geometry.instanceCount = Math.ceil(this.gb * dn * gm); this.gt += me.geometry.instanceCount; const q = (a * 7 + b * 13) & 3; me.matrix.makeRotationY(q * Math.PI / 2); me.matrix.setPosition(x, 0, z); me.matrixWorld.copy(me.matrix); me.visible = true;
     }
     for (; u < this.gpool.length; u++) this.gpool[u].visible = false;
   }
