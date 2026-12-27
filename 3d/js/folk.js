@@ -41,7 +41,7 @@ function mouth(g, me) {
   for (let i = 0; i < P.length / 3; i++) { const k = at(P[i * 3], P[i * 3 + 1]); if (k >= 0 && Math.abs(P[i * 3]) < .034 && P[i * 3 + 1] > ly - .021 && P[i * 3 + 1] < ly + .016 && P[i * 3 + 2] > ez - .03 && P[i * 3 + 2] < Z[k] - .0045) C.array[i * 4] = 0; } C.needsUpdate = true;
 }
 /* 모자마다: 머리통에서 띄운 두께, 아래 경계 */
-export const HATS = { start: [.0125, .16], iron: [.014, .05], snail: [.013, .3], turtle: [.014, .1], hedge: [.014, .0], owl: [.014, -.1], whale: [.012, .3], elder: [.0125, .25], smith: [.012, .15], cook: [.013, .30], shop: [.0125, .28], gem: [.012, .34] };
+export const HATS = { start: [.0125, .16], iron: [.014, .05], snail: [.013, .3], turtle: [.014, .1], hedge: [.014, .0], owl: [.014, -.1], whale: [.012, .3], elder: [.0125, .25], smith: [.012, .15], cook: [.013, .30], shop: [.0115, .28], gem: [.012, .34] };
 const HANDS = { relax: [[.30, .42, .25], [.12, .2, .15]], grip: [[1.05, 1.42, .75], [.62, .55, .45]], fist: [[1.35, 1.6, .9], [.75, .7, .5]], open: [[.02, .08, .04], [-.05, .02, .02]], hold: [[.75, 1.05, .6], [.5, .35, .3]], pull: [[.55, 1.5, .5], [.5, .4, .3]] };
 const ICO = new THREE.IcosahedronGeometry(1, 5), qa = Q(), qb = Q(), qc = Q(), va = V(), vb = V(), vc = V(), E = new THREE.Euler();
 export class Folk {
