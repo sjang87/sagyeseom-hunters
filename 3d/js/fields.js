@@ -28,7 +28,7 @@ export const LOOK = {
     trees: { maple: MAPLE([1.04, .72, .68], [.62, .32, .28]), mapley: MAPLE([1.22, 2.45, 1.25], [.82, .84, .40], 'maple'), maple2: MAPLE([.98, .36, .44], [.56, .18, .18]), maple2y: MAPLE([1.20, 1.62, .80], [.78, .66, .32], 'maple2'), bushy: { ...GREEN, geo: 'bush', near: .8, cap: 140, leaf: { tint: [1.9, 1.35, .70], inner: [.80, .62, .30], trans: [1.2, .9, .25, 3] } }, bushr: { ...MAPLE([1.02, .62, .55], [.62, .28, .22], 'bush2'), near: .8, cap: 130 }, ferny: { ...BUSH.fern, geo: 'fern', leaf: { tint: [1.85, 1.10, .55], inner: [.72, .46, .22], trans: [1.2, .8, .3, 3] } } },
     rocks: { tex: ['rock', 'mossy'], top: [.42, 1, 1, 1] },
     flowers: [{ petals: 12, a: [.62, .46, .80], b: [.80, .68, .92], h: .34, r: .032, n: 420, c: [.92, .66, .08] }, { petals: 8, a: [.92, .60, .10], b: [.98, .78, .20], h: .28, r: .028, n: 360 }],
-    drift: { n: 620, a: [.86, .24, .04], b: [.96, .58, .10], size: .036, fall: .7 }, water: { abs: [.70, .42, .56], sca: [.018, .024, .012], wave: .09, scale: .16, speed: .014 },
+    drift: { leaf: 1, n: 620, a: [.86, .20, .03], b: [.98, .60, .10], size: .046, fall: .7 }, water: { abs: [.70, .42, .56], sca: [.018, .024, .012], wave: .09, scale: .16, speed: .014 },
     grade: { exp: 1.62, sat: 1.10, con: 1.24, bloom: .06, rays: .75, key: .2, adapt: .5, adMax: 1.7, tint: [1.04, 1, .95], shadow: [.0010, .0005, .0008] },
   },
   winter: {

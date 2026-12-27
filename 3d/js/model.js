@@ -32,7 +32,7 @@ export function thinOn(o, root, r = 1.2) {
   /* root 가 있으면(사람, 몬스터) 그 자리에서 r 미터까지, 없으면(건물) 상자까지의 거리 */
   const far = c => { const e = c.matrixWorld.elements; TV.set(e[12], e[13], e[14]); if (root) { const m = root.matrixWorld.elements; return Math.hypot(TV.x - m[12], TV.y - m[13] - r * .8, TV.z - m[14]) - r; } if (!box) { g.computeBoundingBox(); box = g.boundingBox; inv = new THREE.Matrix4(); }
     if (o.isInstancedMesh) { let d = 1e9; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, TM); inv.copy(TM).invert(); d = Math.min(d, box.distanceToPoint(TV.set(e[12], e[13], e[14]).applyMatrix4(inv))); } return d; } return box.distanceToPoint(TV.applyMatrix4(inv.copy(o.matrixWorld).invert())); };
-  if (lod.length) { o.onBeforeRender = (_, s, c) => { if (!thin.k) return; const E = far(c) / thin.k; for (let i = lod.length - 1; i >= 0; i--) if (lod[i][2] <= E) { D.start = lod[i][0]; D.count = lod[i][1]; return; } }; o.onAfterRender = back; }
+  if (lod.length) { o.onBeforeRender = (_, s, c) => { const E = thin.k ? far(c) / thin.k : 0; let i = lod.length - 1; while (i >= 0 && lod[i][2] > E) i--; if (i >= 0) { D.start = lod[i][0]; D.count = lod[i][1]; } }; o.onAfterRender = back; }
   if (sh.length) { o.onBeforeShadow = (_, q, c, s) => { if (!thin.k) return; const E = (s.right - s.left) / thin.tx * 1.1; for (let i = sh.length - 1; i >= 0; i--) if (sh[i][2] <= E) { D.start = sh[i][0]; D.count = sh[i][1]; return; } }; o.onAfterShadow = back; }
   return o;
 }

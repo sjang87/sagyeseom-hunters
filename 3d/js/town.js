@@ -95,11 +95,11 @@ const $w = () => { const e = document.querySelector('#panel:not([hidden]) .win')
 function hearths() {
   const P = n => G.land.f.place.find(p => p[0] === n), at = (n, a, y, c) => { const [, x, z, q] = P(n), s = Math.sin(q), k = Math.cos(q); return V(x + a * k + c * s, G.land.h(x, z) + y, z - a * s + c * k); };
   fires = [{ p: at('hearth', 0, .16, 0), s: 1.55, L: 9 }, { p: at('smith', 2.55, 1.12, -1.95), s: .62, L: 15 }, { p: at('cook', 1.1, .20, .75), s: .8, L: 9, w: .4 }]; smoke = [[at('smith', 2.55, 6.7, -2.29), .9, [.30, .29, .29]], [at('cook', 3.62, 6.35, -3.5), .8, [.66, .65, .64]], [at('home', -3.56, 5.95, -.2), .6, [.70, .69, .68]]]; fires.soup = at('cook', 1.1, 1.22, .75); G.fires = fires.map(f => ({ x: f.p.x, y: f.p.y, z: f.p.z, s: Math.min(1.2, f.s) }));
-  lamp = new THREE.PointLight(0xff9a4a, 0, 15, 1.7); key = new THREE.PointLight(0xffe6cc, 0, 6.5, 1.5); for (const l of [lamp, key]) { l.layers.enableAll(); W.g.scene.add(l); } key.w = 0;
+  lamp = new THREE.PointLight(0xff9a4a, 0, 15, 1.7); key = new THREE.PointLight(0xffe6cc, 0, 6.5, 1.5); for (const l of [lamp, key]) { l.layers.enableAll(); W.g.scene.add(l); } key.w = 0; lamp.w = 1; lamp.b = null;
 }
 function burn(t) {
   const c = W.g.cam.position; let b = null, bd = 1e9; for (const f of fires) { const d = Math.hypot(f.p.x - c.x, f.p.z - c.z); if (d < bd) { bd = d; b = f; } if (d > 60) continue; const { x, y, z } = f.p, s = f.s; fire(x, y, z, s, t + (f.w ? 5 : 0), s > 1 ? 1 : 0); }
-  if (b && lamp) { lamp.position.copy(b.p).y += .85 * b.s; lamp.intensity = b.L * (1 + .17 * Math.sin(t * .31) + .12 * Math.sin(t * .77)); }
+  if (b && lamp) { lamp.b ||= b; if (lamp.b === b) lamp.w = Math.min(1, lamp.w + .035); else if ((lamp.w -= .05) <= 0) { lamp.w = 0; lamp.b = b; } b = lamp.b; lamp.position.copy(b.p).y += .85 * b.s; lamp.intensity = lamp.w * b.L * (1 + .17 * Math.sin(t * .31) + .12 * Math.sin(t * .77)); }
   for (const [p, s, col] of smoke) if (t % 13 === (p.x | 0) % 13 && Math.hypot(p.x - c.x, p.z - c.z) < 110) put(0, p.x + rnd(-.1, .1), p.y, p.z + rnd(-.1, .1), .25, rnd(.8, 1.1), .1, rnd(5, 7), col, 0, .28 * s, 1.9 * s, -.06, .22, rnd(-.3, .3)); if (fires.soup && t % 9 === 0) { const p = fires.soup; put(0, p.x + rnd(-.35, .35), p.y, p.z + rnd(-.35, .35), .05, rnd(.5, .8), 0, 2.1, [.95, .94, .92], -.42, .14, .62, -.1, .5, rnd(-.4, .4)); }
 }
 /* 그늘에 선 사람의 얼굴이 어둡게 묻히지 않게, 카메라 쪽 위에서 부드럽게 비춘다 */
