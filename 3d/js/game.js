@@ -84,7 +84,7 @@ export function questEnd(win, why) {
 const BUSY = { notice: 1, fight: 1, flinch: 1, down: 1, stun: 1, trap: 1, zap: 1, dizzy: 1, blind: 1 };
 function questTick() {
   const q = G.q, h = G.me; let fm = null, fd = 36; for (const m of G.mons) if (BUSY[m.st] && gdist(m, h) < fd) { fd = gdist(m, h); fm = m; } G.fightM = fm || (G.mons.find(m => m.st === 'dead' && (m.dk ?? 999) < 150) ?? null); if (!q) return; if (G.over) { if (q.clear > 0 && --q.clear <= 0) pose(); return; } for (const m of G.mons) if (!m.met && m.st === 'notice' && gdist(m, h) < 40) meet(m);
-  if (G.hush > 0) { G.hush--; SND.music(''); } if (q.end > 0) { if (--q.end <= 0 && NET.host) G.finish(true); return; } if (q.left > 0) q.left--; if (NET.host) { if (q.left <= 0) G.finish(false, 'time'); if (q.wait > 0 && --q.wait === 0) spawnNext(); if (G.t % 40 === 0) fitMons(); } if (G.hush > 0) return; if (fm) { G.fightT = 300; if (!G.mons.some(m => m.kind === G.fightK && BUSY[m.st])) G.fightK = fm.kind; } else if (G.fightT > 0) G.fightT--; SND.music(G.fightT > 0 ? 'b_' + G.fightK : 'calm');
+  if (G.hush > 0) { G.hush--; SND.music(''); } if (q.end > 0) { if (--q.end <= 0 && NET.host) G.finish(true); return; } if (q.left > 0) q.left--; if (NET.host) { if (q.left <= 0) G.finish(false, 'time'); if (q.wait > 0 && --q.wait === 0) spawnNext(); if (G.t % 40 === 0) fitMons(); } if (G.hush > 0) return; if (fm && G.area.inCamp(h) && !(S.v.tut & 64)) { S.v.tut |= 64; UI.toast('캠프 안은 안전해요. 몬스터가 들어오지 못해요.'); } if (fm) { G.fightT = 300; if (!G.mons.some(m => m.kind === G.fightK && BUSY[m.st])) G.fightK = fm.kind; } else if (G.fightT > 0) G.fightT--; SND.music(G.fightT > 0 ? 'b_' + G.fightK : 'calm');
 }
 /* 기념사진 자리와 방향: 나뭇잎과 몸에 가리지 않고, 얼굴에 해가 들고, 되도록 쓰러진 몬스터가 뒤에 보이게 */
 function photo(h) {
@@ -142,10 +142,10 @@ export function render(dt, al = 1) {
   } g.render(W.t); void PUSH;
 }
 /* ── 돌리기 ── 느린 장면은 규칙의 시계를 늦춰서 만든다 */
-let last = 0, acc = 0, ms = 16, slowN = 0, good = 0;
+let last = 0, acc = 0, ms = 16, slowN = 0, good = 0, lagN = 0;
 export function pump(now) { let dt = Math.min(.12, (now - last) / 1000); last = now; if (!(dt > 0)) return 0; if (G.slow > 0 && !NET.on) { G.slow -= dt * 60; W.ts += (.3 - W.ts) * ease(20, dt); } else W.ts += (1 - W.ts) * ease(9, dt); const paused = G.menu && G.mode === 'field' && !NET.on; if (paused) W.ts = 0; else if (W.ts < .05) W.ts = 1; acc += dt * (paused ? 1 : W.ts); let n = 0; while (acc >= DT && n < 7) { step(); acc -= DT; n++; } if (n === 7) acc = 0; return dt; }
 /* 느린 컴퓨터에서는 그리는 크기를 저절로 줄인다 */
-function tune(dt) { const g = W.g; ms += (dt * 1000 - ms) * .05; W.fps = 1000 / ms; if (G.mode !== 'field' && G.mode !== 'village' || document.hidden) return; if (++slowN < 50) return; slowN = 0; if (ms > 23 && g.scaleDyn > .62) { g.scaleDyn = Math.max(.62, g.scaleDyn * .9); good = -8; } else if (ms < 17.6 && g.scaleDyn < 1 && ++good > 6) { g.scaleDyn = Math.min(1, g.scaleDyn + .05); good = 0; } }
+function tune(dt) { const g = W.g; ms += (dt * 1000 - ms) * .05; W.fps = 1000 / ms; if (G.mode !== 'field' && G.mode !== 'village' || document.hidden) return; if (++slowN < 50) return; slowN = 0; if (ms > 34 && g.scaleDyn < .63) { if (++lagN > 5) { lagN = 0; UI.slower(); } } else lagN = 0; if (ms > 23 && g.scaleDyn > .62) { g.scaleDyn = Math.max(.62, g.scaleDyn * .9); good = -8; } else if (ms < 17.6 && g.scaleDyn < 1 && ++good > 6) { g.scaleDyn = Math.min(1, g.scaleDyn + .05); good = 0; } }
 export function frame(now) {
   requestAnimationFrame(frame); const dt = pump(now); if (!dt || document.hidden) return; SND.frame(dt); fit(); if (G.mode === 'boot' || G.mode === 'load' || G.mode === 'title') { UI.hud(dt); return; } tune(dt); render(dt, clamp(acc / DT)); UI.hud(dt); UI.tags(dt);
 }

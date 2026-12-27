@@ -1,11 +1,14 @@
 /* 시작: 저장을 읽고, 컴퓨터에 맞는 화면 품질을 고르고, 첫 화면을 연다 */
-import { G, S, UI, SND, NET } from './core.js'; import { init, run, W } from './game.js'; import { loadLocal } from './rules.js'; import { loadPics, bigPic, ORN } from './pic.js'; import { loadAnim } from './anim.js'; import { $, esc, X, initUI } from './ui.js'; import { ACT, focusTitle } from './menu.js'; import { isTouch, In } from './input.js'; import './town.js'; import './net.js'; import './tags.js';
+import { G, S, UI, SND, NET } from './core.js'; import { init, run, W } from './game.js'; import { loadLocal } from './rules.js'; import { loadPics, bigPic, ORN } from './pic.js'; import { loadAnim } from './anim.js'; import { $, esc, X, initUI } from './ui.js'; import { ACT, focusTitle } from './menu.js'; import { isTouch, In } from './input.js'; import './town.js'; import './net.js'; import './tags.js'; import { door } from './door.js'; import { lod } from './folk.js';
 /* 그래픽 장치 이름으로 어림잡은 품질. 실제로 느리면 게임이 그리는 크기를 저절로 줄인다 */
+const LOW = 'sagyeseom-3d-low', low = () => { try { return +(localStorage.getItem(LOW) ?? 9); } catch { return 9; } };
 function guess() {
   try { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 0; const e = c.getExtension('WEBGL_debug_renderer_info'), n = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; c.getExtension('WEBGL_lose_context')?.loseContext(); if (/swiftshader|llvmpipe|basic render|software/i.test(n)) return 0; if (isTouch()) return /apple/i.test(n) ? 1 : 0; if (/RTX|RX ?[67]\d{3}|RX ?9\d{3}|Arc\W+[AB]\d|M[1-9] (Pro|Max|Ultra)/i.test(n)) return 3; if (/GTX ?(10[678]|16)|RX ?5\d{2,3}|Apple M|Quadro/i.test(n)) return 2; if (/Intel|Radeon\(TM\)|Vega|UHD|Iris/i.test(n)) return 1; return 2; } catch { return 1; }
 }
-let auto = null; const level = () => { const q = (S.v || X.tmp)?.opt.q ?? -1; return q >= 0 ? q : auto ??= guess(); }, lo = l => document.documentElement.toggleAttribute('data-lo', l === 0);
+let auto = null; const level = () => { const q = (S.v || X.tmp)?.opt.q ?? -1; return q >= 0 ? q : auto ??= Math.min(guess(), low()); }, lo = l => { document.documentElement.toggleAttribute('data-lo', l === 0); lod.hair = [.3, .55, .9, 1][l]; };
 UI.quality = () => { const l = level(); lo(l); document.body.classList.toggle('lo', l === 0); if (W.g && W.g.level !== l) { W.g.setLevel(l); W.g.scaleDyn = 1; } };
+/* 그리는 크기를 줄여도 느리면 품질을 한 단계 내린다('자동'일 때만) */
+UI.slower = () => { const l = level(); if ((S.v?.opt.q ?? -1) >= 0 || l < 1) return; auto = l - 1; try { localStorage.setItem(LOW, auto); } catch { /* 저장이 막힌 브라우저 */ } UI.quality(); UI.toast('부드럽게 움직이도록 그림 품질을 한 단계 낮췄어요. 설정에서 바꿀 수 있어요.'); };
 /* ── 첫 화면 ── */
 let raf = 0; function petals(c) {
   const x = c.getContext('2d'), N = 46, L = Array.from({ length: N }, () => ({ x: Math.random(), y: Math.random(), z: .35 + Math.random() ** 2 * 1.5, a: Math.random() * 6, s: Math.random() * 2 - 1, p: Math.random() * 6 })); let t0 = performance.now(); cancelAnimationFrame(raf);
@@ -16,6 +19,7 @@ UI.front = () => {
   $('#title').innerHTML = `<div class="bg"${u ? ` style="background-image:url(${u})"` : ''}></div><canvas id="pet"></canvas><div class="in"><div class="logo">${ORN('', 1)}<h1><span>사계섬</span>사냥단</h1><p>멈춰 버린 계절을 깨우러 떠나는 사냥</p></div><nav>${s ? `<button data-a="play">이어하기<small>${esc(s.name)} · ${s.ch > 5 ? '계절을 되찾은 사냥꾼' : s.ch + 1 + '번째 이야기'}</small></button>` : '<button data-a="newgame">시작하기</button>'}<button data-a="open|net">${hash ? '초대받은 방에 들어가기' : '친구와 같이 하기'}</button>${s ? '<button data-a="newgame">처음부터 새로</button>' : ''}<button data-a="open|help">조작법</button><button data-a="open|opt">설정</button></nav></div><i class="ver">3D판 1</i>`; $('#title').hidden = false; petals($('#pet')); setTimeout(focusTitle, 60);
 };
 async function main() {
-  S.v = loadLocal(); const l = level(); lo(l); if (!document.createElement('canvas').getContext('webgl2')) throw Error('webgl2'); init($('#cv'), $('#words'), l); initUI(ACT); document.body.classList.toggle('lo', l === 0); await Promise.all([loadPics(), loadAnim(), ...['500 16px Pre', '700 16px Pre', '500 16px Ham', '700 16px Ham'].map(f => document.fonts.load(f, '사계섬'))]); UI.front(); UI.load(false); run();
+  await door();
+  S.v = loadLocal(); const l = level(); lo(l); if (!document.createElement('canvas').getContext('webgl2')) throw Error('webgl2'); init($('#cv'), $('#words'), l); initUI(ACT); $('#cv').addEventListener('webglcontextlost', e => { e.preventDefault(); try { localStorage.setItem(LOW, Math.max(0, level() - 1)); } catch { /* 저장이 막힌 브라우저 */ } UI.fatal(Error('lost')); }); document.body.classList.toggle('lo', l === 0); await Promise.all([loadPics(), loadAnim(), ...['500 16px Pre', '700 16px Pre', '500 16px Ham', '700 16px Ham'].map(f => document.fonts.load(f, '사계섬'))]); UI.front(); UI.load(false); run();
 }
 main().catch(e => { console.error(e); UI.fatal ? UI.fatal(e) : 0; });

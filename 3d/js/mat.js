@@ -25,7 +25,7 @@ const COMMON_F = `
 uniform float uTime;uniform sampler2D uLand;uniform vec4 uRect;uniform vec2 uFar;uniform vec3 uSunDir,uSunCol,uFogCol,uFogSun;uniform vec4 uFogP,uCloud,uWind;uniform float uAmb;uniform vec3 uBnc;uniform vec4 uHitP,uSee;uniform float uDz;varying vec3 vW;
 float gSun=1.;${NOISE}
 /* 눈앞을 가리는 것은 스르르 비쳐 보인다. k 가 1 이면 카메라에서 사냥꾼까지의 길도 튼다 */
-void seeThru(float k){if(uSee.w<=0.)return;vec3 p=vW-cameraPosition,A=uSee.xyz-cameraPosition;float L=max(length(A),.01),e=smoothstep(mix(.7,2.1,k),mix(.35,.8,k),length(p));if(k>0.){float t=dot(p,A)/L;if(t>0.&&t<L-.3)e=max(e,.94*smoothstep(1.,.45,length(p-A*(t/L))/(uSee.w*mix(.45,1.,t/L))));}if(fract(52.9829189*fract(dot(gl_FragCoord.xy+uDz,vec2(.06711056,.00583715))))<e)discard;}
+void seeThru(float k){vec3 p=vW-cameraPosition,A=uSee.xyz-cameraPosition;float L=max(length(A),.01),n=uSee.w>0.?1.:2.1,e=smoothstep(mix(.7,2.1*n,k),mix(.35,.8*n,k),length(p));if(k>0.&&uSee.w>0.){float t=dot(p,A)/L;if(t>0.&&t<L-.3)e=max(e,.94*smoothstep(1.,.45,length(p-A*(t/L))/(uSee.w*mix(.45,1.,t/L))));}if(fract(52.9829189*fract(dot(gl_FragCoord.xy+uDz,vec2(.06711056,.00583715))))<e)discard;}
 /* a 가 음수면 모습을 감추는 중: 눈가루처럼 흩어지고 가장자리만 반짝인다 */
 float hitK(float a){if(a<0.){float n=smoothstep(.24,.76,vn(vW.xy*6.+vec2(vW.z*4.3,uTime*1.3))*.55+vn(vW.zy*13.+vec2(vW.x*7.1,uTime*2.2))*.45);if(n<-a)discard;return 1.4*smoothstep(mix(.14,.42,-a),0.,n+a);}vec3 d=vW-uHitP.xyz;return a*exp(-dot(d,d)/(uHitP.w*uHitP.w));}
 float cloudSh(vec3 p){vec2 q=(p.xz-uSunDir.xz/max(uSunDir.y,.15)*p.y)*uCloud.x+uTime*vec2(.011,.006);return 1.-uCloud.y*smoothstep(.42,.72,vf(q));}

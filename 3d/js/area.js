@@ -5,7 +5,7 @@ export class Area {
   constructor(id, def, land) {
     this.id = id; this.def = def; this.land = land; const f = land.f; this.rooms = f.rooms.map(r => ({ ...r })); this.links = f.links; this.grid = new Map(); this.solid = []; this.open = {}; this.x0 = land.x0; this.size = land.size;
     for (const t of f.trees) if (this.at(t[1], t[3]) > -6) this.addSolid(t[1], t[3], (TRUNK[t[0]] ?? .45) * t[4], 1); for (const r of f.rocks) if (this.at(r[1], r[3]) > -6) this.addSolid(r[1], r[3], r[4] * .92); for (const q of f.solid || []) this.addSolid(q[0], q[1], q[2], q[2] > 1.2);
-    const c = this.rooms[0]; this.camp = { x: c.x, z: c.z }; this.nodes = []; this.gims = []; this.traces = []; this.smalls = [];
+    const c = this.rooms[0]; this.camp = { x: c.x, z: c.z }; this.cr = id === 'village' ? 0 : c.r + 1; this.nodes = []; this.gims = []; this.traces = []; this.smalls = [];
   }
   /* 가장자리까지 남은 거리. 0보다 크면 걸을 수 있는 땅 */
   at(x, z) { return -this.land.d(x, z); }
@@ -14,7 +14,9 @@ export class Area {
   near(x, z, r = 0) { const out = new Set(); for (let i = Math.floor((x - r) / 12); i <= Math.floor((x + r) / 12); i++) for (let j = Math.floor((z - r) / 12); j <= Math.floor((z + r) / 12); j++) for (const s of this.grid.get(i * 1000 + j) || []) out.add(s); return out; }
   /* 허리보다 깊은 물에는 들어가지 않는다 */
   deep(x, z) { return this.land.water > -50 && this.land.h(x, z) < this.land.water - .62; }
-  free(x, z, r = .4) { if (this.at(x, z) < r || this.deep(x, z)) return false; for (const s of r > 1 ? this.near(x, z, r) : this.grid.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []) if (!s.off && Math.hypot(s.x - x, s.z - z) < s.r + r * .85) return false; return true; }
+  /* 캠프 둘레 안쪽. 큰 몬스터는 들어오지 못하고, 이 안에서는 다치지 않는다 */
+  inCamp(p, m = 0) { return this.cr > 0 && Math.hypot(p.x - this.camp.x, p.z - this.camp.z) < this.cr + m; }
+  free(x, z, r = .4) { if (this.at(x, z) < r || this.deep(x, z) || r > 1.4 && this.cr && Math.hypot(x - this.camp.x, z - this.camp.z) < this.cr + r) return false; for (const s of r > 1 ? this.near(x, z, r) : this.grid.get(Math.floor(x / 12) * 1000 + Math.floor(z / 12)) || []) if (!s.off && Math.hypot(s.x - x, s.z - z) < s.r + r * .85) return false; return true; }
   /* 벽을 따라 미끄러지며 이동한다. 부딪히면 true */
   move(e, dx, dz, r = .4) {
     let hit = false; const l0 = Math.hypot(dx, dz); if (!l0) return false; const n = Math.max(1, Math.ceil(l0 / Math.max(.2, r * .5))); dx /= n; dz /= n; const l = l0 / n;
@@ -22,7 +24,7 @@ export class Area {
       if (!this.free(e.x, e.z, r)) { const g = this.push(e.x, e.z, r); e.x += g[0]; e.z += g[1]; }
       if (this.free(e.x + dx, e.z + dz, r)) { e.x += dx; e.z += dz; continue; } hit = true;
       /* 막은 것의 겉을 따라 흐르게: 바깥쪽 방향을 찾아 그만큼 뺀다 */
-      let nx = 0, nz = 0; const X = e.x + dx, Z = e.z + dz; const q = .35, a = this.at(X, Z); if (a < r) { nx = this.at(X + q, Z) - this.at(X - q, Z); nz = this.at(X, Z + q) - this.at(X, Z - q); } else if (this.deep(X, Z)) { nx = this.h(X + q, Z) - this.h(X - q, Z); nz = this.h(X, Z + q) - this.h(X, Z - q); } for (const s of this.near(X, Z, r)) { const d = Math.hypot(X - s.x, Z - s.z); if (!s.off && d < s.r + r * .85 && d > .001) { nx += (X - s.x) / d; nz += (Z - s.z) / d; } }
+      let nx = 0, nz = 0; const X = e.x + dx, Z = e.z + dz; const q = .35, a = this.at(X, Z); if (a < r) { nx = this.at(X + q, Z) - this.at(X - q, Z); nz = this.at(X, Z + q) - this.at(X, Z - q); } else if (this.deep(X, Z)) { nx = this.h(X + q, Z) - this.h(X - q, Z); nz = this.h(X, Z + q) - this.h(X, Z - q); } for (const s of this.near(X, Z, r)) { const d = Math.hypot(X - s.x, Z - s.z); if (!s.off && d < s.r + r * .85 && d > .001) { nx += (X - s.x) / d; nz += (Z - s.z) / d; } } if (r > 1.4 && this.cr) { const c = this.camp, d = Math.hypot(X - c.x, Z - c.z); if (d < this.cr + r) { nx += (X - c.x) / d; nz += (Z - c.z) / d; } }
       const m = Math.hypot(nx, nz); if (m > 1e-4) { nx /= m; nz /= m; const k = dx * nx + dz * nz; if (k < 0) { const sx = dx - nx * k * 1.02, sz = dz - nz * k * 1.02; if (this.free(e.x + sx, e.z + sz, r)) { e.x += sx; e.z += sz; continue; } } }
       const px = -dz / l, pz = dx / l; for (const s of [1, -1]) { const k = s * l * .8; if (this.free(e.x + px * k, e.z + pz * k, r) && this.free(e.x + dx * 3 + px * s * r * 2, e.z + dz * 3 + pz * s * r * 2, r)) { e.x += px * k; e.z += pz * k; break; } }
     }

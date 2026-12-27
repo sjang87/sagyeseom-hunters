@@ -37,7 +37,7 @@ export function shotHit(s, x0, y0, z0) {
 export function dummy(m) { const h = G.me, D = G.dummy, cr = Math.random() < G.stat.crit, n = Math.round(G.stat.atk * m.mv * .7 * SHARP[sharpLv(h.sharp)].raw * (cr ? 1.35 : 1) * rnd(.95, 1.05)); SND.play(WTYPE[h.wt].kind, D); if (m.big) SND.play('big', D); freeze(m.hs); G.cam.shake(m.big ? .4 : .12); FX.num(D.x, D.y + 1.9, D.z, n, { crit: cr, big: m.big || cr }); FX.hit(D.x - Math.sin(h.aim) * .3, D.y + 1.25, D.z - Math.cos(h.aim) * .3, { big: m.big || 0, straw: 1, a: h.aim }); G.dummyHit = 16; G.dummyDir = h.aim; S.v.tut |= 4; }
 /* ── 내가 맞았을 때 ── kind 0 움찔, 1 날아감 */
 export function hitMe(dmg, kind, x, z, bad) {
-  const h = G.me, st = G.stat; if (!h || G.mode !== 'field' || G.over || ['down', 'ride'].includes(h.act)) return false; const fr = 14 + 3 * st.S('roll');
+  const h = G.me, st = G.stat; if (!h || G.mode !== 'field' || G.over || ['down', 'ride'].includes(h.act) || G.area.inCamp(h)) return false; const fr = 14 + 3 * st.S('roll');
   if (h.act === 'roll' && h.at <= fr) { if (!h.just) { h.just = 1; h.zeal = 260; h.sta = Math.min(h.staMax, h.sta + 24); SND.play('dodge', h); if (!NET.on) G.slow = 26; FX.flash(.35, '#a8f0ff'); sayMe('아슬!', '#8ff0ff', 1); FX.dodge(h); G.nDodge++; if (st.has('hedge', 4)) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; G.shots.push({ k: 'arrow', spine: 1, own: 1, x: h.x, y: h.y + 1, z: h.z, vx: Math.sin(a) * 26, vy: 0, vz: Math.cos(a) * 26, g: 2, t: 0, life: 30, mv: .2, lv: 1, d: 6 }); } } return false; }
   if (h.inv > 0) return false;
   if (h.act === 'guard') {
@@ -52,7 +52,7 @@ export function hitMe(dmg, kind, x, z, bad) {
 }
 function faint(h) { h.hp = h.red = 0; h.fin = null; h.vx = h.vz = 0; h.start('down', 0, { downT: NET.on && [...G.pals.values()].some(p => p.map === h.map) ? 720 : 130, gone: 0 }); h.down = 1; SND.play('faint', h); if (!NET.on) G.slow = 30; }
 /* 쓰러져 있는 동안 */
-export function faintDone(h) { if (h.gone || h.at < h.downT || G.over) { if (!h.gone && h.downT > 200 && h.at % 60 === 1) sayMe(Math.ceil((h.downT - h.at) / 60) + '', '#ff8a80'); return; } h.gone = 1; h.down = 0; if (NET.host) addFaint(S.v.name); else NET.ev?.(['fa']); toCamp(); UI.toast('콩이가 캠프까지 데려왔어요.'); }
+export function faintDone(h) { if (h.gone || h.at < h.downT || G.over) { if (!h.gone && h.downT > 200 && h.at % 60 === 1) sayMe(Math.ceil((h.downT - h.at) / 60) + '', '#ff8a80'); return; } h.gone = 1; h.down = 0; if (NET.host) addFaint(S.v.name); else NET.ev?.(['fa']); toCamp(); if (!G.over) UI.toast('콩이가 캠프까지 데려왔어요.'); }
 export function toCamp() { const h = G.me, c = G.area.camp; UI.fade(() => { const st = G.area.start; if (st) { h.put(st.x, st.z, st.ry); h.ry = h.ryv = st.ry; } else { h.put(c.x + 1, c.z + 4.4, 0); h.ry = dirTo(h, G.area.rooms[1] || c); } h.end(); h.hp = h.red = G.stat.hp; h.sta = h.staMax = Math.max(h.staMax, 80); h.bad = {}; h.inv = 120; h.down = 0; if (G.bean) { G.bean.x = h.x - 1.2; G.bean.z = h.z + .4; } G.cam.snap(h.ry); }); }
 export function revive() { const h = G.me; if (h.act !== 'down') return; h.end(); h.down = 0; h.hp = h.red = Math.round(G.stat.hp * .5); h.inv = 120; heal(1); sayMe('고마워!', '#ffd0de', 1); }
 /* ── 아이템 ── */

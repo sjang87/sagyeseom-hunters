@@ -33,7 +33,7 @@ export function doEv(e) {
     case 'A': G.areas.push({ k: e[1], x: N(2), z: N(3), y: G.area.h(N(2), N(3)), r: N(4), life: num(e[5], 1, 1200), dmg: N(6), vx: N(7), vz: N(8), t: 0 }); break;
     case 'W': G.waves.push({ x: N(1), z: N(2), y: G.area.h(N(1), N(2)), r: N(3), sp: N(4), max: N(5), dmg: N(6), k: e[7] || '' }); break;
     case 'V': G.tides.push({ a: N(1), x: N(2), z: N(3), g: N(4), gw: N(5), sp: N(6), dmg: N(7), w: N(8), len: N(9), go: 0 }); break;
-    case 'R': { const x = N(1), z = N(2), far = N(3), lv = G.stat.S('ear'), m = uidMon(e[4]); SND.play('roar', { x, z, k: m?.kind }); const d = Math.hypot(h.x - x, h.z - z); G.cam.shake(.75 * clamp(1.3 - d / 40, 0, 1)); FX.roar(m || { x, z, y: G.area.h(x, z) }, far); if (d < far && lv < 2 && !h.inv && ['', 'atk', 'charge', 'draw', 'drink', 'whet', 'gather', 'shoot', 'throw'].includes(h.act)) { h.fin = null; h.start('cover', lv ? 28 : 58, { kx: 0, kz: 0 }); } break; }
+    case 'R': { const x = N(1), z = N(2), far = N(3), lv = G.stat.S('ear'), m = uidMon(e[4]); SND.play('roar', { x, z, k: m?.kind }); const d = Math.hypot(h.x - x, h.z - z); G.cam.shake(.75 * clamp(1.3 - d / 40, 0, 1)); FX.roar(m || { x, z, y: G.area.h(x, z) }, far); if (d < far && lv < 2 && !h.inv && !G.area.inCamp(h) && ['', 'atk', 'charge', 'draw', 'drink', 'whet', 'gather', 'shoot', 'throw'].includes(h.act)) { h.fin = null; h.start('cover', lv ? 28 : 58, { kx: 0, kz: 0 }); } break; }
     case 'F': FX.ev(e[1], N(2), N(3), e[4], uidMon(e[5])); fxSound(e[1], N(2), N(3), e[4], uidMon(e[5])); break;
     case 'B': { const m = uidMon(e[1]), P = m && MON[m.kind].parts[e[2]]; if (!P) break; m.brk[e[2]] = 1; const c = m.hits.find(q => q.id === e[2]) || { x: m.x, y: m.y + 2, z: m.z }; SND.play('break', m); G.stop = Math.max(G.stop, 10); if (!NET.on) G.slow = 18; G.cam.shake(.9); FX.breakPart(m, e[2], c); FX.word(c.x, c.y + 1.6, c.z, P.n + ' 결정 부수기!', '#e6b8ff', 1); if (P.drop) { G.breaks.push([m.kind, P.drop]); if (Math.random() < .5) { const [x, z] = open(c.x + rnd(-1.6, 1.6), c.z + rnd(-1.6, 1.6)); G.shines.push({ k: 'drop', id: P.drop, x, z, y: G.area.h(x, z), y0: c.y, x0: c.x, z0: c.z, t: 0 }); } } break; }
     case 'C': {
@@ -136,9 +136,9 @@ export class Foe {
     const g = this.esc || this.wp || t, d = this.face(g, tk), a = this.esc ? dirTo(this, g) : this.ry; if (this.esc) this.slip(g, v * DT); else this.go(a, v * clamp(Math.cos(d) * 1.3 - .2, .12, 1));
   }
   reach(tx, tz, max) { const d = Math.hypot(tx - this.x, tz - this.z), n = Math.ceil(Math.min(d, max) / .5); let x = this.x, z = this.z; for (let i = 1; i <= n; i++) { const k = Math.min(max, d) / (d || 1) * i / n, a = this.x + (tx - this.x) * k, b = this.z + (tz - this.z) * k; if (!G.area.free(a, b, 1.5)) break; x = a; z = b; } return [x, z]; }
-  foes() { const o = []; if (G.me && G.me.act !== 'down' && !G.over) o.push(G.me); for (const p of G.pals.values()) if (p.map === G.me.map && !p.down) o.push(p); return o; }
-  tg() { if (this.tgt && (this.tgt.act === 'down' || this.tgt.down || this.tgt !== G.me && this.tgt !== G.bean && !G.pals.has(this.tgt.id))) this.tgt = null; return this.tgt || this.choose() || { x: this.x + Math.sin(this.ry) * 5, z: this.z + Math.cos(this.ry) * 5, none: 1 }; }
-  choose() { const f = this.foes(); if (!f.length) return this.tgt = null; let b = null, s = -1e9; for (const p of f) { const v = -gdist(this, p) * .8 + rnd(12) + (this.mad[p === G.me ? 'me' : p.id] || 0) / this.max * 13; if (v > s) { s = v; b = p; } } if (G.bean && G.bean.st !== 'ko' && gdist(this, G.bean) < 7 && Math.random() < .14) b = G.bean; return this.tgt = b; }
+  foes() { const o = [], F = G.area; if (G.me && G.me.act !== 'down' && !G.over && !F.inCamp(G.me)) o.push(G.me); for (const p of G.pals.values()) if (p.map === G.me.map && !p.down && !F.inCamp(p)) o.push(p); return o; }
+  tg() { if (this.tgt && (this.tgt.act === 'down' || this.tgt.down || G.area.inCamp(this.tgt) || this.tgt !== G.me && this.tgt !== G.bean && !G.pals.has(this.tgt.id))) this.tgt = null; return this.tgt || this.choose() || { x: this.x + Math.sin(this.ry) * 5, z: this.z + Math.cos(this.ry) * 5, none: 1 }; }
+  choose() { const f = this.foes(); if (!f.length) return this.tgt = null; let b = null, s = -1e9; for (const p of f) { const v = -gdist(this, p) * .8 + rnd(12) + (this.mad[p === G.me ? 'me' : p.id] || 0) / this.max * 13; if (v > s) { s = v; b = p; } } if (G.bean && G.bean.st !== 'ko' && gdist(this, G.bean) < 7 && !G.area.inCamp(G.bean) && Math.random() < .14) b = G.bean; return this.tgt = b; }
   knock(st, d) { if (this.st === 'dead') return; this.act = null; if (this.hot || this.jet) cast('h', this.uid); this.hot = this.jet = null; this.fade = 1; this.st = st; this.sT = Math.round(d); this.to(); if (st !== 'flinch') this.unball(); this.cool = 26; if (st === 'down') this.rode = 0; if (st === 'flinch') this.kick(this.X.flinch || {}); if (['flinch', 'down', 'trap', 'zap'].includes(st)) cast('F', 'cry', r2(this.x), r2(this.z), 0, this.uid); }
   /* 토벌('hunt')되거나 포획('nap')된다. 넘어져 있을 때 토벌하면 그대로 축 늘어진다 */
   die(how = 'hunt') { if (this.st === 'dead') return; const low = this.st === 'down' && this.p.flop > .5 ? 1 : 0; this.act = null; this.unball(); this.jet = null; this.to(); this.hp = 0; this.rage = this.tired = this.pois = 0; this.fz = 0; this.fade = 1; this.st = 'dead'; cast('D', this.uid, how, low); }
@@ -197,7 +197,8 @@ export class Foe {
     }
     /* 싸움 */
     if (this.act) { if (this.act.next().done) { this.act = null; if (this.st === 'fight') { this.to({}, 30); this.cool = Math.round(rnd(20, 48) * (this.rage ? .55 : this.tired ? 2.1 : 1) / this.sp); this.choose(); } } return; }
-    if (!near1 || near1[0] > 34) { if (++this.lost > 420 && this.kind !== 'whale') { this.lost = 0; this.st = 'calm'; this.rage = 0; this.cool = 60; this.room = G.area.roomAt(this.x, this.z); } } else this.lost = 0;
+    if (!near1 || near1[0] > 34) { if (++this.lost > 420 && this.kind !== 'whale') { this.lost = 0; this.st = 'calm'; this.rage = 0; this.cool = 60; this.room = G.area.roomAt(this.x, this.z) || 1; } } else this.lost = 0;
+    if (!near1) { this.watch(spd); return; }
     if (this.wantRage && !this.tired) { this.wantRage = 0; this.ang = 0; this.rage = 2100; cast('Z', this.uid); this.act = roar(this, 1); return; }
     if (this.kind === 'whale') { const ph = this.hp > this.max * .75 ? 0 : this.hp > this.max * .5 ? 1 : this.hp > this.max * .25 ? 2 : 3; if (ph > this.phase) { this.phase = ph; cast('M', 'phase' + ph, 'whale'); this.act = roar(this, 1); return; } }
     else if (this.hp < this.max * .22 && !this.limped) { this.limped = 1; this.rage = 0; cast('M', 'weak', this.kind); if (G.area.def.nest !== undefined && !this.stayPut) { this.leave(G.area.def.nest, 1); return; } } else if (--this.stay < 0 && !this.rage && !this.limped) { this.leave(); return; }
@@ -205,6 +206,8 @@ export class Foe {
     if (!this.X.fly && this.kind !== 'owl' && !G.area.clear(this, t, 1, 1.5) && !this.end) { this.act = detour(this); return; }
     const L = BRAIN[this.kind](this, t, d, Math.abs(a) > 1.9).filter(x => x && x[1] > 0).map(x => [x[0], x[0] === this.last ? x[1] * .3 : x[1]]); let s = L.reduce((a, b) => a + b[1], 0) * Math.random(), f = L[0][0]; for (const [g, w] of L) if ((s -= w) < 0) { f = g; break; } this.last = f; this.act = f(this, t);
   }
+  /* 사냥꾼이 모두 캠프로 피했거나 쓰러졌다: 그쪽을 노려보다가 자기 자리로 돌아간다 */
+  watch(spd) { let b = null, d = 1e9; for (const p of [G.me, ...G.pals.values()]) if (p.map === undefined || p.map === G.me.map) { const q = gdist(this, p); if (q < d) { d = q; b = p; } } if (!b) return; const c = G.area.rooms[1]; if (this.lost < 150 || gdist(this, c) < 12) { this.face(b, .7); this.look(b); } else { this.stride(c, spd * .7); this.look(null); } }
   /* 고개로 바라보기 */
   look(t, k = 30) { if (!t) return; const a = angDiff(this.ry, dirTo(this, t)); this.add({ hy: clamp(a, -1.1, 1.1) }, k); }
   leave(to, limp) {
@@ -217,7 +220,7 @@ export class Foe {
 }
 /* 방장 쪽에서 실제로 체력을 깎는다 */
 export function hurtMon(m, pid, dmg, pd, ki, stun, sta, stv, top, x, y, z, from) {
-  if (!m || m.st === 'dead') return; const P0 = MON[m.kind].parts[pid]; if (!P0) return; dmg = num(dmg, 0, 9000); pd = num(pd, 0, 12000); if (m.st === 'sleep') { m.nest = 0; m.st = 'flinch'; m.sT = 50; cast('F', 'growl', m.x, m.z, 0, m.uid); } if (m.st === 'calm') m.alert = 1; if (m.st === 'travel' && !m.limp) m.alert = 1;
+  if (!m || m.st === 'dead') return; const P0 = MON[m.kind].parts[pid]; if (!P0) return; dmg = num(dmg, 0, 9000); pd = num(pd, 0, 12000); if (m.st === 'sleep') { m.nest = 0; m.st = 'flinch'; m.sT = 50; cast('F', 'growl', m.x, m.z, 0, m.uid); } if (m.st === 'calm') m.alert = 1; if (m.st === 'travel' && !m.limp) m.alert = 1; if (!m.foes().length) m.lost += 90;
   m.hp -= dmg; if (G.q && G.q.def.type === 'capture') m.hp = Math.max(m.hp, m.max * .04); m.mad[from] = (m.mad[from] || 0) + dmg; for (const k in m.mad) m.mad[k] *= .995; if (m.hp <= 0) { m.die(); return; } m.pd[pid] = (m.pd[pid] || 0) + pd; const free = !OPEN[m.st] || m.st === 'dizzy', solid = m.ballK > .5 && !top;
   if (P0.brk && !P0.cut && !m.brk[pid] && m.pd[pid] >= P0.brk * m.max) { cast('B', m.uid, pid); if (free && !solid) m.knock('flinch', 60); } if (P0.cut && !m.sev && ki !== 1 && m.pd[pid] >= P0.brk * m.max) { cast('C', m.uid, ...tailSpot(m)); m.sev = true; if (free) { m.unball(); m.knock('down', 180); } }
   m.fl += dmg; if (['foot', 'paw', 'claw', 'fin'].includes(pid)) m.leg += dmg; if (free && !solid) { if (top || m.leg > m.legMax) { m.leg = 0; m.legMax *= 1.22; m.knock('down', m.kind === 'whale' ? 210 : 240); cast('F', 'land', m.x, m.z, 3, m.uid); } else if (m.fl > m.flMax) { m.fl = 0; m.flMax *= 1.08; const air = m.up > 1.2 && !m.X.fly; m.knock(air ? 'down' : 'flinch', air ? 230 : 40); } }

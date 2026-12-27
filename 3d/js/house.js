@@ -5,9 +5,11 @@ const LAY = ['beam', 'siding', 'plaster', 'rubble', 'tile', 'cloth', 'metal', 's
 /* 재질마다: 1미터에 몇 번 되풀이되는지, 거칠기, 쇠인지, 울퉁불퉁한 정도 / 평균 색으로 나누는 값 */
 const SC = [1.15, .72, .42, .55, .85, 2.1, 1.2, .95, .46, 1], RO = [.74, .84, .93, .86, .66, .92, .40, .93, .78, .55], ME = [0, 0, 0, 0, 0, 0, .85, 0, 0, 0], NO = [1.15, 1, .9, 1.25, .8, .7, .5, 1.1, 1, 0], IM = [[2, 2, 2], [2, 2.04, 2.08], [1.52, 1.74, 2.25], [1.78, 1.98, 2.31], [2, 2, 2], [2, 2, 2], [2, 2, 2], [1.43, 1.89, 3.69], [2.05, 2.08, 2.16], [1, 1, 1]];
 const arr = (n, a) => `float ${n}(int i){${a.map((q, i) => i < a.length - 1 ? `if(i==${i})return ${q.toFixed(3)};` : `return ${q.toFixed(3)};`).join('')}}`, arr3 = (n, a) => `vec3 ${n}(int i){${a.map((q, i) => (i < a.length - 1 ? `if(i==${i})` : '') + `return vec3(${q.map(x => x.toFixed(3)).join()});`).join('')}}`;
-let MAT = null, TX = [];
-export async function houseMat(level = 2) {
-  if (MAT) return MAT; const n = level < 1 ? 512 : 1024; const [c, nn] = TX = await Promise.all([L.texArray(LAY.map(k => `house/${k}_c.webp`), n, 1), L.texArray(LAY.map(k => `house/${k}_n.jpg`), n)]);
+let MAT = null, MP = null, TX = [];
+/* 여러 건물이 한꺼번에 부르므로, 만드는 중인 약속을 나눠 갖는다. 질감은 온 마을에 한 벌뿐이다 */
+export const houseMat = (level = 2) => MP ||= makeMat(level);
+async function makeMat(level) {
+  const n = level < 1 ? 512 : 1024; const [c, nn] = TX = await Promise.all([L.texArray(LAY.map(k => `house/${k}_c.webp`), n, 1), L.texArray(LAY.map(k => `house/${k}_n.jpg`), n)]);
   MAT = std({ roughness: 1, metalness: 1, side: THREE.DoubleSide }, { still: 1,
     key: 'house', uni: { hC: v(c), hN: v(nn) },
     vPars: 'attribute vec4 aC;attribute vec4 skinIndex;centroid varying vec4 vC;flat varying int vL;centroid varying vec3 vQ;varying vec2 vT;varying vec3 vN;', vEnd: 'vC=aC;vL=int(skinIndex.x+.5);vQ=skinIndex.yzw/255.;vT=uv;vN=mat3(modelMatrix)*normal;\n#ifdef USE_INSTANCING\nvN=mat3(modelMatrix)*mat3(instanceMatrix)*normal;\n#endif\n',
@@ -40,4 +42,4 @@ export async function placeAll(g, land, level) {
   g.scene.add(grp); return grp;
 }
 /* 마을을 떠날 때 */
-export function dropHouses() { if (!MAT) return; MAT.dispose(); for (const t of TX) t.dispose(); MAT = null; TX = []; dropBin(/^house\//); }
+export function dropHouses() { if (!MAT) return; MAT.dispose(); for (const t of TX) t.dispose(); MAT = MP = null; TX = []; dropBin(/^house\//); }

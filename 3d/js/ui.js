@@ -157,7 +157,10 @@ function load(on, def) {
   const e = $('#load'); clearTimeout(ot); if (!on) { const i = $('.pg i', e); if (i) i.style.width = '100%'; e.classList.add('out'); ot = setTimeout(() => { e.hidden = true; e.replaceChildren(); }, 560); prog.on = null; return; }
   noBanner(); $('#mtitle').hidden = true; cine(false); map(false); const p = bigPic('f_' + def.f); e.style.backgroundImage = p ? `url(${p})` : ''; e.innerHTML = `<div class="lt"><p>${esc(def.type ? FIELD[def.f].n + ' · ' + QTYPE[def.type] : def.sub || '')}</p><h2>${esc(def.n)}</h2><p class="tip">${esc(def.tip || oneTip())}</p></div>${ORN('', 1)}<div class="pg"><i></i></div>`; e.hidden = false; e.classList.remove('out'); done0 = [prog.d, prog.n]; shown = 0; prog.on = bar;
 }
-function fatal(e) { const d = $('#oops'), gl = /webgl|context/i.test(String(e?.message || e)); d.innerHTML = `${ORN('', 1)}<h2 class="serif">${gl ? '이 브라우저에서는 3D를 그릴 수 없어요' : '불러오다가 멈췄어요'}</h2><p>${gl ? '크롬이나 엣지 최신판에서 열어 주세요. 그래도 안 되면 브라우저 설정에서 ‘하드웨어 가속’을 켜 주세요.' : '인터넷 연결을 확인하고 다시 열어 주세요. 저장한 내용은 그대로 있어요.'}</p><button class="bt hot big">다시 열기</button>`; d.hidden = false; $('button', d).onclick = () => location.reload(); }
+function fatal(e) {
+  const d = $('#oops'), m = String(e?.message || e), [h, t] = m === 'lost' ? ['그래픽 장치가 잠깐 멈췄어요', '저장한 내용은 그대로 있어요. 다시 열면 화면 품질을 한 단계 낮춰서 이어 갈게요.'] : /webgl|context/i.test(m) ? ['이 브라우저에서는 3D를 그릴 수 없어요', '크롬이나 엣지 최신판에서 열어 주세요. 그래도 안 되면 브라우저 설정에서 ‘하드웨어 가속’을 켜 주세요.'] : ['불러오다가 멈췄어요', '인터넷 연결을 확인하고 다시 열어 주세요. 저장한 내용은 그대로 있어요.'];
+  d.innerHTML = `${ORN('', 1)}<h2 class="serif">${h}</h2><p>${t}</p><button class="bt hot big">다시 열기</button>`; d.hidden = false; $('button', d).onclick = () => location.reload();
+}
 
 /* ── 손가락 조작 ── 왼쪽은 걷기, 오른쪽은 둘러보기와 단추 */
 const PADS = [['atk', '공격', 1.6, 2.2, 6.2], ['roll', '구르기', 8.2, 1.4, 4.6], ['sp', '특수', 7.2, 6.4, 4.4], ['act', '행동', 2.4, 9.2, 4.4], ['item', '쓰기', 12.8, 4.2, 4], ['whet', '갈기', 11.6, 8.6, 3.6], ['lock', '시선', 7.2, 11.4, 3.6], ['map', '지도', 11.4, 24, 3.2], ['menu', '메뉴', 1.4, 24, 3.4]];

@@ -11,4 +11,4 @@ o=clean(c);
 if len(sys.argv)>2 and sys.argv[2]=='view':
     x,y=int(sys.argv[3]),int(sys.argv[4]); A=np.hstack([c[y:y+420,x:x+700],o[y:y+420,x:x+700]]); Image.fromarray(np.clip(A*255,0,255).astype(np.uint8)).save('w/v1.jpg',quality=92)
 else:
-    rng=np.random.default_rng(1); q=o*255+(rng.random(o.shape)-.5)*.9; out=f'/home/user/sagyeseom-hunters/3d/assets/sky/{k}'; Image.fromarray(np.clip(q,0,255).astype(np.uint8)).save(out+'.webp',quality=90,method=6); import os; print(k,os.path.getsize(out+'.webp')//1024,'KB')
+    rng=np.random.default_rng(1); q=o*255+(rng.random(o.shape)-.5)*.9; out=f'/home/user/sagyeseom-hunters/3d/assets/sky/{k}'; Image.fromarray(np.clip(q,0,255).astype(np.uint8)).save(out+'.webp',quality=98,method=6); import os; print(k,os.path.getsize(out+'.webp')//1024,'KB')
