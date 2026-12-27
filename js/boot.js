@@ -1,6 +1,7 @@
 'use strict';
 /* 시작: 글꼴과 저장을 불러오고 첫 화면을 연다 */
 (async () => {
+  if (/(^|\.)github\.io$/.test(location.hostname) && !(await window.LOCK)) return; // 숫자 잠금을 풀어야 시작한다(js/lock.js)
   UI.init(); SAVE = loadLocal(); resize(); addEventListener('resize', resize); requestAnimationFrame(frame);
   await Promise.race([Promise.all([document.fonts.load('12px Galmuri11', '가A'), document.fonts.load('15px Galmuri14', '가A')]).catch(() => { }), later(4000)]); lab.clear(); inkLab.clear();
   if (window.claude && window.claude.use) await Promise.race([account().catch(() => { }), later(3500)]);

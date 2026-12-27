@@ -6,6 +6,8 @@
 
 ## [▶ 지금 하러 가기](https://sjang87.github.io/sagyeseom-hunters/)
 
+지금은 네 자리 비밀번호를 아는 사람만 들어갈 수 있어요.
+
 ![함께 사냥하는 모습](docs/play.gif)
 
 ## 하는 법
