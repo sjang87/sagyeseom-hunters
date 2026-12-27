@@ -10,7 +10,7 @@ export const itemPic = (id, c) => cell('items', id, c), gemPic = (k, c) => cell(
 /* how: '' 살아 있는 모습, 'dead' 토벌한 모습, 'nap' 포획한 모습, 'who' 아직 못 만난 그림자 */
 export const monPic = (kind, how = '', c = '') => how === 'who' ? `<i class="wh ${c}">${cell('mons', kind, 'mo')}<b>?</b></i>` : cell('mons', kind + (how ? '_' + how : ''), 'mo ' + c);
 /* 큰 그림: 사냥터와 의뢰 */
-export const bigPic = n => A.big?.includes(n) ? `${BASE}ui/${n}.webp${VER}` : '';
+export const bigPic = n => A.big?.includes(n) ? `${BASE}ui/${n}.webp?v=2` : '';
 /* 네 꽃잎: 이 게임의 표식. 봄 여름 가을 겨울이 한 장씩 */
 const PET = 'M0-1.6C-4.6-4.2-5.4-9.2 0-13.4 5.4-9.2 4.6-4.2 0-1.6Z';
 export const ORN = (c = '', col) => `<svg class="orn ${c}" viewBox="-14 -14 28 28" aria-hidden="true">${[0, 90, 180, 270].map((a, i) => `<path d="${PET}" transform="rotate(${a})"${col ? ` style="fill:${['#ffb4cd', '#8fe0c0', '#ffb067', '#bcdcff'][i]}"` : ''}/>`).join('')}<circle r="1.5"/></svg>`;
