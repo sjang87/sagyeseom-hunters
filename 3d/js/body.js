@@ -1,6 +1,6 @@
 /* 사냥꾼의 몸놀림: 규칙이 정한 상태(act, at)를 보고 이번 순간의 자세를 만든다. 나와 친구가 함께 쓴다 */
 import * as THREE from '../lib/three.module.js';
-import * as A from './anim.js'; import { turn } from './rig.js';
+import * as A from './anim.js'; import { turn } from './rig.js'; import { mount } from './mount.js';
 import { G, V, clamp, lerp, ease, angDiff, wrap, smooth, PI, TAU } from './core.js';
 /* 걸음: 길이, 자연스러운 빠르기(m/s), 왼발이 앞에 오는 때 */
 const GAIT = { walk: [1.38, .90, 0], back: [.96, .75, 0], left: [.96, .55, .07], right: [.96, .44, .66], limp: [1.63, .59, 0], jog: [1.17, 4.7, .94], run: [.79, 6.93, .92], hRun: [.79, 3.33, .92], carry: [1.96, .65, 0], crouchW: [2.46, .57, 0] };
@@ -48,7 +48,7 @@ function ears(r, f, k) { r.solve(); const h = r.at('head', V()), q = r.qm[r.ix.h
 const HANDP = { sword: ['fist', 'grip'], hammer: ['grip', 'grip'], bow: ['hold', 'relax'] };
 /* 이번 순간의 자세. dt 는 초 */
 export function animate(h, dt) {
-  const f = h.body; if (!f) return; if (!LEG) init(); const sp = Math.hypot(h.vx, h.vz), act = h.act, at = h.at, o = { gy: G.land ? (x, z) => G.land.h(x, z) : null, stick: 1, dy: .013 + (h.up || 0) }, wt = h.wt, FC = f.face, sec = at / 60; h.life += dt; h.vs += (sp - h.vs) * ease(sp > h.vs ? 11 : 9, dt); let ry = h.ry, hands = h.drawn ? HANDP[wt] : ['relax', 'relax'], two = h.drawn && wt === 'hammer' ? 1 : 0, key = 'loco', fade = .16, fn; FC.fierce = FC.pain = FC.open = 0; FC.blink = 0; FC.smile = h.happy > 0 ? .8 : 0;
+  const f = h.body; if (!f) return; if (!LEG) init(); const sp = Math.hypot(h.vx, h.vz), act = h.act, at = h.at, o = { gy: G.land ? (x, z) => G.land.h(x, z) : null, stick: 1, dy: .013 + (h.up || 0) }, wt = h.wt, FC = f.face, sec = at / 60; h.life += dt; h.vs += (sp - h.vs) * ease(sp > h.vs ? 11 : 9, dt); let ry = h.ry, hands = h.drawn ? HANDP[wt] : ['relax', 'relax'], two = h.drawn && wt === 'hammer' ? 1 : 0, key = 'loco', fade = .16, fn, rm = null, spin = 0; FC.fierce = FC.pain = FC.open = 0; FC.blink = 0; FC.smile = h.happy > 0 ? .8 : 0;
   h.strafe += ((act === 'guard' || act === 'charge' || act === 'draw' || act === 'shoot' || act === 'rain' ? 1 : 0) - h.strafe) * ease(12, dt); const L = P[4], run = () => loco(h, dt, L); h.foot = 0;
   const seg = (n, t, loop) => p => A.sample(n, t, loop, p); let tk = 0;
   switch (act) {
@@ -69,7 +69,7 @@ export function animate(h, dt) {
     case 'cover': { const k = smooth(0, 9, at) * smooth(h.ad, h.ad - 10, at); key = 'cover'; fade = .1; fn = p => { A.sample('crouch', h.life, 1, P[5]); A.mix(IDL, P[5], .42 * k + .06, p); }; o.lean = [.34 * k, 0, Math.sin(h.life * 31) * .012 * k]; o.after = (r, q) => ears(r, q, k); two = 0; hands = ['open', 'open']; FC.pain = k; FC.blink = k > .5 ? 1 : 0; break; }
     case 'lie': { key = 'lie' + h.actN; fade = .05; const up = h.ad - 26; if (at < up) fn = seg('knock', Math.min(.66, .05 + sec * 1.45)); else { key = 'getup' + h.actN; fade = .1; fn = seg('getup', lerp(.08, 1.40, (at - up) / 26)); } o.stick = at < 20 ? 0 : 1; two = 0; FC.pain = 1; FC.open = at < 30 ? .7 : 0; FC.blink = at > 16 && at < up ? 1 : 0; hands = [HANDP[wt][0], HANDP[wt][1]]; break; }
     case 'down': key = 'down'; fade = .1; fn = seg('faint', Math.min(1.95, .1 + sec * 1.25)); two = 0; FC.pain = at < 60 ? 1 : .3; FC.blink = at > 50 ? 1 : 0; break;
-    case 'ride': key = 'ride'; fade = .12; fn = p => { A.sample('stab', h.rideT, 1, P[5]); A.sample('kneel', 1.7, 0, P[6]); split(P[6], P[5], .92, p); }; o.stick = 0; o.gy = null; FC.fierce = 1; break;
+    case 'ride': { rm = h.rm || (h !== G.me ? riding(h) : null); const R = mount(h, o, FC, rm); key = R.key; fade = R.fade; fn = R.fn; hands = R.hands; two = R.two; spin = R.spin; if (R.yaw) ry += R.yaw; h.sw = 0; break; }
     case 'emote': key = 'em' + h.emo; fade = .22; fn = seg(h.emo || 'hi', h.eT0 + sec, 1); two = 0; hands = ['relax', 'relax']; FC.smile = 1; break;
     case 'sit': key = 'sit'; fade = .3; fn = seg('sit', h.life, 1); two = 0; hands = ['relax', 'relax']; if (h.seat) o.dy += .05; FC.smile = .6; tk = .045; break;
     default: {
@@ -84,23 +84,25 @@ export function animate(h, dt) {
   if (h.drawn && wt === 'bow' && act === '' && h.vs > .4) { /* 활은 옆으로 뉘어 든다 */ }
   /* 꺼내고 넣기: 달리면서도 된다 */
   if (h.sw > 0 && (act === '' || act === 'atk' && h.sw < 5)) { h.sw--; const k = Math.sin(clamp(1 - h.sw / h.swN) * PI); if (act === '') { A.sample(wt === 'sword' ? 'draw' : 'sAtk', wt === 'sword' ? lerp(.25, .75, h.swD ? 1 - h.sw / h.swN : h.sw / h.swN) : .33, 0, P[5]); split(L, P[5], k * .9, P[8]); A.copy(P[8], L); key = 'loco'; fn = p => A.copy(L, p); two = 0; } }
-  if (f.drawn !== h.drawn && (h.sw <= h.swN * .5 || !h.sw)) f.wield(h.drawn);
+  if (f.drawn !== h.drawn && (h.sw <= h.swN * .5 || !h.sw)) { f.flip(0); f.wield(h.drawn); }
   h.twoK = (h.twoK ?? two) + (two - (h.twoK ?? two)) * ease(16, dt); if (h.twoK > .02) { const prev = o.after, k = h.twoK, d = -.27; o.after = (r, q) => { prev?.(r, q); haft(r, q, 'L', d, k); }; }
   f.play(key, fade, fn); f.setHand('L', hands[0]); f.setHand('R', hands[1]);
   /* 몸을 기울이기: 빠르게 돌 때 안쪽으로 */
   if (!o.lean && act === '') { const tr = clamp(angDiff(h.ryv ?? h.ry, h.ry) / Math.max(dt, .001) * .03, -.3, .3) * smooth(2, 6, h.vs); h.ln = (h.ln || 0) + (tr - (h.ln || 0)) * ease(7, dt); o.lean = [.03 * smooth(4, 7, h.vs), 0, -h.ln]; } h.ryv = h.ry;
   if (h.lookAt && act !== 'down' && act !== 'lie' && act !== 'roll' && act !== 'cover') o.look = h.lookAt;
   /* 올라탄 동안에는 이번 순간의 등에 꼭 붙고, 그 자리의 기울기를 따른다 */
-  let tx = 0, tz = 0; f.root.position.set(h.x, h.y, h.z); if (act === 'ride') { const m = h.rm || G.mons.reduce((a, b) => !a || Math.hypot(b.x - h.x, b.z - h.z) < Math.hypot(a.x - h.x, a.z - h.z) ? b : a, null); if (m?.X.seat) { m.seat(SV, SQ); SE.setFromQuaternion(SQ); const k = smooth(6, 20, h.at); tx = SE.x * k; tz = SE.z * k; if (h.at > 20 && SV.distanceTo(f.root.position) < 3) f.root.position.copy(SV); } }
-  h.tx = (h.tx || 0) + (tx - (h.tx || 0)) * ease(16, dt); h.tz = (h.tz || 0) + (tz - (h.tz || 0)) * ease(16, dt); f.root.rotation.set(h.tx, ry, h.tz, 'YXZ'); f.step(dt, o); f.root.updateMatrixWorld(true); if (wt === 'bow' && h.str) string(h, act);
+  let tx = 0, tz = 0; f.root.position.set(h.x, h.y, h.z); if (rm?.X.seat && 'jswfg'.includes(h.rp || 's')) { rm.seat(SV, SQ); SE.setFromQuaternion(SQ); const k = h.rp === 'j' ? smooth(6, 20, h.at) : 1; tx = SE.x * k; tz = SE.z * k; if (h.rp !== 'j' && SV.distanceTo(f.root.position) < 3) f.root.position.copy(SV); }
+  h.tx = (h.tx || 0) + (tx - (h.tx || 0)) * ease(16, dt); h.tz = (h.tz || 0) + (tz - (h.tz || 0)) * ease(16, dt); f.root.rotation.set(h.tx + spin, ry, h.tz, 'YXZ'); if (spin) { /* 공중제비는 허리를 가운데 두고 돈다 */ const c = Math.cos(spin), s = Math.sin(spin); f.root.position.y += .92 * (1 - c); f.root.position.x -= .92 * s * Math.sin(ry); f.root.position.z -= .92 * s * Math.cos(ry); } f.flip(act === 'ride' && wt === 'sword' && h.drawn && (h.rp === 'f' || h.rp === 'g')); f.step(dt, o); f.root.updateMatrixWorld(true); if (wt === 'bow' && h.str) string(h, act);
 }
 const SV = V(), SQ = Q(), SE = new THREE.Euler(0, 0, 0, 'YXZ');
+/* 친구가 올라탄 몬스터: 가장 가까운 것 */
+export const riding = h => G.mons.reduce((a, b) => b.st !== 'dead' && (!a || Math.hypot(b.x - h.x, b.z - h.z) < Math.hypot(a.x - h.x, a.z - h.z)) ? b : a, null);
 /* 활줄과 메긴 화살 */
 const SG = new THREE.CylinderGeometry(.0022, .0022, 1, 5, 1).translate(0, .5, 0);
 export function bowString(h) { const W = h.body.W; if (!W || W.type !== 'bow') { h.str = null; return; } const m = new THREE.MeshStandardMaterial({ color: 0xd9cfb8, roughness: .6 }), a = [0, 1].map(() => { const s = new THREE.Mesh(SG, m); s.castShadow = false; W.parts.main.add(s); return s; }); h.str = a; }
 const up = V(0, 1, 0);
 function string(h, act) {
-  const f = h.body, W = f.W, B = W.parts.main, tip = W.meta.tip || [-.15, .722], br = W.meta.brace ?? -.165, pull = act === 'draw' && h.at > 5 || act === 'rain' && h.at < 15 && h.at > 4, N = v1; if (pull) { f.hold.R.getWorldPosition(N); B.worldToLocal(N); h.nk = 1; } else { h.nv = (h.nv || 0); N.set(br, 0, 0); if (h.nk > .02) { h.nk *= .55; N.x += Math.sin(h.at * 2.6) * .03 * h.nk; } }
+  const f = h.body, W = f.W, B = W.parts.main, tip = W.meta.tip || [-.15, .722], br = W.meta.brace ?? -.165, pull = act === 'draw' && h.at > 5 || act === 'rain' && h.at < 15 && h.at > 4 || act === 'ride' && h.rp === 'f' && h.at - h.rp0 > 8, N = v1; if (pull) { f.hold.R.getWorldPosition(N); B.worldToLocal(N); h.nk = 1; } else { h.nv = (h.nv || 0); N.set(br, 0, 0); if (h.nk > .02) { h.nk *= .55; N.x += Math.sin(h.at * 2.6) * .03 * h.nk; } }
   h.str.forEach((s, i) => { const T = v2.set(tip[0], i ? -tip[1] : tip[1], 0); s.position.copy(T); const d = v3.subVectors(N, T), l = d.length(); s.quaternion.setFromUnitVectors(up, d.normalize()); s.scale.set(1, l, 1); });
   const ar = f.arrow; if (ar) { ar.visible = pull && h.drawn; if (ar.visible) { const n = B.localToWorld(v4.copy(N)), g = B.localToWorld(v5.set(-.02, .02, 0)); f.root.worldToLocal(n); f.root.worldToLocal(g); ar.position.copy(n); ar.quaternion.setFromUnitVectors(v3.set(1, 0, 0), g.sub(n).normalize()); } }
 }

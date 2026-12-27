@@ -8,7 +8,7 @@ export const KEYS = ['flop', 'sit', 'limp', 'weary', 'daze', 'bind', 'shock', 'b
 /* 몸의 치수. r 걸어 다닐 때의 반지름, turn 도는 빠르기, pace 빠르기 배수, hits 맞는 자리(뼈, 자리, 반지름), discs 발로 막히는 원, seat 올라타는 자리 */
 export const SPEC = {
   snail: {
-    r: 1.9, yaw: 1, turn: 2.1, pace: 4.8, top: 4.8, meet: [9.6, 1.05], view: 1.9, sl: 2.4, look: ['neck2'], seat: ['shell', .62, 4.42, -1.16, -.42, -.24], mv: 1.25, tailR: 4.4, tailB: .65, flinch: { bz: -5, hl: 7, br: 1.6 },
+    r: 1.9, yaw: 1, turn: 2.1, pace: 4.8, top: 4.8, meet: [9.6, 1.05], view: 1.9, sl: 2.4, look: ['neck2'], seat: ['shell', .62, 4.42, -1.16, -.42, -.24], rc: [.80, .32, 2.8, 1], tailR: 4.4, tailB: .65, flinch: { bz: -5, hl: 7, br: 1.6 },
     hits: { head: [['head', 0, 1.68, 3.0, .78], ['neck2', 0, 1.35, 2.1, .72], ['eyeBL', .5, 2.8, 3.35, .30], ['eyeBR', -.5, 2.8, 3.35, .30]], shell: [['shell', 0, 2.55, -.25, 1.5], ['shell', 0, 3.6, -.45, .95]], tail: [['tail3', 0, .45, -2.9, .62], ['tail4', 0, .4, -3.7, .52], ['stem1', 0, .8, -4.25, .42]], foot: [['hip', 0, .75, .3, 1.05], ['hip', 0, .7, -1.05, .95], ['neck1', 0, .85, 1.25, .9], ['tail2', 0, .55, -2.2, .68]] },
     discs: [['hip', 1.45], ['neck1', 1.0], ['neck2', .8, -.9], ['head', .78, -.8], ['tail1', .95], ['tail2', .75], ['tail4', .45]],
   },

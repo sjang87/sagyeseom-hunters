@@ -5,7 +5,7 @@ import { BRAIN, MOVESET, hold, turnFace, hot, cool, at, openUp, fast, walkTo, ca
 
 const two = (n, x, y, z, r) => [[n + 'L', x, y, z, r], [n + 'R', -x, y, z, r]];
 SPEC.whale = {
-  r: 2.5, flat: 1, fly: 1.05, meet: [20, .3, .8, .4], turn: .95, pace: 7.2, top: 7.6, view: 5.6, look: ['head'], seat: ['head', .95, 5.22, 5.75, .2, -.34], mv: 1.25, tailR: 10, tailB: 1.05, flinch: { bp: -1.6, hl: 2.6, br: 1.2 },
+  r: 2.5, flat: 1, fly: 1.05, meet: [20, .3, .8, .4], turn: .95, pace: 7.2, top: 7.6, view: 5.6, look: ['head'], seat: ['head', .95, 5.22, 5.75, .2, -.34], rc: [1.36, .22, 3.1, 1], bs: 1, tailR: 10, tailB: 1.05, flinch: { bp: -1.6, hl: 2.6, br: 1.2 },
   hits: {
     horn: [['head', .1, 5.75, 7.9, .95], ['head', 0, 5.5, 6.7, .85]],
     head: [['head', 0, 3.45, 6.3, 2.05], ['head', 0, 3.4, 8.9, 1.75], ['jaw', 0, 2.2, 8.4, 1.15]],

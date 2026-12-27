@@ -92,12 +92,14 @@ export class Folk {
   arm(W) {
     for (const g of this.gear || []) g.o.removeFromParent(); this.W = W; const me = this.m.meta, G = this.gear = [], P = W?.parts; if (!W) return; const R = this.rest, put = (o, a, b) => { G.push({ o, a, b }); }, at = (bone, p, x, y) => { const h = new THREE.Group(); y.normalize(); x.addScaledVector(y, -x.dot(y)).normalize(); h.position.copy(p).sub(R[bone]); h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y))); this.b[bone].add(h); this.slot = this.slot || []; this.slot.push(h); return h; };
     for (const h of this.slot || []) h.removeFromParent(); this.slot = []; const back = R.chest.z - (this.id === 'm' ? .155 : .140), cy = R.chest.y;
-    if (W.type === 'sword') { P.main.rotation.y = Math.PI; put(P.main, this.hold.R, at('hips', V(R.hips.x + .185, R.hips.y + .075, R.hips.z + .115), V(0, -.35, -1), V(.05, .55, .83).negate())); const g = me.gripL, p = V(...g.pal).negate(), u = V(...g.up); put(P.shield, at('handL', V(...R.handL.toArray()).lerp(R.farmL, .16).addScaledVector(p, .062), V().crossVectors(u, p), u), at('chest', V(0, cy + .02, back - .055), V(-1, 0, 0), V(0, 1, 0))); }
+    if (W.type === 'sword') { P.main.rotation.y = Math.PI; put(P.main, this.hold.R, at('hips', V(R.hips.x + .185, R.hips.y + .075, R.hips.z + .115), V(0, -.35, -1), V(.05, .55, .83).negate())); const g = me.gripL, p = V(...g.pal).negate(), u = V(...g.up); put(P.shield, at('handL', V(...R.handL.toArray()).lerp(R.farmL, .16).addScaledVector(p, .062), V().crossVectors(u, p), u), at('chest', V(0, cy - .03, back - .005), V(-1, 0, 0), V(0, 1, 0))); }
     else if (W.type === 'hammer') { put(P.main, this.hold.R, at('chest', V(-.06, cy - .20, back - .040), V(-.45, -.9, 0), V(.42, .9, .02).multiplyScalar(-1).negate())); }
     else { put(P.main, this.hold.L, at('chest', V(.0, cy + .02, back - .035), V(-.8, -.6, 0), V(-.6, .8, 0))); this.arrow = P.arrow; P.arrow.visible = false; this.root.add(P.arrow); }
     this.wield(this.drawn ?? true);
   }
   wield(on) { this.drawn = on; for (const g of this.gear || []) (on ? g.a : g.b).add(g.o); }
+  /* 칼을 거꾸로 쥐기 */
+  flip(on) { const s = this.gear?.[1]; if (this.W?.type !== 'sword' || !!on === !!this.W.flip) return; this.W.flip = on; this.W.parts.main.rotation.x = on ? Math.PI : 0; if (s) (on || !this.drawn ? s.b : s.a).add(s.o); }
   /* 두 손 무기의 왼손 자리(세계). d 는 자루를 따라 내려간 길이 */
   haft(d = -.27) { this.hold.R.updateWorldMatrix(true, false); return this.hold.R.localToWorld(V(0, d, 0)); }
   /* 모자가 누르는 자리: 머리통 타원과 아래 경계(높이) */
