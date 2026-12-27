@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 export const BASE = new URL('../assets/', import.meta.url).href; export const VER = '?v=1';
 /* 다시 구운 것만 번호를 올린다: 나머지는 이미 받아 둔 것을 그대로 쓴다 */
-const NEW = /^(tree\/(bush2?|cherry2?|elder|maple2?|oak|pine2?)|f_sky\/h|house\/(hearth|smith|cook|gate))\.bin$/, ver = u => NEW.test(u) ? '?v=2' : VER;
+const NEW = /^((tree\/(bush2?|cherry2?|elder|maple2?|oak|pine2?)|f_sky\/h|house\/(hearth|smith|cook|gate))\.bin|sky\/\w+\.webp)$/, ver = u => NEW.test(u) ? '?v=2' : VER;
 export const prog = { n: 0, d: 0, p: 0, on: null, say(k) { prog.p = k; prog.on?.(); } }; const tick = p => { prog.on?.(prog.d, prog.n); return p; };
 const track = p => { prog.n++; return p.then(x => { prog.d++; tick(); return x; }, e => { prog.d++; tick(); throw e; }); };
 const get = async (u, k) => { for (let i = 0; ; i++) { try { const r = await fetch(BASE + u + ver(u)); if (!r.ok) throw Error(u + ' ' + r.status); return await r[k](); } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 400 * (i + 1))); } } };

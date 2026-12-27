@@ -51,7 +51,7 @@ export const LOOK = {
     grade: { exp: 1.55, sat: 1.10, con: 1.22, bloom: .06, rays: .6, key: .2, adapt: .5, adMax: 1.5, tint: [1.02, 1, .99], shadow: [.0004, .0005, .0016] },
   },
   village: {
-    sky: { el: 35, az: 128, lift: .85, sun: 5.6, sunTint: [1, .90, .76], gain: 1.0, fog: [.70, .74, .82], fogSun: [1.35, 1.02, .74], fogP: [.0024, .045, 0, 20], cloud: .18, env: .76, rim: .3, gnd: [.18, .17, .11] },
+    sky: { el: 35, az: 128, sun: 5.6, sunTint: [1, .90, .76], gain: 1.0, fog: [.70, .74, .82], fogSun: [1.35, 1.02, .74], fogP: [.0024, .045, 0, 20], cloud: .18, env: .76, rim: .3, gnd: [.18, .17, .11] },
     land: { tex: ['grassy', 'cobble', 'rock', 'mossy'], petal: [1, .90, .93, .5], litterSize: .55, tint: [[.82, .95, .60], [1.06, 1, .92], [1, 1, 1], [.66, .83, .44]], scale: [.32, .30, .16, .3], rough: [.95, .82, .82, .95], grass: { h: .17, a: [.030, .062, .012], b: [.150, .235, .046], c: [.25, .25, .070] } },
     trees: { ...BUSH, elder: { lt: 'cherry', near: 3.6, far: 99, leaf: { tint: [1.22, 1.14, 1.17], inner: [.92, .68, .75], trans: [1.15, .88, .94, 3] } }, oak: GREEN, cherry: { lt: 'cherry', leaf: { tint: [1.22, 1.10, 1.14], inner: [.92, .66, .74], trans: [1.15, .86, .92, 3] } }, cherry2: { lt: 'cherry', leaf: { tint: [1.26, .98, 1.05], inner: [.92, .56, .66], trans: [1.2, .74, .84, 3] } }, maple: MAPLE([1.10, .90, .72], [.62, .38, .28]) },
     rocks: { tex: ['rock', 'mossy'], top: [.30, 1, 1, 1] },
