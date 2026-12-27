@@ -6,7 +6,7 @@ import { MON, QMAP, ITEM, EMOTE, ARMOR, WEAPON, SET } from './data.js'; import {
 import { KEYS } from './poses.js'; import { doEv, uidMon, hurtMon, addTail, addFaint, finishQuest, num } from './foe.js'; import { Hunter, MOVES, unsheathe, sheathe, slam } from './hero.js';
 import { placeObj, detonate, lob, addTrace, revive } from './fight.js'; import { CLIP } from './anim.js'; import { dressUp, newFoe, questEnd, tunes, fell } from './game.js'; import { hideBroken } from './spell.js'; import { doEmote } from './town.js'; import { topple, shaken, jolt } from './saddle.js'; import { hitAt, isBig, spotOf } from './mount.js'; import { riding } from './body.js'; import { PLAN, toil } from './gather.js';
 /* 주고받는 내용이 바뀔 때마다 1씩 올린다. 두 사람의 숫자가 다르면 새로고침하라고 알려 준다 */
-export const NETVER = 1;
+export const NETVER = 2;
 const BASE = 'sagyeseom-3d-v1-', now = () => performance.now(), later = (ms, v) => new Promise(r => setTimeout(() => r(v), ms)), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const ACTS = ['', 'atk', 'roll', 'charge', 'guard', 'draw', 'shoot', 'rain', 'drink', 'whet', 'gather', 'carve', 'revive', 'throw', 'hurt', 'cover', 'lie', 'ride', 'down', 'emote', 'sit'], MST = ['calm', 'notice', 'fight', 'travel', 'flinch', 'down', 'stun', 'trap', 'zap', 'sleep', 'dizzy', 'blind', 'dead'], BST = ['', 'hop', 'ko'];
 const SETS = Object.keys(SET), HK = Object.keys(HAIR), DK = Object.keys(DYE), at = (A, i) => A[clamp(i | 0, 0, A.length - 1)];

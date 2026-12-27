@@ -16,11 +16,19 @@ const onField = () => G.mode === 'field', onMap = () => G.mode === 'field' || G.
 /* ── 상태 표시 ── */
 const P = V(), o3 = {}; let tg = null;
 const at3 = (x, y, z) => G.cam.scr(P.set(x, y, z), o3);
+/* 가까운 채집 자리 위에 지도와 같은 그림을 띄운다. 싸우는 동안과 이야기하는 동안에는 숨긴다 */
+const NH = { herb: .95, mush: .8, ore: 1.45, bone: 1.05, hive: 1.4, vine: 1.45, fruit: 1.25, crop: 1.45, bug: 1.05 }, NR = 12, nd = []; let ndOn = 0;
+function near(quiet) {
+  const h = G.me, box = el.near; if (!nd.length) for (let i = 0; i < 7; i++) { const e = document.createElement('i'); box.append(e); nd.push({ e, k: '', o: null }); }
+  if (X.tick % 8 === 0 || quiet) { const busy = quiet || !onField() || G.mons.some(m => m.st !== 'dead' && m.met && m.st !== 'calm' && gdist(m, h) < 34); const L = busy ? [] : G.area.nodes.filter(n => n.n > 0 && Math.hypot(n.x - h.x, n.z - h.z) < NR).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)).slice(0, nd.length); /* 이미 떠 있던 것은 제자리를 지킨다 */ for (const q of nd) if (q.o && !L.includes(q.o)) q.o = null; for (const n of L) if (!nd.some(q => q.o === n)) { const q = nd.find(q => !q.o); q.o = n; if (q.k !== n.t) { q.k = n.t; q.e.innerHTML = markSvg(n.t); } } ndOn = L.length; }
+  if (!ndOn) { set('nr', 0, () => box.hidden = true); return; } set('nr', 1, () => box.hidden = false);
+  for (const q of nd) { const n = q.o; let a = 0; if (n && n.n > 0 && !(tg && tg.o === n) && h.act !== 'gather') { const d = Math.hypot(n.x - h.x, n.z - h.z), /* 멀수록 조금 높이 띄워 사냥꾼 몸에 가리지 않게 한다 */ p = at3(n.x, n.y + (NH[n.t] || 1) + clamp((d - 2.2) * .13, 0, .62), n.z); a = p.back ? 0 : clamp((NR - d) / 3) * .92; if (a > .01) q.e.style.transform = `translate(${(p.x * innerWidth).toFixed(1)}px,${(p.y * innerHeight).toFixed(1)}px) scale(${(1.12 - d * .035).toFixed(3)})`; } const s = a.toFixed(2); if (q.a !== s) { q.a = s; q.e.style.opacity = s; } }
+}
 /* 행동 안내 앞에 붙는 그림: 지도에 나오는 것과 같은 그림 */
 const iconOf = t => ({ node: t.o?.t, npc: t.o?.id, spot: t.o?.id, trace: 'trace', tail: 'tail', carve: 'carve', box: 'box' })[t.k] || '';
 /* 게임 속 자리를 따라다니는 것들: 행동 안내, 겨눈 표시, 길잡이. 매 장면 옮긴다 */
 function follow() {
-  const h = G.me, w = innerWidth, H = innerHeight, quiet = G.talk || G.menu || !onMap(); if (quiet) tg = null; else if (X.tick % 5 === 0) tg = target(h); if (tg && tg.k === 'five' && G.over) tg = null;
+  const h = G.me, w = innerWidth, H = innerHeight, quiet = G.talk || G.menu || !onMap(); if (quiet) tg = null; else if (X.tick % 5 === 0) tg = target(h); if (tg && tg.k === 'five' && G.over) tg = null; near(quiet);
   set('act', tg ? tg.n : '', v => { el.act.hidden = !v; if (v) { el.act.lastChild.innerHTML = (iconOf(tg) ? markSvg(iconOf(tg)) : '') + esc(v); again(el.act); el.act.w = el.act.offsetWidth; el.act.h = el.act.offsetHeight; } });
   if (tg) { at3(tg.x, tg.y, tg.z); const x = clamp(o3.x * w + 18, 8, w - el.act.w - 8), y = clamp((o3.back ? .6 : o3.y) * H - el.act.h / 2, 8, H - el.act.h - 8); el.act.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
   const L = quiet ? null : G.cam.lock; let on = false; if (L?.aimPt) { L.aimPt(P); const q = G.cam.scr(P, o3); on = !q.back && q.on; if (on) el.lock.style.transform = `translate(${(q.x * w).toFixed(1)}px,${(q.y * H).toFixed(1)}px)`; } set('lk', on, v => el.lock.hidden = !v);
@@ -128,7 +136,7 @@ function icons(x, at, s, ang, big) {
   /* 작은 지도 밖의 흔적은 가장 가까운 것 하나만 가장자리에 보여 준다 */ for (const t of T.M) put(at(t.x, t.z, t === nt), 'trace', S1 * 1.12); for (const t of G.tails) if (t.n > 0) put(at(t.x, t.z, 1), 'tail', S1 * 1.12);
   for (const m of G.mons) if (known(m)) put(at(m.x, m.z, 1), m.kind, S3 * (m.rage && m.st !== 'dead' && (G.t >> 3) % 2 ? 1.14 : 1), m.cap ? 'nap' : m.st === 'dead' ? 'dead' : m.rage ? 'rage' : '');
   const g = f ? null : X.goal?.at; if (g) { const p = at(g.x, g.z, 1); ring(p, S2 * .56); if (p) put([p[0], p[1] - (p[2] ? 0 : S2 * .86)], 'goal', S1 * 1.05); }
-  x.strokeStyle = 'rgba(10,12,16,.85)'; x.lineWidth = s * .28; x.lineJoin = 'round'; for (const p of G.pals.values()) if (p.map === h.map) { const a = at(p.x, p.z, 1); arrow(x, a[0], a[1], s * 1.05, ang(p.ry), '#ff9fc2'); } const m = at(h.x, h.z); arrow(x, m[0], m[1], s * 1.25, ang(h.ry), '#fff');
+  x.strokeStyle = 'rgba(10,12,16,.85)'; x.lineWidth = s * .28; x.lineJoin = 'round'; for (const p of G.pals.values()) if (p.map === h.map) { const a = at(p.x, p.z, 1); arrow(x, a[0], a[1], s * 1.2, ang(p.ry), '#ff9fc2'); } const m = at(h.x, h.z); arrow(x, m[0], m[1], s * 1.25, ang(h.ry), '#fff');
 }
 /* 작은 지도: 보는 쪽이 늘 위 */
 function mini() {
@@ -210,7 +218,7 @@ const unheld = () => { if (X.unheld || !onMap() || G.menu || isTouch()) return; 
 const unlocked = () => { if (!onMap() || G.menu) return; if (G.talk === 'cine') { G.cam.skip = 1; return; } if (!G.talk) UI.open('pause'); };
 
 export function initUI(ACT) {
-  for (const [k, s] of Object.entries({ hud: '#hud', vit: '#vit', wp: '#wp', hp: '#hp', hpB: '#hp>div', hpR: '#hp .red', hpC: '#hp .cur', sta: '#sta', stB: '#sta>div', stC: '#sta .cur', stL: '#sta .lost', buffs: '#buffs', pals: '#pals', clock: '#clock', time: '#time', faint: '#faint', coin: '#coin', goal: '#goal', hint: '#hint', mons: '#mons', mini: '#mini', miniC: '#mini canvas', item: '#item', combo: '#combo', ride: '#ride', rideB: '#ride i', lock: '#lock', act: '#act', way: '#way', invite: '#invite', title: '#title', pad: '#pad' })) el[k] = $(s);
+  for (const [k, s] of Object.entries({ hud: '#hud', vit: '#vit', wp: '#wp', hp: '#hp', hpB: '#hp>div', hpR: '#hp .red', hpC: '#hp .cur', sta: '#sta', stB: '#sta>div', stC: '#sta .cur', stL: '#sta .lost', buffs: '#buffs', pals: '#pals', clock: '#clock', time: '#time', faint: '#faint', coin: '#coin', goal: '#goal', hint: '#hint', mons: '#mons', mini: '#mini', miniC: '#mini canvas', item: '#item', combo: '#combo', ride: '#ride', rideB: '#ride i', lock: '#lock', act: '#act', way: '#way', near: '#near', invite: '#invite', title: '#title', pad: '#pad' })) el[k] = $(s);
   el.hpB.style.setProperty('--u', '.165em'); $('#way').insertAdjacentHTML('afterbegin', ORN()); body.toggle('touch', isTouch()); pad();
   /* 누르기 시작한 단추와 뗀 단추가 같을 때만 눌린 것으로 친다. 손가락을 떼기 전에 새로 열린 창의 단추가 눌리는 일을 막는다 */
   let dn = '', dnT = false; addEventListener('pointerdown', e => { const t = e.target.closest ? e.target : null, b = t?.closest('[data-a]'); dn = b ? b.dataset.a : ''; dnT = !!t?.closest('#talk'); }, true);

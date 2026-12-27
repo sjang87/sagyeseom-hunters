@@ -7,7 +7,7 @@ const FAR = { step: 6, whale: 34, fall: 26, boom: 26, cutoff: 24, break: 22, imp
 /* 같은 소리가 이보다 자주 겹치지 않게 (초) */
 const GAP = { jet: .62, inhale: .95, whale: 1.6, stun: 1.2, talk: .06, blizz: 2, splash: .09, land: .09, pop: .07, spit: .06, ice: .06, step: .07, tread: .05, rush: 1.2, warn: .5, heart: .4, big: .06, boom: .07 };
 const nowS = () => performance.now() / 1000; let C = null, IDX = null, MUS = null, AMB = null, off = 0, lite = 0; const bus = {}, buf = new Map(), last = {}, seen = {}, live = new Set();
-const get = async u => { for (let i = 0; ; i++) { try { const r = await fetch(DIR + u + VER); if (!r.ok) throw Error(u + ' ' + r.status); return r; } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 500 * (i + 1))); } } };
+const get = async u => { for (let i = 0; ; i++) { try { const r = await fetch(DIR + u + (u === 'sfx.json' ? '?v=2' : VER)); if (!r.ok) throw Error(u + ' ' + r.status); return r; } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 500 * (i + 1))); } } };
 const decode = b => new Promise((ok, no) => { const p = C.decodeAudioData(b, ok, no); p?.then?.(ok, no); });
 /* 말소리는 높은 소리가 적으니 낮은 표본으로 풀어 기억 공간을 반만 쓴다 */
 const low = b => { const c = b.slice(0); return new Promise((ok, no) => { const p = new OfflineAudioContext(1, 1, 24000).decodeAudioData(b, ok, no); p?.then?.(ok, no); }).catch(() => decode(c)); };
@@ -54,6 +54,8 @@ function duck(k, s) { const t = C.currentTime, g = bus.duck.gain; g.cancelSchedu
 SND.hush = () => { for (const s of live) try { s.stop(); } catch { /* 이미 끝났다 */ } live.clear(); for (const k of [...spk.keys()]) SND.unsay(k); };
 /* ── 말소리 ── 섬사람들이 쓰는 지어낸 말. 글의 느낌과 길이에 맞는 마디를 골라 이어 말한다 */
 const TOWN = ['elder', 'smith', 'cook', 'shop', 'gem'], spk = new Map(), turn = {}; let VOX = null, crowdN = 0;
+/* 새로 만난 친구의 목소리도 미리 풀어 둔다 */
+SND.know = who => { if (C && VOX) load('v_' + who); };
 async function crowd(field) { const n = ++crowdN, b = S.v?.look?.body; for (const w of [...(field === 'village' ? TOWN : []), b]) if (w && n === crowdN) await load('v_' + w); }
 /* 같은 마디가 잇달아 나오지 않게 차례로 고른다 */
 function clip(who, k) { const L = VOX[who]?.[k]; if (!L) return null; const n = L.length, i = turn[who + k] ?? Math.random() * n | 0; turn[who + k] = (i + 1 + (n > 2 && Math.random() < .4 ? 1 : 0)) % n; return L[i]; }
