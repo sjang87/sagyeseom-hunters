@@ -181,7 +181,7 @@ Object.assign(FX, {
   boom(x, y, z, r, k = 1, gim) {
     light(x, y + 1, z, gim ? [1, .8, .35] : [1, .6, .25], 90 * k, 5); star(x, y + .3, z, r * 1.1, [1, .8, .5], 9, .16); FX.wave(x, z, r * 1.25, [1, .75, .4], .45); ringDust(x, z, .6, 26, r * 1.9, dust(), 1.4); for (let i = 0; i < 26 * k; i++) { const v = dir(rnd(1.4, r * 1.3), .9); put(10, x + v[0] * .1, y + rnd(.1, .6), z + v[2] * .1, v[0], v[1] + .6, v[2], rnd(.35, .8), [.20, .18, .17], gim ? 4 : 6.5, .45 * k, 1.25 * k, -1.2, 2.4, rnd(-1.5, 1.5)); } for (let i = 0; i < 16 * k; i++) { const v = dir(rnd(.6, r * .7), 1); put(0, x, y + rnd(.3, 1.1), z, v[0], v[1] + .9, v[2], rnd(1.4, 2.6), gim ? [.62, .56, .40] : [.22, .20, .19], 0, .5, 1.9 * k, -.35, 1.3, rnd(-.5, .5), 0, rnd(.12)); } FX.sparks(x, y + .4, z, 36 * k | 0, '#ffc069'); chips(x, y + .3, z, 18, r * 2.4, gim ? [.75, .20, .10] : [.38, .46, .16], 0, .08, 12, 1.1); K?.keep.push([5, x, G.area.h(x, z), z, r * .6, 0, 0, 0, [1, 1, 1], uT.value, 7]);
   },
-  pick(x, y, z, c) { const k = col(c); glow(x, y, z, 14, 1.4, k, 2.6, .05, .8, -1.2); star(x, y, z, .7, k, 3.4, .28); },
+  pick(x, y, z, c, sm) { const k = col(c); glow(x, y, z, sm ? 9 : 14, sm ? .9 : 1.4, k, 2.6, sm ? .032 : .05, .8, -1.2); star(x, y, z, sm ? .26 : .7, k, sm ? 2.6 : 3.4, sm ? .20 : .28); },
   poof(x, y, z, c, k = 1) { puff(x, y, z, 5 + 5 * k | 0, 1.8 * k, col(c), .18 * k, .7 * k, .7, .8 * k); },
   shotPop(s) { const c = SHOTC[s.k] || [1, .7, .8]; if (s.k === 'petal') petals(s.x, s.y, s.z, 5, 2, PETAL, 1.2); else chips(s.x, s.y, s.z, 6, 2.6, c, s.k === 'flake' ? 1 : 0, .045); star(s.x, s.y, s.z, .35, c, 2, .12); },
   arrowLand(s, gy) { puff(s.x, gy, s.z, 2, .8, dust(), .08, .3, .5); if (s.own === 1) FX.stuck?.(s.x, gy, s.z, s.vx, s.vy, s.vz); },

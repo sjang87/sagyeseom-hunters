@@ -1,6 +1,6 @@
 /* 사냥꾼의 몸놀림: 규칙이 정한 상태(act, at)를 보고 이번 순간의 자세를 만든다. 나와 친구가 함께 쓴다 */
 import * as THREE from '../lib/three.module.js';
-import * as A from './anim.js'; import { turn } from './rig.js'; import { mount } from './mount.js';
+import * as A from './anim.js'; import { turn } from './rig.js'; import { mount } from './mount.js'; import { gather, relax } from './gather.js';
 import { G, V, clamp, lerp, ease, angDiff, wrap, smooth, PI, TAU } from './core.js';
 /* 걸음: 길이, 자연스러운 빠르기(m/s), 왼발이 앞에 오는 때 */
 const GAIT = { walk: [1.38, .90, 0], back: [.96, .75, 0], left: [.96, .55, .07], right: [.96, .44, .66], limp: [1.63, .59, 0], jog: [1.17, 4.7, .94], run: [.79, 6.93, .92], hRun: [.79, 3.33, .92], carry: [1.96, .65, 0], crouchW: [2.46, .57, 0] };
@@ -49,7 +49,7 @@ const HANDP = { sword: ['fist', 'grip'], hammer: ['grip', 'grip'], bow: ['hold',
 /* 이번 순간의 자세. dt 는 초 */
 export function animate(h, dt) {
   const f = h.body; if (!f) return; if (!LEG) init(); const sp = Math.hypot(h.vx, h.vz), act = h.act, at = h.at, o = { gy: G.land ? (x, z) => G.land.h(x, z) : null, stick: 1, dy: .013 + (h.up || 0) }, wt = h.wt, FC = f.face, sec = at / 60; h.life += dt; h.vs += (sp - h.vs) * ease(sp > h.vs ? 11 : 9, dt); let ry = h.ry, hands = h.drawn ? HANDP[wt] : ['relax', 'relax'], two = h.drawn && wt === 'hammer' ? 1 : 0, key = 'loco', fade = .16, fn, rm = null, spin = 0; FC.fierce = FC.pain = FC.open = 0; FC.blink = 0; FC.smile = h.happy > 0 ? .8 : 0;
-  h.strafe += ((act === 'guard' || act === 'charge' || act === 'draw' || act === 'shoot' || act === 'rain' ? 1 : 0) - h.strafe) * ease(12, dt); const L = P[4], run = () => loco(h, dt, L); h.foot = 0;
+  h.strafe += ((act === 'guard' || act === 'charge' || act === 'draw' || act === 'shoot' || act === 'rain' || act === 'near' ? 1 : 0) - h.strafe) * ease(12, dt); const L = P[4], run = () => loco(h, dt, L); h.foot = 0;
   const seg = (n, t, loop) => p => A.sample(n, t, loop, p); let tk = 0;
   switch (act) {
     case 'atk': { const m = h.m, c = (ACT[wt] || ACT.sword)[h.mn] || ACT.sword.a1, t = mapT(m, c, at); key = 'atk' + h.atkN; fade = h.mn === 'counter' ? .05 : wt === 'hammer' ? .12 : .07; fn = seg(c[0], t, c[0] === 'chop'); if (m.leap) { const s0 = fn, k = smooth(.12, .5, h.up); fn = p => { s0(p); if (k > 0) A.mix(p, A.sample('air', .3, 1, P[6]), k * .85, p, LEG); }; o.stick = k > .3 ? 0 : 1; } FC.fierce = 1; FC.open = at > m.w - 3 && at < m.w + m.a + 5 ? .6 : 0; h.setl = c; h.setT = c[6] ?? 0; break; }
@@ -62,8 +62,7 @@ export function animate(h, dt) {
     }
     case 'drink': { run(); A.sample('drink', lerp(.12, 1.12, at / h.ad), 0, P[5]); split(L, P[5], smooth(0, 7, at) * smooth(h.ad, h.ad - 6, at), P[7]); key = 'drink'; fn = p => A.copy(P[7], p); hands = ['hold', h.drawn ? 'grip' : 'relax']; two = 0; break; }
     case 'whet': key = 'whet'; fade = .2; fn = seg('fix', at < 24 ? at / 24 * .62 : at > h.ad - 16 ? lerp(5.4, 6.3, (at - h.ad + 16) / 16) : .62 + (at - 24) / 60 * 1.5 % 3.6); two = 0; hands = ['hold', 'grip']; break;
-    case 'gather': { const n = h.gt === 'ore' ? 'mine' : h.gt === 'x' ? 'place' : h.gt === 'bug' ? 'harvest' : 'pick', k = at / h.ad; key = 'g' + n + h.actN; fade = .14; fn = n === 'mine' ? seg('mine', .1 + k * 1.46 * Math.max(1, Math.round(h.ad / 46)), 1) : seg(n, n === 'place' ? lerp(.25, 2.45, k) : n === 'harvest' ? lerp(.25, 1.9, k) : lerp(.25, 2.0, k)); two = 0; hands = ['relax', h.gt === 'ore' ? 'grip' : 'relax']; break; }
-    case 'carve': case 'revive': key = act + h.actN; fade = .18; fn = seg('fix', at < 12 ? at / 12 * .62 : at > h.ad - 10 ? lerp(5.5, 6.2, (at - h.ad + 10) / 10) : .7 + (at - 12) / 60 * 1.9); two = 0; hands = ['relax', act === 'carve' ? 'grip' : 'relax']; break;
+    case 'gather': case 'carve': case 'revive': { const R = gather(h, o, FC); key = R.key; fade = R.fade; fn = R.fn; hands = R.hands; two = 0; h.sw = 0; break; }
     case 'throw': key = 'throw' + h.actN; fade = .08; fn = seg('throw', lerp(.10, 1.0, at / h.ad)); two = 0; hands = [HANDP[wt][0], at < h.ad * .3 ? 'hold' : 'open']; break;
     case 'hurt': key = 'hurt' + h.actN; fade = .05; fn = seg(h.hk === 'h' ? 'hitH' : 'hitC', Math.min(.45, sec * 1.25)); FC.pain = 1; FC.open = .5; two *= .6; break;
     case 'cover': { const k = smooth(0, 9, at) * smooth(h.ad, h.ad - 10, at); key = 'cover'; fade = .1; fn = p => { A.sample('crouch', h.life, 1, P[5]); A.mix(IDL, P[5], .42 * k + .06, p); }; o.lean = [.34 * k, 0, Math.sin(h.life * 31) * .012 * k]; o.after = (r, q) => ears(r, q, k); two = 0; hands = ['open', 'open']; FC.pain = k; FC.blink = k > .5 ? 1 : 0; break; }
@@ -79,17 +78,18 @@ export function animate(h, dt) {
     }
   }
   if (act !== 'atk' && act !== '') h.setl = null; if (act === 'whet' || act === 'carve' || act === 'revive' || act === 'gather' || act === 'cover' || act === 'ride') tk = .03; if (f.tuck) f.tuck.value += (tk - f.tuck.value) * ease(12, dt);
+  const busy = act === 'gather' || act === 'carve' || act === 'revive'; if (!busy) relax(h, o);
   /* 망치를 든 팔은 언제나 준비 자세에서 조금만 흔들린다 */
   if (two && (act === '' && key === 'loco')) { const s = h.vs, R = ready(), k = smooth(5.8, 6.8, s); A.copy(L, P[6]); A.mix(R, L, .12, P[7]); split(P[6], P[7], .94 - k * .1, P[8]); A.copy(P[8], L); fn = p => A.copy(L, p); }
   if (h.drawn && wt === 'bow' && act === '' && h.vs > .4) { /* 활은 옆으로 뉘어 든다 */ }
   /* 꺼내고 넣기: 달리면서도 된다 */
-  if (h.sw > 0 && (act === '' || act === 'atk' && h.sw < 5)) { h.sw--; const k = Math.sin(clamp(1 - h.sw / h.swN) * PI); if (act === '') { A.sample(wt === 'sword' ? 'draw' : 'sAtk', wt === 'sword' ? lerp(.25, .75, h.swD ? 1 - h.sw / h.swN : h.sw / h.swN) : .33, 0, P[5]); split(L, P[5], k * .9, P[8]); A.copy(P[8], L); key = 'loco'; fn = p => A.copy(L, p); two = 0; } }
+  if (h.sw > 0 && (act === '' || act === 'near' || act === 'atk' && h.sw < 5)) { h.sw--; const k = Math.sin(clamp(1 - h.sw / h.swN) * PI); if (act !== 'atk') { A.sample(wt === 'sword' ? 'draw' : 'sAtk', wt === 'sword' ? lerp(.25, .75, h.swD ? 1 - h.sw / h.swN : h.sw / h.swN) : .33, 0, P[5]); split(L, P[5], k * .9, P[8]); A.copy(P[8], L); key = 'loco'; fn = p => A.copy(L, p); two = 0; } }
   if (f.drawn !== h.drawn && (h.sw <= h.swN * .5 || !h.sw)) { f.flip(0); f.wield(h.drawn); }
   h.twoK = (h.twoK ?? two) + (two - (h.twoK ?? two)) * ease(16, dt); if (h.twoK > .02) { const prev = o.after, k = h.twoK, d = -.27; o.after = (r, q) => { prev?.(r, q); haft(r, q, 'L', d, k); }; }
   f.play(key, fade, fn); f.setHand('L', hands[0]); f.setHand('R', hands[1]);
   /* 몸을 기울이기: 빠르게 돌 때 안쪽으로 */
   if (!o.lean && act === '') { const tr = clamp(angDiff(h.ryv ?? h.ry, h.ry) / Math.max(dt, .001) * .03, -.3, .3) * smooth(2, 6, h.vs); h.ln = (h.ln || 0) + (tr - (h.ln || 0)) * ease(7, dt); o.lean = [.03 * smooth(4, 7, h.vs), 0, -h.ln]; } h.ryv = h.ry;
-  if (h.lookAt && act !== 'down' && act !== 'lie' && act !== 'roll' && act !== 'cover') o.look = h.lookAt;
+  if (h.lookAt && !busy && act !== 'down' && act !== 'lie' && act !== 'roll' && act !== 'cover') o.look = h.lookAt;
   /* 올라탄 동안에는 이번 순간의 등에 꼭 붙고, 그 자리의 기울기를 따른다 */
   let tx = 0, tz = 0; f.root.position.set(h.x, h.y, h.z); if (rm?.X.seat && 'jswfg'.includes(h.rp || 's')) { rm.seat(SV, SQ); SE.setFromQuaternion(SQ); const k = h.rp === 'j' ? smooth(6, 20, h.at) : 1; tx = SE.x * k; tz = SE.z * k; if (h.rp !== 'j' && SV.distanceTo(f.root.position) < 3) f.root.position.copy(SV); }
   h.tx = (h.tx || 0) + (tx - (h.tx || 0)) * ease(16, dt); h.tz = (h.tz || 0) + (tz - (h.tz || 0)) * ease(16, dt); f.root.rotation.set(h.tx + spin, ry, h.tz, 'YXZ'); if (spin) { /* 공중제비는 허리를 가운데 두고 돈다 */ const c = Math.cos(spin), s = Math.sin(spin); f.root.position.y += .92 * (1 - c); f.root.position.x -= .92 * s * Math.sin(ry); f.root.position.z -= .92 * s * Math.cos(ry); } f.flip(act === 'ride' && wt === 'sword' && h.drawn && (h.rp === 'f' || h.rp === 'g')); f.step(dt, o); f.root.updateMatrixWorld(true); if (wt === 'bow' && h.str) string(h, act);

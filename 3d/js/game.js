@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, TAU, PI, clamp, lerp, rnd, pick, roll1, angDiff, dirTo, gdist, ease, smooth, wrap, calmMotion } from './core.js';
 import { MON, QMAP, QTYPE, ITEM, FIELD, TOWN, WEAPON, ARMOR } from './data.js'; import { Gfx } from './gfx.js'; import { U } from './mat.js'; import { World, dump } from './world.js'; import { View, sideW } from './view.js'; import { Area } from './area.js'; import { Lag } from './lag.js';
-import { In } from './input.js'; import './audio.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString, animate } from './body.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
+import { In } from './input.js'; import './audio.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString, animate } from './body.js'; import { flyStep } from './gather.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
 import { newSmall, updSmall, Bean } from './small.js'; import { fxInit, fxField, fxClear, fxStep, fxFrame, fxSamples, uFx, put } from './fx.js'; import { initProps, loadProps, buildCamp, propFrame, propSamples, clearProps, hideTail } from './props.js'; import { critInit, critField, critLoad, critClear, critMovers } from './critters.js'; import { spellInit, spellFrame, spellSamples, spellClear, spellField, spellWorld } from './spell.js'; import { Folk } from './folk.js'; import { wear, bare } from './wear.js'; import { weapon } from './arms.js'; import { Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { drop, prog } from './load.js'; import { dropBin } from './model.js'; import { LOOK } from './fields.js';
 const DT = 1 / 60;
 /* 그림 쪽에서 들고 있는 것 */
@@ -42,7 +42,7 @@ async function warm() {
 export async function startHunt(qid) {
   const def = QMAP[qid]; if (!def) return; G.mode = 'load'; SND.music(''); In.free(); UI.load(true, def); const t0 = performance.now();
   try {
-    const [F] = await Promise.all([enter(def.f), loadProps('hand', 'trap', 'camp', 'node', ...new Set(def.mon.map(k => ({ turtle: 'beach', hedge: 'wood' }[k])).filter(Boolean)))]); await stock(def.mon); G.q = { id: qid, def, left: def.t * 60, faints: 0, idx: 0, n: 0, tr: 0, clear: 0, wait: 0, end: 0 }; tunes(); G.carry = {}; for (const k in ITEM) if (ITEM[k].use) G.carry[k] = Math.min(ITEM[k].max, have(k)); G.selId = ['potion', 'hpotion', 'herb'].find(k => G.carry[k] > 0) || ''; curItem();
+    const [F] = await Promise.all([enter(def.f), loadProps('hand', 'trap', 'camp', 'node', 'find', ...new Set(def.mon.map(k => ({ turtle: 'beach', hedge: 'wood' }[k])).filter(Boolean)))]); await stock(def.mon); G.q = { id: qid, def, left: def.t * 60, faints: 0, idx: 0, n: 0, tr: 0, clear: 0, wait: 0, end: 0 }; tunes(); G.carry = {}; for (const k in ITEM) if (ITEM[k].use) G.carry[k] = Math.min(ITEM[k].max, have(k)); G.selId = ['potion', 'hpotion', 'herb'].find(k => G.carry[k] > 0) || ''; curItem();
     G.small = F.smalls.map(s => newSmall(s.t, s.x, s.z)); G.objs = F.gims.map(g => ({ id: 'g' + g.id, k: 'gim', x: g.x, y: g.y, z: g.z, a: g.a, s: g.s, t: 99 })); G.supply = 0; buildCamp(); place(F.start); await warm();
   } catch (e) { console.error(e); UI.load(false); UI.fatal(e); return; }
   const left = 1100 - (performance.now() - t0); if (left > 0) await new Promise(f => setTimeout(f, left)); G.mode = 'field'; W.ready = true; if (NET.host && def.mon.length) spawnNext(); arrive(def); UI.load(false); UI.mode(); SND.music('calm');
@@ -126,7 +126,7 @@ function traceTick() { const F = G.area, h = G.me; if (!G.q?.def.mon.length || G
 /* ── 1/60초마다 ── */
 export function step(only) {
   In.tick(); if (G.mode !== 'field' && G.mode !== 'village' && G.mode !== 'pose' && G.mode !== 'result' && !only) return; const solo = !NET.on; if (solo && G.menu && G.mode === 'field') { /* 장비를 입어 보는 동안에는 사냥꾼만 움직인다 */ if (G.live && h0()) { const h = G.me; gaze(h); animate(h, DT); h.lag.push(); } return; } G.cam.look(DT); let hold = false; if (G.stop > 0) { G.stop--; if (solo) return; hold = true; } G.t++; const h = G.me; if (!hold) { if (In.take('lock')) lockOn(); updMe(); } UI.pals?.(); G.bean?.update();
-  if (G.mode !== 'village') { updSmall(); for (const m of G.mons) m.update(); updHaz(); if (G.mode === 'field' && !only) { questTick(); guide(); traceTick(); } } else light(); if (h.body) moveBody(h); for (const p of G.pals.values()) if (p.body && p.map === h.map) moveBody(p); fxStep(); h.lag?.push(); for (const p of G.pals.values()) p.lag?.push(); for (const m of G.mons) if (m.lag) { if (m.sev) hideTail(m); m.rig.apply(); m.lag.push(); }
+  if (G.mode !== 'village') { updSmall(); for (const m of G.mons) m.update(); updHaz(); if (G.mode === 'field' && !only) { questTick(); guide(); traceTick(); } } else light(); if (h.body) moveBody(h); for (const p of G.pals.values()) if (p.body && p.map === h.map) moveBody(p); flyStep(); fxStep(); h.lag?.push(); for (const p of G.pals.values()) p.lag?.push(); for (const m of G.mons) if (m.lag) { if (m.sev) hideTail(m); m.rig.apply(); m.lag.push(); }
   if (G.comboT > 0 && --G.comboT === 0) G.combo = 0; if (G.dummyHit > 0) G.dummyHit--; if (G.fin) G.fin++; if (G.mode === 'village' && G.t % 3600 === 0) save(); gaze(h);
 }
 /* 마을에서는 화살과 바닥 무늬만 움직인다 */
@@ -140,7 +140,7 @@ const RP = new WeakMap(); function movers(g) { const L = g.mov; L.length = 0; co
 /* 몬스터가 사냥꾼을 통째로 가리고 있으면 그 자리만 몸이 반쯤 비친다: 뒤에 있어도 내가 어디 있는지 보이게. 카메라가 몸에 닿으면(등 돌리고 달아날 때) 앞쪽 몸이 스르르 걷힌다 */
 let hid = 0, near = 0; function veil(dt) {
   const s = U.uSee.value, a = W.g.cam.position, dx = s.x - a.x, dy = s.y - a.y, dz = s.z - a.z, L = Math.hypot(dx, dy, dz) || 1; let on = false, nr = 0;
-  if (s.w > 0) for (const m of G.mons) for (const q of m.hits || []) { const x = q.x - a.x, y = q.y - a.y, z = q.z - a.z, t = (x * dx + y * dy + z * dz) / L; nr = Math.max(nr, 1.35 - (Math.hypot(x, y, z) - q.r) / .8); if (G.me.act !== 'ride' && t > .4 && t < L - q.r * .3 && Math.hypot(x - dx * t / L, y - dy * t / L, z - dz * t / L) < q.r * .82) on = true; }
+  if (s.w > 0) for (const m of G.mons) for (const q of m.hits || []) { const x = q.x - a.x, y = q.y - a.y, z = q.z - a.z, t = (x * dx + y * dy + z * dz) / L; nr = Math.max(nr, 1.35 - (Math.hypot(x, y, z) - q.r) / .8); if (G.me.act !== 'ride' && t > .4 && t < L - q.r * .3 && Math.hypot(x - dx * t / L, y - dy * t / L, z - dz * t / L) < q.r * .82) on = true; } /* 쓰러진 달팽이와 고래의 나뭇가지 밑에서 갈무리할 때 */ if (G.me.act === 'carve' && /snail|whale/.test(G.me.gn?.kind) && s.w > 0) on = true;
   hid = clamp(hid + (on ? 4 : -3) * dt, 0, 1.6); near += (clamp(nr) - near) * ease(12, dt); U.uSeeM.value.set(smooth(0, 1, hid - .6), smooth(.02, .98, near));
 }
 const PUSH = Array.from({ length: 6 }, () => [0, 0, 0, 0]);

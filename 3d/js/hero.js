@@ -1,6 +1,6 @@
 /* 사냥꾼: 조작을 읽어 움직이고 때린다. 자세는 body.js 가 만든다. 시간은 1/60초, 길이는 미터 */
 import { G, S, FX, SND, NET, V, PI, clamp, rnd, angDiff, wrap, turnTo, dirTo, ease, smooth } from './core.js';
-import { In } from './input.js'; import { animate, blade } from './body.js'; import { strikeMon, hitSmall, detonate, interact, useItem, dummy, faintDone, sayMe, heal, hittable, nearMon, KEGS } from './fight.js'; import { SHARP, WTYPE } from './data.js'; import { sharpLv } from './rules.js'; import { ride } from './saddle.js';
+import { In } from './input.js'; import { animate, blade } from './body.js'; import { PLAN, toil } from './gather.js'; import { strikeMon, hitSmall, detonate, interact, target, toWork, useItem, dummy, faintDone, sayMe, heal, hittable, nearMon, KEGS } from './fight.js'; import { SHARP, WTYPE } from './data.js'; import { sharpLv } from './rules.js'; import { ride } from './saddle.js';
 const DT = 1 / 60;
 /* w 준비, a 타격, r 회수, mv 위력, step 내딛는 거리, hs 멈칫, slam 땅을 울리는 반지름 */
 export const MOVES = {
@@ -83,9 +83,18 @@ export function updMe() {
     }
     case 'shoot': face = h.aim; rate = 16; go(1.6, 1); if (h.at > 8 && roll2()) break; if (h.at >= h.ad) h.end(); break;
     case 'rain': face = h.aim; rate = 12; if (h.at === 16) { SND.play('shoot', h); G.areas.push({ k: 'rain', x: h.tx, z: h.tz, y: F.h(h.tx, h.tz), r: 2.7, t: 0, life: 118, own: 1 }); FX.volley(h); NET.ev?.(['ra', h.tx, h.tz]); } if (h.at >= h.ad) h.end(); break;
-    case 'drink': case 'whet': case 'gather': case 'carve': case 'revive': {
-      if (h.act === 'drink') go(2.3); else if (h.faceTo !== undefined) { face = h.faceTo; rate = 9; } if (h.act === 'whet' && h.at > 20 && h.at % 15 === 8) { SND.play('whet', h); FX.sparks(h.x + Math.sin(h.ry) * .45, h.y + .55, h.z + Math.cos(h.ry) * .45, 6, '#ffd98a'); } if (h.act === 'gather' && h.gt !== 'x' && h.at % 16 === 9) SND.play(h.gt === 'ore' ? 'mine' : 'rustle', h); if (h.act === 'gather' && h.gt === 'ore' && h.at % 24 === 14) FX.sparks(h.x + Math.sin(h.ry) * .9, h.y + .8, h.z + Math.cos(h.ry) * .9, 8, '#cfe0ff'); if (h.act === 'carve' && h.at % 15 === 9) { SND.play('carve', h); FX.sparks(h.x + Math.sin(h.ry) * .7, h.y + .4, h.z + Math.cos(h.ry) * .7, 5, '#e8d8ff'); }
-      if (h.at > 6 && roll2()) break; if (h.act === 'revive' && !(h.pal && h.pal.down)) { h.end(); break; } if (h.at >= h.ad) { const f = h.fin; h.end(); f?.(); } break;
+    /* 캘 곳, 갈무리할 곳으로 바짝 다가선다 */
+    case 'near': {
+      const dx = h.nx - h.x, dz = h.nz - h.z, d = Math.hypot(dx, dz), v = d > .02 ? Math.min(4.3, .5 + d * 10) * slow / d : 0; face = h.faceTo; rate = 13; brake = 0; strafe = 0; const k = ease(18, DT); h.vx += (dx * v - h.vx) * k; h.vz += (dz * v - h.vz) * k; if (roll2()) break; if ((d < .09 && Math.abs(angDiff(h.ry, face)) < .16 || h.at >= h.ad) && h.at > (h.sw > 0 ? 12 : 2)) { h.vx = h.vz = 0; toWork(h); } break;
+    }
+    case 'gather': case 'carve': case 'revive': {
+      const L = PLAN[h.gt]; face = h.faceTo; rate = 13; if (h.nx !== undefined && h.at < 16) { const k = .22; F.move(h, (h.nx - h.x) * k, (h.nz - h.z) * k, .3); } if (h.act === 'revive' && !(h.pal && h.pal.down)) { h.end(); break; } toil(h, h.at - 1, h.at); if (h.at === L.fa) { const f = h.fin; h.fin = null; f?.(); if (!(h.act === 'gather' || h.act === 'carve')) break; } if (h.at > 5 && roll2()) break;
+      /* 손에 넣은 다음에는 언제든 다른 일로 넘어갈 수 있고, E 를 누르고 있으면 남은 것을 이어서 캔다 */
+      if (h.at >= L.out && can) { const e = In.take('act'); if (e || In.down('act')) { const t = target(h), n = h.actN; if (t && (e || t.k === 'node' && t.o.t === h.gt || (t.k === 'carve' || t.k === 'tail') && h.act === 'carve')) { interact(h, t); if (h.actN === n) h.end(); break; } } if (want !== null || In.has('atk') || In.has('sp') || In.has('item')) { h.end(); go(4.7); actions(h, want); break; } } if (h.at >= h.ad) h.end(); break;
+    }
+    case 'drink': case 'whet': {
+      if (h.act === 'drink') go(2.3); else if (h.faceTo !== undefined) { face = h.faceTo; rate = 9; } if (h.act === 'whet' && h.at > 20 && h.at % 15 === 8) { SND.play('whet', h); FX.sparks(h.x + Math.sin(h.ry) * .45, h.y + .55, h.z + Math.cos(h.ry) * .45, 6, '#ffd98a'); }
+      if (h.at > 6 && roll2()) break; if (h.at >= h.ad) { const f = h.fin; h.end(); f?.(); } break;
     }
     case 'throw': face = h.aim; rate = 18; if (h.at === Math.round(h.ad * .32)) h.fin?.(); if (h.at >= h.ad) h.end(); break;
     case 'hurt': case 'cover': if (h.kx || h.kz) { F.move(h, h.kx * DT, h.kz * DT, .38); h.kx *= .86; h.kz *= .86; } if (h.at >= h.ad) h.end(); break;
@@ -101,7 +110,7 @@ export function updMe() {
     if (face !== null) { const q = angDiff(h.ry, face), s = q * ease(rate, DT) * 1.25, m = rate * DT; h.ry = wrap(h.ry + (Math.abs(q) < .01 ? q : clamp(s, -m, m))); } const q = strafe || want === null ? 0 : angDiff(h.ry, want), dir = strafe ? want : h.ry, v = tv * (strafe ? 1 : clamp(Math.cos(q) * .7 + .3, .15, 1)), k = ease(tv ? 10 : brake, DT), tx = tv ? Math.sin(dir) * v : 0, tz = tv ? Math.cos(dir) * v : 0; h.vx += (tx - h.vx) * k; h.vz += (tz - h.vz) * k; if (!tv && Math.hypot(h.vx, h.vz) < .05) h.vx = h.vz = 0;
     if (h.vx || h.vz) { const x = h.x, z = h.z; if (F.move(h, h.vx * DT, h.vz * DT, .38)) { h.vx += ((h.x - x) / DT - h.vx) * .5; h.vz += ((h.z - z) / DT - h.vz) * .5; } }
     /* 몬스터 몸은 뚫고 지나갈 수 없다 */
-    if (h.act !== 'down') for (const m of G.mons) if (m.st === 'dead') around(h, m, tv ? want : null); else if (!(m.up > 1.6) && !m.ghost) for (const c of m.discs || []) { const r = c.r + .34, dx = h.x - c.x, dz = h.z - c.z, e = Math.hypot(dx, dz); if (e < r && e > .01 && c.y0 < h.y + 1.5) { const q = Math.min(.16, r - e); F.move(h, dx / e * q, dz / e * q, .38); } }
+    if (h.act !== 'down') for (const m of G.mons) if (m.st === 'dead') { if (h.act !== 'carve' && !(h.act === 'near' && h.go?.act === 'carve')) around(h, m, tv ? want : null); } else if (!(m.up > 1.6) && !m.ghost) for (const c of m.discs || []) { const r = c.r + .34, dx = h.x - c.x, dz = h.z - c.z, e = Math.hypot(dx, dz); if (e < r && e > .01 && c.y0 < h.y + 1.5) { const q = Math.min(.16, r - e); F.move(h, dx / e * q, dz / e * q, .38); } }
     const gy = F.h(h.x, h.z); h.y += (gy - h.y) * ease(Math.abs(gy - h.y) > .5 ? 26 : 18, DT); if (h.y < gy - .12) h.y = gy - .12;
   }
   if (field) h.sta = clamp(h.sta + regen, 0, h.staMax); else { h.sta = h.staMax = st.sta; h.hp = h.red = st.hp; }

@@ -1,7 +1,7 @@
 /* 몬스터의 몸과 생각. 방장 쪽에서만 생각하고(cast), 결과는 모두의 화면에서 똑같이 일어난다(doEv) */
 import * as THREE from '../lib/three.module.js';
 import { G, FX, SND, UI, NET, V, PI, TAU, Spr, clamp, lerp, rnd, pick, roll1, angDiff, wrap, dirTo, gdist, ease } from './core.js';
-import { MON, ITEM } from './data.js'; import { Rig } from './rig.js'; import { DRIVE, KEYS, SPEC } from './poses.js'; import { BRAIN, roar, detour, begin } from './acts.js'; import { SPOTS } from './mount.js'; import './turtle.js'; import './hedge.js'; import './owl.js'; import './whale.js';
+import { MON, ITEM } from './data.js'; import { Rig } from './rig.js'; import { DRIVE, KEYS, SPEC } from './poses.js'; import { BRAIN, roar, detour, begin } from './acts.js'; import { SPOTS } from './mount.js'; import { onSkin } from './gather.js'; import { skinCloud } from './beast.js'; import './turtle.js'; import './hedge.js'; import './owl.js'; import './whale.js';
 import { hitMe, heal, pickup, rare, strikeMon, shotHit, hittable, detonate, KEGS, OPEN, lob } from './fight.js';
 const DT = 1 / 60, r2 = v => Math.round(v * 100) / 100; export const num = (v, a = -1e6, b = 1e6) => { v = +v; return Number.isFinite(v) ? clamp(v, a, b) : 0; };
 /* 쓰러지는 장면: 마지막 울부짖음, 넘어가기, 갈무리할 수 있는 때. STILL 부터는 바람에 날리는 잎 말고는 아무것도 움직이지 않는다 */
@@ -96,7 +96,7 @@ export function tailAt(t) { if (t.t < TAILF) { const k = t.t / TAILF; return [le
 function updTails() { for (const t of G.tails) { t.t++; if (t.out > 0) t.out--; if (t.t === TAILF) { SND.play('land', t); G.cam.shake(t.kind === 'whale' ? .6 : .3); FX.dust(t.x, t.y, t.z, 14); } if (t.t === TAILF + 16) { SND.play('step', t); FX.dust(t.x, t.y, t.z, 6); } } }
 /* 첫 번째는 꼭 꼬리, 두 번째는 여러 가지 */
 function tailLoot(t) { const c = MON[t.kind].carve, id = MON[t.kind].parts.tail.cut; return t.n >= TAILN ? id : roll1([[id, 52], [c[0][0], 18], [c[1][0], 24], [c[c.length - 1][0], 6]]); }
-export function carveTail(t, h) { if (t.n <= 0) return; const id = tailLoot(t); t.n--; tailGot.set(tailKey(t), TAILN - t.n); pickup(id, 1, t.x, t.z); if (ITEM[id].r > 4) rare(h); if (!t.n) { t.out = 46; FX.tailOut(t); } }
+export function carveTail(t, h) { if (t.n <= 0) return; const id = tailLoot(t); t.n--; tailGot.set(tailKey(t), TAILN - t.n); const q = h.gn?.p; q ? pickup(id, 1, q.x, q.z, q.y) : pickup(id, 1, t.x, t.z); if (ITEM[id].r > 4) rare(h); if (!t.n) { t.out = 46; FX.tailOut(t); } }
 export function landLob(l) {
   const { x1: x, z1: z } = l, h = G.me, y = G.area.h(x, z); if (l.r > 0 && l.k !== 'melon' && inShape('c', x, z, l.r, 0, 0, h.x, h.z) && !inAir(h)) hitMe(l.dmg, l.kind, x, z, l.bad);
   if (l.k === 'slime') { G.areas.push({ k: 'slime', x, z, y, r: 1.75, life: 330, t: 0 }); SND.play('pop', { x, z }); FX.splat(x, y, z); } if (l.k === 'melon') { G.areas.push({ k: 'melon', x, z, y, r: 2.9, life: 52, t: 0, dmg: l.dmg }); G.tele.push({ s: 'c', x, z, a: 2.9, b: 0, c: 0, d: 52, t: 0 }); SND.play('land', { x, z }); FX.dust(x, y, z, 5); }
@@ -170,6 +170,10 @@ export class Foe {
     const [A, i] = B, P = A.position.array, R = A.normal?.array, J = A.skinIndex, W = A.skinWeight, p = [P[i], P[i + 1], P[i + 2]], n = R ? V(R[i], R[i + 1], R[i + 2]).normalize() : V(0, 1, 0), w = [];
     if (J) for (let k = 0, v = i / 3; k < 4; k++) { const g = W.getComponent(v, k); if (g > .02) w.push([J.getComponent(v, k), g]); } const sum = w.reduce((a, b) => a + b[1], 0); for (const b of w) b[1] /= sum; if (n.y < .5) n.y += .8; n.normalize(); return { p, n, w: w.length ? w.sort((a, b) => b[1] - a[1]) : this.skinAt(...p) };
   }
+  /* 쓰러진 몸에서 손이 닿는 가장 가까운 겉면. 완전히 멈춘 뒤의 겉면은 한 번만 옮겨 둔다 */
+  pelt(h) { const D = this.peltD || this.posed(); if ((this.dk ?? 999) > STILL) this.peltD = D; return onSkin(D, h, this.kind) || (() => { const a = Math.atan2(h.x - this.x, h.z - this.z), r = this.r || 1; return { x: this.x + Math.sin(a) * r, y: h.y + .6, z: this.z + Math.cos(a) * r, nx: Math.sin(a), ny: .2, nz: Math.cos(a), kind: this.kind }; })(); }
+  /* 지금 자세의 겉면을 세계로 옮겨 놓은 점들 */
+  posed() { const r = this.rig, R = this.b.root; return skinCloud(this.b, r.qm.map((q, i) => new THREE.Matrix4().makeScale(r.sm[i], r.sm[i], r.sm[i]).premultiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).setPosition(r.pm[i]).multiply(new THREE.Matrix4().makeTranslation(-r.rest[i].x, -r.rest[i].y, -r.rest[i].z)).premultiply(R.matrix)), [['body', 1], ['lid', 1], ['quill_b', 3], ['feath', 5]]); }
   /* 가장 가까운 살갗 점의 [뼈, 무게] */
   skinAt(x, y, z) { const A = this.b.m.parts.body.attributes, P = A.position.array, J = A.skinIndex, W = A.skinWeight; let b = 0, d = 1e9; for (let i = 0, n = P.length / 3; i < n; i++) { const e = (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - y) ** 2 + (P[i * 3 + 2] - z) ** 2; if (e < d) { d = e; b = i; } } const w = [0, 1, 2, 3].map(k => [J.getComponent(b, k), W.getComponent(b, k)]).filter(e => e[1] > .02), t = w.reduce((s, e) => s + e[1], 0); return w.map(e => [e[0], e[1] / t]); }
   at(n, x, y, z, out = V()) { const r = this.rig, i = r.ix[n]; return out.set(x, y, z).sub(this.b.rest[n]).multiplyScalar(r.sm[i]).applyQuaternion(r.qm[i]).add(r.pm[i]).applyMatrix4(this.b.root.matrix); }

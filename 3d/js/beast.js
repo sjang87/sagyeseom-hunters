@@ -109,6 +109,15 @@ function soleGeo(g, [z0, z1, yb]) {
   for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) { const a = k * (NX + 1) + i, b = a + 1, c = a + NX + 1, d = c + 1; ix.push(a, b, c, b, d, c); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(ji, 4)); o.setAttribute('skinWeight', new THREE.Float32BufferAttribute(jw, 4)); o.setAttribute('aC', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 4).fill(1), 4)); o.setIndex(ix); return g.userData.sole = o;
 }
 const half = (a, b) => new THREE.SphereGeometry(1, a, b, 0, Math.PI * 2, 0, Math.PI / 2), ICO = new THREE.IcosahedronGeometry(1, 5), HALF = [half(40, 20), half(22, 11)];
+/* 뼈가 놓인 대로 겉면을 옮긴 점과 방향. X 뼈마다의 행렬, L [부위, 건너뛰기], keep 이 뼈에 붙은 점만 */
+export function skinCloud(b, X, L, keep) {
+  const p = [], n = [], a = new THREE.Vector3(), o = new THREE.Vector3(), c = new THREE.Vector3(), m = new THREE.Vector3(); for (const [k, st] of L) {
+    const A = b.m.parts[k]?.attributes; if (!A?.skinIndex) continue; const P = A.position, N = A.normal, J = A.skinIndex, W = A.skinWeight; for (let i = 0; i < P.count; i += st) {
+      a.fromBufferAttribute(P, i); o.set(0, 0, 0); let t = 0, w = -1, z = 0, u = 0; for (let e = 0; e < 4; e++) { const g = W.getComponent(i, e); if (g < .02) continue; const j = J.getComponent(i, e); o.addScaledVector(c.copy(a).applyMatrix4(X[j]), g); t += g; if (keep?.has(j)) u += g; if (g > w) { w = g; z = j; } }
+      if (!t || keep && u < .06) continue; o.multiplyScalar(1 / t); m.fromBufferAttribute(N, i).transformDirection(X[z]); if (!(m.lengthSq() > .5)) m.set(0, 1, 0); p.push(o.x, o.y, o.z); n.push(m.x, m.y, m.z);
+    }
+  } return { p: Float32Array.from(p), n: Float32Array.from(n) };
+}
 export class Beast {
   static async load(g, name, def) {
     const B = 'mon/' + name, [m, c, n, k] = await Promise.all([bin(B + '.bin'), L.tex(B + '_body_c.webp', { srgb: 1, aniso: 8 }), L.tex(B + '_body_n.jpg', { aniso: 8 }), L.tex(B + '_body_m.jpg', { aniso: 4 })]), b = new Beast(); b.g = g; b.name = name; b.def = def; b.m = m; b.t = { c, n, m: k }; b.ts = {}; b.tex = {}; await Promise.all((def.sets || []).map(async q => { const [c, n, m] = await Promise.all([L.tex(`${B}_${q}_c.webp`, { srgb: 1, aniso: 8 }), L.tex(`${B}_${q}_n.jpg`, { aniso: 8 }), L.tex(`${B}_${q}_m.jpg`, { aniso: 4 })]); b.ts[q] = { c, n, m }; })); await Promise.all(Object.entries(def.tex || {}).map(async ([q, [u, o]]) => { b.tex[q] = await L.tex(u, { srgb: 1, aniso: 4, ...o }); })); b.build(); return b;

@@ -4,7 +4,7 @@
 import { G, S, FX, SND, UI, NET, V, clamp, lerp, angDiff, wrap, gdist, dirTo } from './core.js';
 import { MON, QMAP, ITEM, EMOTE, ARMOR, WEAPON, SET } from './data.js'; import { SKIN, HAIR, DYE, STYLE, cleanName } from './rules.js';
 import { KEYS } from './poses.js'; import { doEv, uidMon, hurtMon, addTail, addFaint, finishQuest, num } from './foe.js'; import { Hunter, MOVES, unsheathe, sheathe, slam } from './hero.js';
-import { placeObj, detonate, lob, addTrace, revive } from './fight.js'; import { CLIP } from './anim.js'; import { dressUp, newFoe, questEnd, tunes, fell } from './game.js'; import { hideBroken } from './spell.js'; import { doEmote } from './town.js'; import { topple, shaken, jolt } from './saddle.js'; import { hitAt, isBig, spotOf } from './mount.js'; import { riding } from './body.js';
+import { placeObj, detonate, lob, addTrace, revive } from './fight.js'; import { CLIP } from './anim.js'; import { dressUp, newFoe, questEnd, tunes, fell } from './game.js'; import { hideBroken } from './spell.js'; import { doEmote } from './town.js'; import { topple, shaken, jolt } from './saddle.js'; import { hitAt, isBig, spotOf } from './mount.js'; import { riding } from './body.js'; import { PLAN, toil } from './gather.js';
 /* 주고받는 내용이 바뀔 때마다 1씩 올린다. 두 사람의 숫자가 다르면 새로고침하라고 알려 준다 */
 export const NETVER = 1;
 const BASE = 'sagyeseom-3d-v1-', now = () => performance.now(), later = (ms, v) => new Promise(r => setTimeout(() => r(v), ms)), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
@@ -92,7 +92,7 @@ function packMe() {
   const h = G.me, v = S.v; if (!h || !v || !h.map || ['title', 'boot', 'load'].includes(G.mode)) return { n: v ? v.name : '', m: '' };
   const l = v.look, e = v.equip, b = G.bean, st = p => SETS.indexOf(ARMOR[e[p]].set);
   return {
-    n: v.name, m: h.map, p: [r2(h.x), r2(h.z), r2(h.y), r2(h.up || 0), r2(h.ry), r2(h.aim), r2(h.pit), ACTS.indexOf(h.act), h.actN % 9973, h.at % 1e5, Math.min(h.ad, 1e5), h.lv, Math.ceil(h.hp), G.stat.hp, (h.drawn ? 1 : 0) | (h.tired ? 2 : 0) | (h.zeal > 0 ? 4 : 0) | (h.happy > 0 ? 8 : 0) | (h.limpK > 0 ? 16 : 0)], a: h[PAR[h.act]] || '',
+    n: v.name, m: h.map, p: [r2(h.x), r2(h.z), r2(h.y), r2(h.up || 0), r2(h.ry), r2(h.aim), r2(h.pit), Math.max(0, ACTS.indexOf(h.act)), h.actN % 9973, h.at % 1e5, Math.min(h.ad, 1e5), h.lv, Math.ceil(h.hp), G.stat.hp, (h.drawn ? 1 : 0) | (h.tired ? 2 : 0) | (h.zeal > 0 ? 4 : 0) | (h.happy > 0 ? 8 : 0) | (h.limpK > 0 ? 16 : 0)], a: h[PAR[h.act]] || '',
     w: e.w, l: [l.body === 'm' ? 1 : 0, l.style, HK.indexOf(l.hair), +l.skin, DK.indexOf(l.scarf), v.opt.hat ? st('head') : -1, st('body'), st('arm'), st('leg')], b: b ? [r2(b.x), r2(b.z), r2(b.up || 0), r2(b.ry), BST.indexOf(b.st), b.sT, b.say, b.joy] : 0,
   };
 }
@@ -146,7 +146,7 @@ const RP = V(), RN = V(); function rideAs(p, s) {
 }
 /* 새 동작 시작 */
 function begin(p, a) {
-  const o = { at: a.at }; if (a.act === 'atk') { const M = MOVES[p.wt] || MOVES.sword; o.mn = Object.hasOwn(M, a.a) ? a.a : 'a1'; o.m = M[o.mn]; p.atkN++; if (!p.drawn && p.body) unsheathe(p); } if (a.act === 'emote') { o.emo = Object.hasOwn(CLIP, a.a) ? a.a : 'hi'; o.eT0 = 0; } if (a.act === 'gather') o.gt = a.a; if (a.act === 'drink' || a.act === 'throw') o.itm = Object.hasOwn(ITEM, a.a) ? a.a : 'potion'; if (a.act === 'hurt') o.hk = a.a; if (a.act === 'ride') Object.assign(o, { rp: 'j', rp0: 0, rn: 0, rb: -99, rm: null }); p.start(a.act, a.ad, o); if (a.act !== 'charge' && a.act !== 'draw') p.lv = a.lv;
+  const o = { at: a.at }; if (a.act === 'atk') { const M = MOVES[p.wt] || MOVES.sword; o.mn = Object.hasOwn(M, a.a) ? a.a : 'a1'; o.m = M[o.mn]; p.atkN++; if (!p.drawn && p.body) unsheathe(p); } if (a.act === 'emote') { o.emo = Object.hasOwn(CLIP, a.a) ? a.a : 'hi'; o.eT0 = 0; } if (a.act === 'gather') o.gt = Object.hasOwn(PLAN, a.a) ? a.a : 'x'; if (a.act === 'carve' || a.act === 'revive') o.gt = a.act; if (a.act === 'drink' || a.act === 'throw') o.itm = Object.hasOwn(ITEM, a.a) ? a.a : 'potion'; if (a.act === 'hurt') o.hk = a.a; if (a.act === 'ride') Object.assign(o, { rp: 'j', rp0: 0, rn: 0, rb: -99, rm: null }); p.start(a.act, a.ad, o); if (a.act !== 'charge' && a.act !== 'draw') p.lv = a.lv;
 }
 /* 친구의 동작에 딸린 소리와 먼지. t0 에서 지금까지 지나온 때를 본다 */
 function acts(p, t0) {
@@ -156,9 +156,8 @@ function acts(p, t0) {
     case 'roll': if (on(1)) SND.play('roll', p); if (on(1) || on(8) || on(14)) FX.dust(p.x, p.y, p.z, 3); break;
     case 'drink': if (on(1)) SND.play('drink', p); break; case 'down': if (on(1)) SND.play('faint', p); break; case 'lie': if (on(17)) { SND.play('land', p); FX.dust(p.x, p.y, p.z, 7); } break;
     case 'whet': for (let i = 23; i < 200; i += 15) if (on(i)) { SND.play('whet', p); FX.sparks(p.x + sx * .45, p.y + .55, p.z + sz * .45, 6, '#ffd98a'); } break;
-    case 'gather': for (let i = 9; i < 80; i += 16) if (on(i) && p.gt !== 'x') SND.play(p.gt === 'ore' ? 'mine' : 'rustle', p); break;
+    case 'gather': case 'carve': case 'revive': toil(p, t0, t); break;
     case 'ride': { const m = p.rm, h = hitAt(p.rn); if (m?.X.seat && p.rn && t0 >= 0 && t0 - p.rb < h && t - p.rb >= h) { const b = isBig(p.rn), k = spotOf(p.rn); m.spot(k, RP, RN); FX.stab(m, k, RP, RN, b ? 1 : 0, clamp(p.rn / 20)); SND.play(b ? 'stab2' : 'stab', { x: RP.x, y: RP.y, z: RP.z, vol: .7 }); if (b) SND.play('cry', m); jolt(m, b ? 1.5 : .8); } break; }
-    case 'carve': for (let i = 9; i < 200; i += 15) if (on(i)) { SND.play('carve', p); FX.sparks(p.x + sx * .7, p.y + .4, p.z + sz * .7, 5, '#e8d8ff'); } break;
   }
 }
 /* 방장의 소식으로 몬스터를 맞춘다 */
