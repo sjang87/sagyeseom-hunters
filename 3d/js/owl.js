@@ -1,7 +1,7 @@
 /* 솜눈빼미: 겨울을 짊어진 올빼미. 눈처럼 소리 없이 날고, 모습을 감추고, 눈보라를 부른다 */
 import { G, FX, TAU, lerp, rnd, dirTo, gdist } from './core.js';
 import { SPEC, DRIVE, sin, cos, mix, cl, ss, wings, paws } from './poses.js';
-import { BRAIN, MOVESET, hold, aim, turnFace, hot, at, leap, openUp, walkTo, cast, open } from './acts.js';
+import { BRAIN, MOVESET, FRONT, hold, aim, turnFace, hot, at, leap, openUp, walkTo, cast, open } from './acts.js';
 
 SPEC.owl = { roar: { hl: .30, he: .12, hp: .10, bp: -.18, by: .22 },
   r: 1.5, flat: 1, meet: [11.2, .7, .5], turn: 2.7, pace: 4.3, top: 6.3, view: 2.7, look: ['chest'], seat: ['head', 0, 5.86, -.20, -.32], tailR: 4, tailB: .4, flinch: { bz: -4, bp: -3, wo: 7, hl: 5 },
@@ -74,5 +74,6 @@ function* owSneak(m) {
 }
 const owWalk = function* (m) { yield* walkTo(m, 5, 90); };
 BRAIN.owl = (m, t, d) => d < 6 ? [[owPeck, 4.4], [owGust, 2.6], [owBlizz, 1.4], [owDive, 1.6]] : d < 17.6 ? [[owDive, 3], [owFlakes, 2.4], [owIce, 2.4], [owSneak, 2], [owBlizz, 1.2], [owWalk, 1.4]] : [[owDive, 5], [owSneak, 3]];
+FRONT.set(owPeck, .7).set(owGust, .6);
 MOVESET.owl = { owPeck, owDive, owGust, owFlakes, owBlizz, owIce, owSneak };
 

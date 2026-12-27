@@ -46,7 +46,7 @@ export function furMat(t, o = {}) {
 }
 /* 점마다 색이 정해진 부위(꽃, 잎, 가시, 깃털): aC.rgb 색, aC.a 바람에 흔들리는 정도 */
 export function partMat(o = {}) {
-  const uni = { uHit: o.hit || v(new THREE.Vector4()), uGl: v(o.glow || 0) }; if (o.map) uni.tL = v(o.map);
+  const uni = { ...(o.uni || {}), uHit: o.hit || v(new THREE.Vector4()), uGl: v(o.glow || 0) }; if (o.map) uni.tL = v(o.map);
   return (o.coat ? phys : std)({ roughness: o.rough ?? .6, metalness: o.metal || 0, side: o.side ?? THREE.DoubleSide, ...(o.coat ? { clearcoat: o.coat, clearcoatRoughness: o.coatR ?? .2 } : {}), ...(o.map ? { alphaTest: .45, alphaToCoverage: true } : {}) }, { key: 'part' + (o.key || '') + (o.map ? 'm' : ''), uni, trans: new THREE.Vector4(...(o.trans || [1, .9, .8, 3])), trK: `trK=${o.tk ?? '.9'};`,
     vPars: `attribute vec4 aC;centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uWind;uniform float uTime;`.replace('uniform vec4 uWind;uniform float uTime;', ''), vEnd: `vA=aC;vT=uv;vB=position;`,
     fPars: `centroid varying vec4 vA;varying vec2 vT;varying vec3 vB;uniform vec4 uHit;uniform float uGl;${o.map ? 'uniform sampler2D tL;' : ''}` + MICRO + (o.fPars || ''),
@@ -114,7 +114,7 @@ export class Beast {
     const B = 'mon/' + name, [m, c, n, k] = await Promise.all([bin(B + '.bin'), L.tex(B + '_body_c.webp', { srgb: 1, aniso: 8 }), L.tex(B + '_body_n.jpg', { aniso: 8 }), L.tex(B + '_body_m.jpg', { aniso: 4 })]), b = new Beast(); b.g = g; b.name = name; b.def = def; b.m = m; b.t = { c, n, m: k }; b.ts = {}; b.tex = {}; await Promise.all((def.sets || []).map(async q => { const [c, n, m] = await Promise.all([L.tex(`${B}_${q}_c.webp`, { srgb: 1, aniso: 8 }), L.tex(`${B}_${q}_n.jpg`, { aniso: 8 }), L.tex(`${B}_${q}_m.jpg`, { aniso: 4 })]); b.ts[q] = { c, n, m }; })); await Promise.all(Object.entries(def.tex || {}).map(async ([q, [u, o]]) => { b.tex[q] = await L.tex(u, { srgb: 1, aniso: 4, ...o }); })); b.build(); return b;
   }
   build() {
-    const { m, def, t } = this, G = this.root = new THREE.Group(); this.hit = v(new THREE.Vector4(1, .35, .2, 0)); this.b = {}; this.rest = {}; const list = m.meta.bones.map(([n, p, q]) => { const o = new THREE.Bone(); o.name = n; this.b[n] = o; this.rest[n] = new THREE.Vector3(...q); return o; });
+    const { m, def, t } = this, G = this.root = new THREE.Group(); this.hit = v(new THREE.Vector4(1, .35, .2, 0)); this.clk = v(0); this.lit = v(1); /* 몸속 시계와 살아 있는 빛: 숨이 끊어지면 멈추고 꺼진다 */ this.b = {}; this.rest = {}; const list = m.meta.bones.map(([n, p, q]) => { const o = new THREE.Bone(); o.name = n; this.b[n] = o; this.rest[n] = new THREE.Vector3(...q); return o; });
     m.meta.bones.forEach(([n, p, q], i) => { const o = list[i]; o.position.set(...q); if (p >= 0) { o.position.sub(this.rest[m.meta.bones[p][0]]); list[p].add(o); } else G.add(o); o.userData.p = o.position.clone(); }); this.list = list; G.updateMatrixWorld(true); this.sk = new THREE.Skeleton(list);
     this.mesh = {}; const add = (k, geo, mat, o = {}) => { const s = new THREE.SkinnedMesh(geo, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = o.cast ?? true; s.receiveShadow = true; G.add(s); this.mesh[k] = s; return thinOn(s, G, def.reach || 2.4); };
     const M = this.mat = def.mats(this), P = m.parts, big = q => { if (def.big && q?.isMaterial) q.userData.big = 1; return q; }; Object.values(M).forEach(big); add('body', P.body, M.body); if (def.sole) add('sole', soleGeo(P.body, def.sole), M.sole);

@@ -1,11 +1,11 @@
 /* 몬스터의 몸과 생각. 방장 쪽에서만 생각하고(cast), 결과는 모두의 화면에서 똑같이 일어난다(doEv) */
 import * as THREE from '../lib/three.module.js';
 import { G, FX, SND, UI, NET, V, PI, TAU, Spr, clamp, lerp, rnd, pick, roll1, angDiff, wrap, dirTo, gdist, ease } from './core.js';
-import { MON, ITEM } from './data.js'; import { Rig } from './rig.js'; import { DRIVE, KEYS, SPEC } from './poses.js'; import { BRAIN, roar, detour } from './acts.js'; import './turtle.js'; import './hedge.js'; import './owl.js'; import './whale.js';
+import { MON, ITEM } from './data.js'; import { Rig } from './rig.js'; import { DRIVE, KEYS, SPEC } from './poses.js'; import { BRAIN, roar, detour, begin } from './acts.js'; import './turtle.js'; import './hedge.js'; import './owl.js'; import './whale.js';
 import { hitMe, heal, pickup, rare, strikeMon, shotHit, hittable, detonate, KEGS, OPEN, lob } from './fight.js';
 const DT = 1 / 60, r2 = v => Math.round(v * 100) / 100; export const num = (v, a = -1e6, b = 1e6) => { v = +v; return Number.isFinite(v) ? clamp(v, a, b) : 0; };
-/* 쓰러지는 장면: 마지막 울부짖음, 넘어가기, 갈무리할 수 있는 때 */
-export const FALL = [54, 84], FALLT = 112;
+/* 쓰러지는 장면: 마지막 울부짖음, 넘어가기, 갈무리할 수 있는 때. STILL 부터는 바람에 날리는 잎 말고는 아무것도 움직이지 않는다 */
+export const FALL = [54, 84], FALLT = 112, STILL = 160;
 const SQ = new THREE.Quaternion(), SE = new THREE.Euler(), SV = V();
 export function cast(...e) { e = e.map(v => typeof v === 'number' ? r2(v) : v); doEv(e); NET.ev?.(e); }
 export const uidMon = u => G.mons.find(m => m.uid === u);
@@ -42,7 +42,7 @@ export function doEv(e) {
     }
     /* 토벌(hunt) 또는 포획(nap). 토벌하면 결정이 모두 깨지며 쓰러지고, 포획하면 덩굴에 감긴 채 잠든다 */
     case 'D': {
-      const m = uidMon(e[1]); if (!m) break; const nap = e[2] === 'nap'; m.st = 'dead'; m.cap = nap ? 1 : 0; m.nc = nap ? 0 : 1; m.cv = nap ? 0 : 3; m.hot = m.jet = null; m.dk = e[3] ? FALL[1] - 2 : 0; m.low = e[3] ? 1 : 0; m.solid = 1;
+      const m = uidMon(e[1]); if (!m) break; const nap = e[2] === 'nap'; m.st = 'dead'; m.cap = nap ? 1 : 0; m.nc = nap ? 0 : 1; m.cv = nap ? 0 : 3; m.hot = m.jet = null; m.rage = m.tired = m.pois = 0; m.dk = e[3] ? FALL[1] - 2 : 0; m.low = e[3] ? 1 : 0; m.solid = 1;
       if (nap) { SND.play('catch', m); G.stop = Math.max(G.stop, 9); G.slow = 26; FX.flash(.4, '#e6d8ff'); G.cam.shake(.5); FX.capture(m); FX.word(m.x, m.y + (m.topY || 4) + 1, m.z, '포획!', '#a9f0ea', 1); }
       else { SND.play('break', m); SND.play('boom', m); if (!e[3]) SND.play('dying', { x: m.x, z: m.z, k: m.kind }); G.stop = Math.max(G.stop, 18); G.slow = 60; FX.flash(.7, '#ffffff'); G.cam.shake(1.1); FX.slain(m); }
       UI.monDown(m, e[2]); G.onDown?.(m, e[2]); break;
@@ -90,7 +90,7 @@ export const tailClear = () => tailGot.clear();
 function tailSpot(m) { const F = G.area; let b = null, bs = -1e9; const L = SPEC[m.kind].tailR || 4; for (const [k, w] of [[1.25, 9], [1.6, 7], [.95, 5], [2.1, 1]]) for (const da of [0, .45, -.45, .9, -.9, 1.5, -1.5, 2.4, -2.4]) { const a = m.ry + PI + da, x = m.x + Math.sin(a) * L * k, z = m.z + Math.cos(a) * L * k; if (!F.free(x, z, 1.3) || !F.clear(m, { x, z }, .4)) continue; let v = w - Math.abs(da) * 3; for (const n of F.nodes) if (n.n > 0 && Math.hypot(n.x - x, n.z - z) < 2.6) v -= 6; for (const t of G.tails) if (Math.hypot(t.x - x, t.z - z) < 4) v -= 9; if (v > bs) { bs = v; b = [x, z]; } } return b || open(m.x - Math.sin(m.ry) * 3, m.z - Math.cos(m.ry) * 3, .8); }
 export function addTail(o, m) { const t = { x0: o.x, y0: G.area.h(o.x, o.z), z0: o.z, out: 0, r: SPEC[o.kind].tailB || .6, ...o, y: G.area.h(o.x, o.z) }; t.n = TAILN - (tailGot.get(tailKey(t)) || 0); G.tails = G.tails.filter(q => { if (q.uid === t.uid) FX.tailGone(q); return q.uid !== t.uid; }); G.tails.push(t); FX.tailNew(t, m); }
 /* 지금 위치, 높이, 돌아간 정도, 뒹구는 정도 */
-export function tailAt(t) { if (t.t < TAILF) { const k = t.t / TAILF; return [lerp(t.x0, t.x, k), lerp(t.y0, t.y, k) + Math.sin(k * PI) * 3.4, lerp(t.z0, t.z, k), (1 - k) * TAU * 1.5]; } const k = t.t - TAILF, y = k < 16 ? Math.sin(k / 16 * PI) * .75 : k < 26 ? Math.sin((k - 16) / 10 * PI) * .22 : 0; return [t.x, t.y + y, t.z, k > 20 && k < 220 ? Math.sin(k * .5) * .16 * (1 - k / 220) : 0]; }
+export function tailAt(t) { if (t.t < TAILF) { const k = t.t / TAILF; return [lerp(t.x0, t.x, k), lerp(t.y0, t.y, k) + Math.sin(k * PI) * 3.4, lerp(t.z0, t.z, k), (1 - k) * TAU * 1.5]; } const k = t.t - TAILF, y = k < 16 ? Math.sin(k / 16 * PI) * .75 : k < 26 ? Math.sin((k - 16) / 10 * PI) * .22 : 0; return [t.x, t.y + y, t.z, k > 16 && k < 44 ? Math.sin((k - 16) * .45) * .11 * (1 - (k - 16) / 28) ** 2 : 0]; }
 function updTails() { for (const t of G.tails) { t.t++; if (t.out > 0) t.out--; if (t.t === TAILF) { SND.play('land', t); G.cam.shake(t.kind === 'whale' ? .6 : .3); FX.dust(t.x, t.y, t.z, 14); } if (t.t === TAILF + 16) { SND.play('step', t); FX.dust(t.x, t.y, t.z, 6); } } }
 /* 첫 번째는 꼭 꼬리, 두 번째는 여러 가지 */
 function tailLoot(t) { const c = MON[t.kind].carve, id = MON[t.kind].parts.tail.cut; return t.n >= TAILN ? id : roll1([[id, 52], [c[0][0], 18], [c[1][0], 24], [c[c.length - 1][0], 6]]); }
@@ -160,7 +160,7 @@ export class Foe {
   at(n, x, y, z, out = V()) { const r = this.rig, i = r.ix[n]; return out.set(x, y, z).sub(this.b.rest[n]).multiplyScalar(r.sm[i]).applyQuaternion(r.qm[i]).add(r.pm[i]).applyMatrix4(this.b.root.matrix); }
   /* 자세를 계산하고 맞는 자리를 세계로 옮긴다 */
   drive(dt) {
-    const F = G.area, P = this.P, p = this.p; for (const n in P) p[n] = P[n].step(dt); this.life += dt; const X = this.X, L = X.sl || 2.2, gy = F.h(this.x, this.z), s = this.up > .3 || X.fly || X.flat ? [0, 0] : F.slope(this.x, this.z, this.ry, L, L * .7); const k = ease(8, dt); this.sl[0] += (s[0] - this.sl[0]) * k; this.sl[1] += (s[1] - this.sl[1]) * k; this.y = this.y === undefined || Math.abs(gy - this.y) > 3 ? gy : this.y + (gy - this.y) * ease(12, dt);
+    const F = G.area, P = this.P, p = this.p, gone = this.st === 'dead' && !this.cap ? this.dk ?? 999 : -1; for (const n in P) p[n] = P[n].step(dt); this.life += dt * (gone < 0 ? 1 : clamp((FALL[1] + 22 - gone) / 20)); const X = this.X, L = X.sl || 2.2, gy = F.h(this.x, this.z), s = this.up > .3 || X.fly || X.flat ? [0, 0] : F.slope(this.x, this.z, this.ry, L, L * .7); const k = ease(8, dt); this.sl[0] += (s[0] - this.sl[0]) * k; this.sl[1] += (s[1] - this.sl[1]) * k; this.y = this.y === undefined || Math.abs(gy - this.y) > 3 ? gy : this.y + (gy - this.y) * ease(12, dt);
     const R = this.b.root; R.position.set(this.x, this.y + this.up, this.z); te.set(-this.sl[0], this.ry, this.sl[1]); R.quaternion.setFromEuler(te); R.updateMatrix(); this.g = (x, z) => { tv.set(x, 0, z).applyMatrix4(R.matrix); return (F.h(tv.x, tv.z) - tv.y) / this.scale; };
     const r = this.rig; r.clear(); DRIVE[this.kind](this, r, p, dt); r.solve();
     let j = 0; this.hits.length = 0; for (const h of this.hd) { const o = this.all[j++], i = h.i, sm = r.sm[i]; if (h.id === 'tail' && this.sev || h.r * sm < .16) continue; tv.copy(h.o).multiplyScalar(sm).applyQuaternion(r.qm[i]).add(r.pm[i]).applyMatrix4(R.matrix); o.x = tv.x; o.y = tv.y; o.z = tv.z; o.r = h.r * sm * this.scale; this.hits.push(o); }
@@ -178,10 +178,10 @@ export class Foe {
     /* 상태에 따라 저절로 정해지는 자세 */
     const net = this.remote && this.net?.on && st !== 'dead', on = (n, v, k = 40) => { if (net) return; const s = this.P[n]; s.g = v; s.k = k; s.d = 1.7 * Math.sqrt(k); }; on('flop', st === 'down' && !rd || lie && this.low ? 1 : 0, 70); on('sit', st === 'sleep' || this.cap ? 1 : 0, 14); on('limp', st === 'travel' && this.limp ? 1 : 0, 30); on('weary', this.tired > 0 && st === 'fight' && !this.act ? 1 : 0, 20); on('daze', st === 'dizzy' || st === 'stun' ? 1 : 0, 40); on('bind', st === 'trap' ? 1 : 0, 50); on('shock', st === 'zap' ? 1 : 0, 90); on('buck', rd ? 1 : 0, 50); on('dead', lie ? 1 : 0, 26); on('cry', st === 'dead' && !this.cap && !this.low && this.dk < FALL[0] ? 1 : 0, 60); on('ball', this.ballK, 70); on('blind', st === 'blind' ? 1 : 0, 50);
     this.spin += this.spv; const shut = st === 'sleep' || st === 'dead' && (this.cap || this.dk > FALL[0]) || st === 'zap' || st === 'blind' ? 1 : this.tired > 0 || this.limp ? .42 : this.rage > 0 ? .12 : 0; if (--this.bk < -7 || this.bk === undefined) this.bk = rnd(90, 320) | 0; this.eye += (Math.max(shut, this.bk < 0 ? 1 : 0) - this.eye) * (this.bk < 0 ? .5 : .2);
-    this.drive(DT); FX.beastTick(this); const h = G.me; if (!h) return;
+    if (st !== 'dead' || this.cap || this.dk < STILL || Math.hypot(this.x - this.b.root.position.x, this.z - this.b.root.position.z) > .02) this.drive(DT); FX.beastTick(this); const h = G.me; if (!h) return;
     /* 닿으면 아픈 부위: 사냥꾼 몸(세로로 긴 알약)과 견준다 */
     if (this.hot) { const H = this.hot, y0 = h.y + (h.up || 0); if (!H.hit) for (const q of this.hits) if (H.ids.includes(q.id) || H.ids[0] === '*') { const cy = clamp(q.y, y0 + .3, y0 + 1.5), d = Math.hypot(q.x - h.x, q.y - cy, q.z - h.z); if (d < q.r + H.r + .32) { if (hitMe(H.dmg, H.kind, this.x, this.z, H.bad) || h.act === 'roll' && h.just) H.hit = 1; break; } } if (G.bean && !H.bean && this.hits.some(q => (H.ids.includes(q.id) || H.ids[0] === '*') && Math.hypot(q.x - G.bean.x, q.z - G.bean.z) < q.r + .4 && q.y - q.r < G.bean.y + 1)) { H.bean = 1; G.bean.hit(); } for (const o of G.objs) if (!o.dead && KEGS[o.k] && (o.k === 'gim' ? NET.host : o.own) && this.hits.some(q => H.ids.includes(q.id) && Math.hypot(q.x - o.x, q.z - o.z) < q.r + .4 && q.y - q.r < o.y + 1)) detonate(o, 1); if (--H.n <= 0) this.hot = null; }
-    if (this.jet) { const J = this.jet, [b, x, y, z, dx, dy, dz] = this.X.jet, p = this.at(b, x, y, z, tv), q = this.at(b, x + dx, y + dy, z + dz, new THREE.Vector3()).sub(p).normalize(), px = p.x, py = p.y, pz = p.z; J.p = [px, py, pz]; J.d = [q.x, q.y, q.z]; const u = clamp((h.x - px) * q.x + (h.y + 1 - py) * q.y + (h.z - pz) * q.z, 0, J.L); if (Math.hypot(h.x - px - q.x * u, h.y + 1 - py - q.y * u, h.z - pz - q.z * u) < .75 + u * .02) hitMe(J.dmg, 0, px, pz, J.bad); if (this.t % 16 === 0) SND.play('jet', this); if (--J.n <= 0) this.jet = null; }
+    if (this.jet) { const J = this.jet, [b, x, y, z, dx, dy, dz] = this.X.jet, p = this.at(b, x, y, z, tv), q = this.at(b, x + dx, y + dy, z + dz, new THREE.Vector3()).sub(p).normalize(), px = p.x, py = p.y, pz = p.z; J.p = [px, py, pz]; J.d = [q.x, q.y, q.z]; const y0 = h.y + (h.up || 0); let far = 1e9, u = 0; for (let y = .2; y < 1.75; y += .3) { const s = clamp((h.x - px) * q.x + (y0 + y - py) * q.y + (h.z - pz) * q.z, 0, J.L), d = Math.hypot(h.x - px - q.x * s, y0 + y - py - q.y * s, h.z - pz - q.z * s); if (d < far) { far = d; u = s; } } if (far < .48 + u * .042) hitMe(J.dmg, 1, px, pz, J.bad); if (this.t % 16 === 0) SND.play('jet', this); if (--J.n <= 0) this.jet = null; }
   }
   update() {
     this.px = this.x; this.py = this.y; this.pz = this.z; this.pry = this.ry; this.pup = this.up; if (this.remote) { /* 친구 화면의 몬스터: 방장이 보낸 자리와 자세를 그대로 따른다 */ const N = this.net; if (N) { this.x = N.x; this.z = N.z; this.ry = N.ry; this.up = N.up; this.spv = N.spv; this.spin = N.spin - N.spv; this.tiltF = N.tilt; if (this.st !== 'dead') { this.fade = N.fade; if (N.on) for (let i = 0; i < KEYS.length; i++) this.P[KEYS[i]].set(N.P[i]); } } this.animate(); return; }
@@ -211,7 +211,7 @@ export class Foe {
     else if (this.hp < this.max * .22 && !this.limped) { this.limped = 1; this.rage = 0; cast('M', 'weak', this.kind); if (G.area.def.nest !== undefined && !this.stayPut) { this.leave(G.area.def.nest, 1); return; } } else if (--this.stay < 0 && !this.rage && !this.limped) { this.leave(); return; }
     const t = this.tg(), d = gdist(this, t), a = angDiff(this.ry, dirTo(this, t)); if (--this.cool > 0) { if (!this.tired) { if (d > 6.5) this.stride(t, spd * .8); else if (Math.abs(a) > .5 && Math.abs(a) < 2.2) this.face(t, .8); } this.look(t); return; }
     if (!this.X.fly && this.kind !== 'owl' && !G.area.clear(this, t, 1, 1.5) && !this.end) { this.act = detour(this); return; }
-    const L = BRAIN[this.kind](this, t, d, Math.abs(a) > 1.9).filter(x => x && x[1] > 0).map(x => [x[0], x[0] === this.last ? x[1] * .3 : x[1]]); let s = L.reduce((a, b) => a + b[1], 0) * Math.random(), f = L[0][0]; for (const [g, w] of L) if ((s -= w) < 0) { f = g; break; } this.last = f; this.act = f(this, t);
+    const L = BRAIN[this.kind](this, t, d, Math.abs(a) > 1.9).filter(x => x && x[1] > 0).map(x => [x[0], x[0] === this.last ? x[1] * .3 : x[1]]); let s = L.reduce((a, b) => a + b[1], 0) * Math.random(), f = L[0][0]; for (const [g, w] of L) if ((s -= w) < 0) { f = g; break; } this.last = f; this.act = begin(this, f, t, a);
   }
   /* 사냥꾼이 모두 캠프로 피했거나 쓰러졌다: 그쪽을 노려보다가 자기 자리로 돌아간다 */
   watch(spd) { let b = null, d = 1e9; for (const p of [G.me, ...G.pals.values()]) if (p.map === undefined || p.map === G.me.map) { const q = gdist(this, p); if (q < d) { d = q; b = p; } } if (!b) return; const c = G.area.rooms[1]; if (this.lost < 150 || gdist(this, c) < 12) { this.face(b, .7); this.look(b); } else { this.stride(c, spd * .7); this.look(null); } }
@@ -222,7 +222,7 @@ export class Foe {
     this.way = this.kind === 'owl' && !limp ? F.route(now, this.goal) : [F.rooms[this.goal]]; this.wpT = 0; this.end = false; this.limp = limp; this.st = 'travel'; this.act = null; this.hot = null; this.to(); cast('M', limp ? 'limp' : 'move', this.kind);
   }
   /* 맞았을 때의 반짝임, 모습을 감출 때의 흩어짐 */
-  tint() { const h = this.b.hit.value, f = this.fade ?? 1; if (f < 1) h.set(.55, .78, 1, f - 1); else h.set(1, .35, .2, this.flash / 4); }
+  tint() { const b = this.b, h = b.hit.value, f = this.fade ?? 1; b.clk.value = this.life; b.lit.value += ((this.st === 'dead' && !this.cap ? .12 : 1) - b.lit.value) * .05; if (f < 1) h.set(.55, .78, 1, f - 1); else h.set(1, .35, .2, this.flash / 4); }
   bleed(d) { this.hp -= d; if (G.q && G.q.def.type === 'capture') this.hp = Math.max(this.hp, this.max * .04); if (this.hp <= 0) this.die(); }
 }
 /* 방장 쪽에서 실제로 체력을 깎는다 */

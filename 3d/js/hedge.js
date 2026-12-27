@@ -2,7 +2,7 @@
 import { faces } from './model.js'; import * as THREE from '../lib/three.module.js';
 import { PI, TAU, lerp, rnd, wrap, dirTo, gdist } from './core.js';
 import { SPEC, DRIVE, KEYS, sin, cos, mix, cl, ss, jig, paws, lay, ease, V } from './poses.js';
-import { BRAIN, MOVESET, hold, aim, turnFace, hot, cool, at, lunge, leap, openUp, fast, walkTo, cast } from './acts.js';
+import { BRAIN, MOVESET, FRONT, hold, aim, turnFace, hot, cool, at, lunge, leap, openUp, fast, walkTo, cast } from './acts.js';
 
 SPEC.hedge = {
   r: 1.75, turn: 2.9, pace: 4.7, top: 3.5, view: 1.7, sl: 2.2, look: ['neck'], seat: ['hip', .0, 2.95, .1], tailR: 3.6, tailB: .6, flinch: { bz: -6, hl: 8, br: 1.8 },
@@ -77,6 +77,7 @@ function* hgDash(m) {
 /* 하늘 높이 알밤을 던져 비처럼 떨어뜨린다 */
 function* hgNuts(m) { m.to({ by: -.30, sv: .7, bp: .1, hl: -.4 }, 50); cast('F', 'growl', m.x, m.z, 0, m.uid); yield* hold(m, 28); for (let k = 0; k < 2; k++) { m.to({ by: .24, bp: -.34, hl: .6, mo: .8, puff: -.4 }, 420, 22); yield* hold(m, 3); const t = m.tg(), q = m.at('hip', 0, 3, -.4); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + k * .6; cast('L', 'nut', q.x, q.y, q.z, t.x + (i ? Math.cos(a) * 4.2 : 0), t.z + (i ? Math.sin(a) * 4.2 : 0), 58, 5.4, 2.1, m.pw(.8), 1); } cast('F', 'pop', m.x, m.z, 0); yield* hold(m, 12); m.to({ by: -.24, sv: .5 }, 60); yield* hold(m, 22); } m.to({}, 30); yield* hold(m, 30); }
 BRAIN.hedge = (m, t, d, back) => back && d < 6.4 ? [[hgFan, 4], [hgSwipe, 2], [hgMines, 1.5]] : d < 6.2 ? [[hgSwipe, 5.4], [hgMines, 1.4], [hgBounce, 1.6], [hgNuts, m.rage ? 1.8 : 0]] : d < 17.6 ? [[hgBounce, 3.4], [hgDash, 3], [hgFan, 2.6], [hgWalk, 2], [hgNuts, m.rage ? 3 : .5]] : [[hgDash, 5], [hgBounce, 3]];
+FRONT.set(hgSwipe, .6);
 MOVESET.hedge = { hgSwipe, hgBounce, hgFan, hgMines, hgDash, hgNuts };
 /* 밤송이: 공이 되면 몸은 안으로 오므라들고, 등에 나 있던 가시와 단풍잎을 공 위에 고르게 다시 심은 껍질이 덮는다. 모양은 처음 한 번만 만든다 */
 let BURR = null;

@@ -1,8 +1,9 @@
 /* 통박거북: 여름을 짊어진 거북. 네 발로 뚜벅뚜벅 걷고, 등딱지에 들어가 물을 뿜으며 돌고, 뒤집히면 버둥거린다 */
-import { PI, TAU, clamp, lerp, rnd, angDiff, dirTo } from './core.js';
+import { G, V, PI, TAU, clamp, lerp, rnd, angDiff, dirTo, gdist } from './core.js';
 import { SPEC, DRIVE, sin, cos, mix, cl, ss, jig, paws, lay, ease } from './poses.js';
-import { BRAIN, MOVESET, hold, aim, turnFace, hot, cool, at, lunge, leap, openUp, fast, walkTo, cast, open } from './acts.js';
+import { BRAIN, MOVESET, FRONT, hold, aim, turnFace, hot, cool, at, lunge, leap, openUp, fast, walkTo, cast, open, side, rear } from './acts.js';
 
+const JA = V(), JB = V();
 SPEC.turtle = {
   r: 2.3, yaw: 1, turn: 1.6, pace: 4.2, top: 4.3, view: 2.3, sl: 2.6, look: ['neck2'], seat: ['shell', .25, 3.95, -.5], tailR: 5, tailB: .7, flinch: { bz: -4, he: -7, br: 1.2 },
   hits: {
@@ -46,10 +47,10 @@ DRIVE.turtle = (m, r, p, dt) => {
 
 /* ── 공격 ── */
 /* 목을 움츠렸다가 번개처럼 뻗어 문다 */
-function* ttBite(m) { m.to({ he: -1.2, hl: .30, hp: -.05, bz: -.40, bp: -.05, mo: .25, by: -.10 }, 45); yield* aim(m, 28, 1.2); cast('F', 'whoosh', ...at(m, 4), m.ry); m.to({ he: 2.0, hl: -.30, hp: .10, bz: .85, mo: 1.25, bp: .06 }, 620 * fast(m), 36); hot(m, 'head', 1, 0, 13, .15); yield* lunge(m, 2.4, 9); m.add({ mo: 0 }, 1500, 60); cast('F', 'snap', ...at(m, 6.6)); yield* hold(m, 14); m.to({}, 24); yield* hold(m, 18); }
+function* ttBite(m) { m.to({ he: -1.2, hl: .30, hp: -.05, bz: -.40, bp: -.05, mo: .25, by: -.10 }, 45); yield* aim(m, 28, 1.2); cast('F', 'whoosh', ...at(m, 4), m.ry); const a = side(m); m.to({ he: 2.0, hl: -.30, hp: .10, bz: .85, mo: 1.25, bp: .06, hy: a }, 620 * fast(m), 36); hot(m, 'head', 1, 0, 13, .15); yield* lunge(m, 2.4, 9, null, a * .6); m.add({ mo: 0 }, 1500, 60); cast('F', 'snap', ...at(m, 6.6)); yield* hold(m, 14); m.to({}, 24); yield* hold(m, 18); }
 const ttWalk = function* (m) { yield* walkTo(m, 6, 110); };
 /* 꼬리 끝 수박을 철퇴처럼 휘두른다 */
-function* ttTail(m) { const t = m.tg(), s = angDiff(m.ry + PI, dirTo(m, t)) > 0 ? 1 : -1; m.to({ ty: 1.5 * s, tp: .7, bw: .34 * s, hy: -.7 * s, by: -.08 }, 40); yield* hold(m, 26); cast('F', 'whoosh', ...at(m, -4), m.ry); m.to({ ty: -1.8 * s, tp: .1, bw: -.62 * s, hy: .5 * s }, 330 * fast(m), 30); hot(m, 'tail', .75, 1, 18, .25); yield* hold(m, 18); m.to({}, 24); yield* hold(m, 18); }
+function* ttTail(m) { const t = m.tg(), s = angDiff(m.ry + PI, dirTo(m, t)) > 0 ? 1 : -1; m.to({ ty: 1.5 * s, tp: .7, bw: .34 * s, hy: -.7 * s, by: -.08 }, 40); const d = yield* rear(m, 28, 4.3); cast('F', 'whoosh', ...at(m, -4), m.ry); m.to({ ty: -1.8 * s, tp: .1, bw: -.62 * s, hy: .5 * s }, 330 * fast(m), 30); hot(m, 'tail', .75, 1, 18, .25); yield* lunge(m, d, 10, null, PI); yield* hold(m, 8); m.to({}, 24); yield* hold(m, 18); }
 /* 씨앗 뱉기: 볼에 모았다가 부채꼴로 */
 function* ttSeeds(m) { const n = m.rage ? 3 : 2; for (let i = 0; i < n; i++) { m.to({ hl: .85, he: -.7, hp: -.25, mo: .1, bp: -.05 }, 60); yield* aim(m, i ? 16 : 30, 1.4, .8); m.to({ hl: .30, he: .9, hp: -.52, mo: 1.7, bp: .05 }, 640, 34); yield* hold(m, 3); const q = m.at('head', 0, 2.02, 4.6); cast('P', 'seed', q.x, q.z, dirTo(q, m.tg()), 13, 5 + i, .95, m.pw(.55), 0, q.y); m.kick({ he: -5, hp: -2 }); yield* hold(m, 9); } m.to({}, 24); yield* hold(m, 26); }
 /* 등딱지에 들어가 물을 뿜으며 미끄러지듯 쫓아온다 */
@@ -60,14 +61,18 @@ function* ttSpin(m) {
 }
 /* 뛰어올라 배로 내려찍기 */
 function* ttStomp(m) { const t = m.tg(), [x, z] = m.reach(t.x, t.z, 9.6), r = 5.1; m.to({ by: -.52, bp: .05, he: -.6, hl: -.2 }, 60); cast('T', 'c', x, z, r, 0, 0, m.q(24) + m.q(30)); for (let i = 0, n = m.q(24); i < n; i++) { m.face({ x, z }, 1.4); yield; } m.to({ by: .15, bp: -.30, hl: .7, he: .3, mo: .5 }, 300, 24); cast('F', 'stomp', m.x, m.z, 1); let k1 = 0; yield* leap(m, x, z, 30, 3.8, k => { if (!k1 && k > .55) { k1 = 1; m.to({ by: 0, bp: .16, hl: .2, he: -.3 }, 160); } }); m.to({ by: -.55, bp: .02, hl: -.4 }, 700, 24); cast('S', 'c', x, z, r, 0, 0, m.pw(1.15), 1); cast('F', 'land', x, z, r * .8, m.uid); cast('W', x, z, 3.2, 12, m.rage ? 15 : 11, m.pw(.6)); yield* hold(m, 16); m.to({ by: -.1 }, 30); yield* hold(m, 26); }
-/* 물대포: 머리를 돌리며 쓸어 낸다 */
+/* 물대포: 상대가 선 곳에 맞춰 고개를 숙이고, 땅을 훑으며 쓸어 낸다 */
+const level = (m, k = .3) => {
+  const [b, x, y, z, dx, dy, dz] = SPEC.turtle.jet, p = m.at(b, x, y, z, JA), q = m.at(b, x + dx, y + dy, z + dz, JB).sub(p).normalize(), t = m.tg(), D = Math.max(.9, Math.hypot(t.x - p.x, t.z - p.z)), ty = G.area.h(t.x, t.z) + .85, want = clamp(Math.atan2(ty - p.y, D), -1.0, .15); m.P.hp.g = clamp(m.P.hp.g + (Math.asin(clamp(q.y, -1, 1)) - want) * k, -1.3, 1.1);
+};
 function* ttJet(m) {
   const d = Math.random() < .5 ? 1 : -1, n = m.q(44); m.to({ hl: .55, he: -.9, hp: -.2, bz: -.25, mo: .2, hy: -.62 * d, puff: 1 }, 40); const f0 = n; for (let i = 0; i < f0; i++) { if (i < f0 * .6) m.face(m.tg(), 1.3); if (i === (f0 * .5 | 0)) cast('T', 'n', ...at(m, 3.4), m.ry, 1.5, 15, f0 - i); yield; }
-  m.to({ hl: .30, he: .55, hp: -.48, mo: 1.75, hy: -.66 * d, bz: .15 }, 420, 34); yield* hold(m, 4); cast('J', m.uid, 62, 16, m.pw(.7), 'wet', 'water'); for (let i = 0; i < 60; i++) { m.P.hy.g = lerp(-.70, .70, i / 59) * d; m.P.hy.k = 200; m.P.hy.d = 24; if (m.jet?.d) m.P.hp.g = clamp(m.P.hp.g + (m.jet.d[1] + .15) * .12, -1.1, .1); yield; }
+  const near = gdist(m, m.tg()) < 7.5 ? 1 : 0; m.to({ hl: .30 + near * .15, he: .55 - near * 1.1, hp: -.48, mo: 1.75, hy: -.72 * d, bz: .15 - near * .5 }, 420, 34); for (let i = 0; i < 12; i++) { level(m, .35); yield; } cast('J', m.uid, 66, 17, m.pw(.7), 'wet', 'water'); for (let i = 0; i < 64; i++) { m.P.hy.g = lerp(-.74, .74, i / 63) * d; m.P.hy.k = 200; m.P.hy.d = 24; level(m, .22); yield; }
   m.to({ hl: -.3, weary: 0 }, 20); yield* hold(m, 44);
 }
 /* 등을 털어 수박 폭탄을 던진다 */
 function* ttToss(m) { const n = m.rage ? 5 : 3; m.to({ by: -.34, bp: .10, he: -.7, puff: 1, sv: 1 }, 36); yield* aim(m, 26); m.to({ by: .16, bp: -.16, he: .3, hl: .4, puff: -.4 }, 420, 22); yield* hold(m, 3); for (let i = 0; i < n; i++) { const t = m.tg(), [x, z] = open(t.x + (i ? rnd(-6.2, 6.2) : 0), t.z + (i ? rnd(-6.2, 6.2) : 0)), q = m.at('shell', 0, 4, -.3); cast('L', 'melon', q.x, q.y, q.z, x, z, 40, 3.2, 0, m.pw(.9), 1); cast('F', 'spit', m.x, m.z, 0); m.kick({ by: 2.4, bp: -1 }); yield* hold(m, 8); } m.to({}, 26); yield* hold(m, 30); }
 BRAIN.turtle = (m, t, d, back) => back && d < 7 ? [[ttTail, 5], [ttSpin, 1], [ttStomp, 2]] : d < 7 ? [[ttBite, 5], [ttStomp, 3], [ttSpin, 1.6], [ttJet, 1]] : d < 17 ? [[ttSeeds, 3], [ttJet, 2.5], [ttSpin, 2.8], [ttToss, 2.6], [ttStomp, 1.6], [ttWalk, 1.5]] : [[ttSpin, 4], [ttSeeds, 2], [ttWalk, 2]];
+for (const [f, k] of [[ttBite, .5], [ttSeeds, .6], [ttJet, .5]]) FRONT.set(f, k);
 MOVESET.turtle = { ttBite, ttTail, ttSeeds, ttSpin, ttStomp, ttJet, ttToss };
 

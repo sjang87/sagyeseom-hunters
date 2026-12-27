@@ -11,7 +11,7 @@ diffuseColor.rgb*=(.84+.26*bb)*mix(.62,1.12,smoothstep(.10,.95,v+(f2-.5)*.25));d
 /* 작은 깃털(옷·무기용): 결이 굵고 가장자리가 덜 해졌다 */
 export const PLUME = FEATHER.replace('v*78.-e*20.', 'v*30.-e*10.').replace('(fr-.5)*.5>', '(fr-.5)*.16>').replace('.74+.44*bb', '.86+.22*bb');
 /* 고래 살갗의 별: 구운 별자리 + 반짝이는 잔별 */
-const STARS = `{float g=kM.b;vec3 q=vB*2.6;vec3 id=floor(q),f=fract(q)-.5;float h=h3(id+3.1);vec3 o=(vec3(h3(id+7.),h3(id+11.),h3(id+17.))-.5)*.7;float s=smoothstep(.10,.0,length(f-o))*step(.72,h)*(.4+.6*sin(uTime*(1.+h*2.)+h*40.))*smoothstep(.30,.06,kC.r)*(1.-smoothstep(0.,.05,kC.a));float tw=.75+.25*sin(uTime*1.3+vB.z*1.7+vB.y*2.);gl_FragColor.rgb+=(vec3(.35,.72,1.)*g*g*1.9*tw+vec3(.75,.9,1.)*max(0.,s)*1.6);}`;
+const STARS = `{float g=kM.b;vec3 q=vB*2.6;vec3 id=floor(q),f=fract(q)-.5;float h=h3(id+3.1);vec3 o=(vec3(h3(id+7.),h3(id+11.),h3(id+17.))-.5)*.7;float s=smoothstep(.10,.0,length(f-o))*step(.72,h)*(.4+.6*sin(uClk*(1.+h*2.)+h*40.))*smoothstep(.30,.06,kC.r)*(1.-smoothstep(0.,.05,kC.a));float tw=.75+.25*sin(uClk*1.3+vB.z*1.7+vB.y*2.);gl_FragColor.rgb+=uLit*(vec3(.35,.72,1.)*g*g*1.9*tw+vec3(.75,.9,1.)*max(0.,s)*1.6);}`;
 const NOR = { srgb: 0 }, REP = { rep: 1 };
 export const LOOKS = {
   /* 짝꿍 콩이: 콩깍지처럼 보송한 살갗, 촉촉한 까만 눈, 비치는 떡잎 */
@@ -54,7 +54,7 @@ export const LOOKS = {
     eye: { iris: .80, pupil: .46, slit: .82, c1: [.60, .22, .02], c2: [1, .66, .12], white: [.50, .34, .24], limb: .1 },
     eyes: [1, -1].map(s => ({ bone: s > 0 ? 'eyeCL' : 'eyeCR', c: [.76 * s, 3.50, 3.80], r: .25, dir: [.36 * s, .02, 1] })), lid: [-.78, 1.10, .55, .55], sole: [-3.40, 3.20, -.035],
     mats: b => ({
-      sole: partMat({ key: 'sole', hit: b.hit, rough: .34, coat: .7, coatR: .22, trans: [1, .45, .36, 2.5], tk: '.25', sway: '0.', side: THREE.DoubleSide, fMap: `{float a=abs(vT.x),w=.5+.5*sin(vT.y*66.+a*a*5.-uTime*2.2+n3(vB*2.4)*2.);float d=n3(vB*13.)*.6+n3(vB*37.)*.4;vec3 c=mix(vec3(.40,.17,.12),vec3(.60,.36,.24),w*.7+.3*d);c=mix(c,vec3(.36,.09,.07),smoothstep(.62,1.,a));c*=mix(.72,1.12,d)*mix(.8,1.,w);diffuseColor.rgb=c*.8;}`, fNor: `{float a=abs(vT.x),h=vT.y*66.+a*a*5.-uTime*2.2+n3(vB*2.4)*2.;vec3 T=normalize(dFdy(vViewPosition)*dFdx(vT.y)-dFdx(vViewPosition)*dFdy(vT.y)+1e-6);normal=normalize(normal+T*cos(h)*.28+vec3(n3(vB*22.)-.5,n3(vB*22.+7.)-.5,n3(vB*22.+13.)-.5)*.35);}` }),
+      sole: partMat({ key: 'sole', uni: { uClk: b.clk }, fPars: 'uniform float uClk;', hit: b.hit, rough: .34, coat: .7, coatR: .22, trans: [1, .45, .36, 2.5], tk: '.25', sway: '0.', side: THREE.DoubleSide, fMap: `{float a=abs(vT.x),w=.5+.5*sin(vT.y*66.+a*a*5.-uClk*2.2+n3(vB*2.4)*2.);float d=n3(vB*13.)*.6+n3(vB*37.)*.4;vec3 c=mix(vec3(.40,.17,.12),vec3(.60,.36,.24),w*.7+.3*d);c=mix(c,vec3(.36,.09,.07),smoothstep(.62,1.,a));c*=mix(.72,1.12,d)*mix(.8,1.,w);diffuseColor.rgb=c*.8;}`, fNor: `{float a=abs(vT.x),h=vT.y*66.+a*a*5.-uClk*2.2+n3(vB*2.4)*2.;vec3 T=normalize(dFdy(vViewPosition)*dFdx(vT.y)-dFdx(vViewPosition)*dFdy(vT.y)+1e-6);normal=normalize(normal+T*cos(h)*.28+vec3(n3(vB*22.)-.5,n3(vB*22.+7.)-.5,n3(vB*22.+13.)-.5)*.35);}` }),
       body: skinMat(b.t, { key: 'sn', hit: b.hit, coat: .9, coatR: .15, trans: [1, .50, .40, 2.2], thin: 'kM.b*(.14+.9*vA.g)', micro: 62, bump: .5 }),
       fur: furMat(b.t, { key: 'sn', hit: b.hit, len: .085, rep: 34, droop: .25, tip: [1.5, 1.45, 1.05], trans: [.75, 1, .3, 3] }),
       eyelid: lidMat([.24, .13, .085], [.46, .30, .20], 0, .32, b.hit),
@@ -99,7 +99,7 @@ export const LOOKS = {
     eye: { iris: .92, pupil: .46, slit: 1, c1: [.02, .10, .30], c2: [.20, .62, .95], white: [.35, .36, .42], limb: .10, glow: .25 },
     eyes: [1, -1].map(s => ({ bone: 'head', c: [2.33 * s, 3.36, 5.62], r: .30, dir: [.92 * s, .02, .40] })), lid: [-.60, .95, .50, .50],
     mats: b => ({
-      body: skinMat(b.t, { key: 'wh', hit: b.hit, coat: .85, coatR: .14, coatK: 'smoothstep(.72,.5,kM.g)', trans: [.5, .7, 1, 2.5], thin: '0.', micro: 26, bump: .30, fEnd: STARS }),
+      body: skinMat(b.t, { key: 'wh', uni: { uClk: b.clk, uLit: b.lit }, fPars: 'uniform float uClk,uLit;', hit: b.hit, coat: .85, coatR: .14, coatK: 'smoothstep(.72,.5,kM.g)', trans: [.5, .7, 1, 2.5], thin: '0.', micro: 26, bump: .30, fEnd: STARS }),
       fur: furMat(b.t, { key: 'wh', hit: b.hit, len: .13, rep: 90, droop: .15, tip: [1.5, 1.45, 1.1], trans: [.8, 1, .4, 3] }),
       flora: partMat({ key: 'fl', hit: b.hit, rough: .6, sway: '.05', trans: [1, .95, .7, 3] }), maple: partMat({ key: 'fl', hit: b.hit, rough: .5, sway: '.05', trans: [1, .8, .3, 3] }),
       bark: texMat(b.tex.bc, b.tex.bn, { key: 'bk', hit: b.hit, tint: [.62, .54, .50] }), blossom: texMat(b.tex.lc, b.tex.ln, { key: 'bl', hit: b.hit, cut: 1, rough: .7, ns: .7, trans: [1, .82, .88, 3] }),
