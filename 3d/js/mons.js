@@ -14,6 +14,41 @@ export const PLUME = FEATHER.replace('v*78.-e*20.', 'v*30.-e*10.').replace('(fr-
 const STARS = `{float g=kM.b;vec3 q=vB*2.6;vec3 id=floor(q),f=fract(q)-.5;float h=h3(id+3.1);vec3 o=(vec3(h3(id+7.),h3(id+11.),h3(id+17.))-.5)*.7;float s=smoothstep(.10,.0,length(f-o))*step(.72,h)*(.4+.6*sin(uTime*(1.+h*2.)+h*40.))*smoothstep(.30,.06,kC.r)*(1.-smoothstep(0.,.05,kC.a));float tw=.75+.25*sin(uTime*1.3+vB.z*1.7+vB.y*2.);gl_FragColor.rgb+=(vec3(.35,.72,1.)*g*g*1.9*tw+vec3(.75,.9,1.)*max(0.,s)*1.6);}`;
 const NOR = { srgb: 0 }, REP = { rep: 1 };
 export const LOOKS = {
+  /* 짝꿍 콩이: 콩깍지처럼 보송한 살갗, 촉촉한 까만 눈, 비치는 떡잎 */
+  bean: {
+    small: 1,
+    sets: ['scarf'],
+    eye: { iris: 1.42, pupil: .70, slit: 1, c1: [.012, .006, .003], c2: [.20, .075, .014], white: [.06, .04, .03], limb: .12 },
+    eyes: [1, -1].map(s => ({ bone: 'chest', c: [.0510 * s, .3012, .1070], r: .0315, dir: [.20 * s, .05, 1] })), lid: [-.98, 1.24, .42, .42],
+    mats: b => ({
+      body: skinMat(b.t, { key: 'bn', hit: b.hit, coat: .35, coatR: .28, trans: [.75, 1, .28, 2.4], thin: 'kM.b*(.10+.9*vA.g)', micro: 420, bump: .30, bfar: 2.5 }),
+      fur: furMat(b.t, { key: 'bn', hit: b.hit, len: .0065, rep: 13, droop: .25, tip: [1.16, 1.14, 1.05], trans: [.8, 1, .4, 3] }),
+      scarf: skinMat(b.ts.scarf, { key: 'bs', hit: b.hit, tint: b.dye || [.62, .055, .045], trans: [1, .5, .4, 3], thin: '.18', micro: 900, bump: .55, bfar: 2.5, fMap: 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.78,.62)*dot(kC.rgb,vec3(.34)),kC.a);' }),
+      eyelid: lidMat([.24, .37, .10], [.40, .55, .17], 0, .7, b.hit),
+    }),
+  },
+  /* 뭉게양: 구름 털옷(wool)은 깎이면 벗겨진다 */
+  sheep: {
+    small: 1,
+    sets: ['wool'],
+    eye: { iris: 1.12, pupil: .50, slit: .52, c1: [.16, .070, .012], c2: [.62, .36, .08], white: [.05, .035, .025], limb: .14 },
+    eyes: [1, -1].map(s => ({ bone: 'head', c: [.0685 * s, .7160, .4905], r: .0262, dir: [.80 * s, .08, .60] })), lid: [-.70, 1.02, .52, .52],
+    mats: b => { const sh = { uni: { uShr: b.shr ||= { value: 0 } }, vPars: 'uniform float uShr;', vPos: 'transformed-=normalize(normal)*uShr;' }; return {
+      body: skinMat(b.t, { key: 'sh', hit: b.hit, coat: .4, coatR: .25, trans: [1, .55, .45, 2.4], thin: 'kM.b*.5', micro: 260, bump: .3, bfar: 4 }),
+      fur: furMat(b.t, { key: 'sh', hit: b.hit, len: .012, rep: 12, droop: .5, tip: [1.25, 1.2, 1.15], trans: [1, .85, .75, 3] }),
+      wool: skinMat(b.ts.wool, { key: 'sw', ...sh, hit: b.hit, trans: [1, .90, .86, 2.2], thin: '.30', micro: 300, bump: .5, bfar: 4 }),
+      fur_wool: furMat(b.ts.wool, { key: 'sw', ...sh, hit: b.hit, len: .017, rep: 13, droop: .10, root: .86, in: .78, vary: .08, tip: [1.06, 1.05, 1.04], trans: [1, .95, .93, 1.6] }),
+      eyelid: lidMat([.10, .065, .045], [.26, .18, .13], 2, .7, b.hit),
+    }; },
+  },
+  /* 콕콕벌: 날개는 결이 비치는 막 */
+  bee: {
+    small: 1,
+    mats: b => ({
+      body: skinMat(b.t, { key: 'be', hit: b.hit, coat: .9, coatR: .10, trans: [1, .65, .2, 2.4], thin: 'kM.b*.4', micro: 420, bump: .3, bfar: 3 }),
+      fur: furMat(b.t, { key: 'be', hit: b.hit, len: .024, rep: 10, droop: .15, root: .45, in: .5, tip: [1.25, 1.22, 1.15], trans: [1, .9, .55, 3] }),
+    }),
+  },
   snail: {
     tex: { bc: ['tree/bark_c.webp', REP], bn: ['tree/bark_n.jpg', { ...REP, ...NOR }], lc: ['tree/cherry_c.webp', {}], ln: ['tree/cherry_n.jpg', NOR] },
     eye: { iris: .80, pupil: .46, slit: .82, c1: [.60, .22, .02], c2: [1, .66, .12], white: [.50, .34, .24], limb: .1 },

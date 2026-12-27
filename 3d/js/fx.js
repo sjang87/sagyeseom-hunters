@@ -139,7 +139,7 @@ Object.assign(FX, {
     light(x, y + 1, z, gim ? [1, .8, .35] : [1, .6, .25], 90 * k, 5); star(x, y + .3, z, r * 1.1, [1, .8, .5], 9, .16); FX.wave(x, z, r * 1.25, [1, .75, .4], .45); ringDust(x, z, .6, 26, r * 1.9, dust(), 1.4); for (let i = 0; i < 26 * k; i++) { const v = dir(rnd(1.4, r * 1.3), .9); put(10, x + v[0] * .1, y + rnd(.1, .6), z + v[2] * .1, v[0], v[1] + .6, v[2], rnd(.35, .8), [.20, .18, .17], gim ? 4 : 6.5, .45 * k, 1.25 * k, -1.2, 2.4, rnd(-1.5, 1.5)); } for (let i = 0; i < 16 * k; i++) { const v = dir(rnd(.6, r * .7), 1); put(0, x, y + rnd(.3, 1.1), z, v[0], v[1] + .9, v[2], rnd(1.4, 2.6), gim ? [.62, .56, .40] : [.22, .20, .19], 0, .5, 1.9 * k, -.35, 1.3, rnd(-.5, .5), 0, rnd(.12)); } FX.sparks(x, y + .4, z, 36 * k | 0, '#ffc069'); chips(x, y + .3, z, 18, r * 2.4, gim ? [.75, .20, .10] : [.38, .46, .16], 0, .08, 12, 1.1); K?.keep.push([5, x, G.area.h(x, z), z, r * .6, 0, 0, 0, [1, 1, 1], uT.value, 7]);
   },
   pick(x, y, z, c) { const k = col(c); glow(x, y, z, 14, 1.4, k, 2.6, .05, .8, -1.2); star(x, y, z, .7, k, 3.4, .28); },
-  poof(x, y, z, c) { puff(x, y, z, 10, 1.8, col(c), .18, .7, .7, .8); },
+  poof(x, y, z, c, k = 1) { puff(x, y, z, 5 + 5 * k | 0, 1.8 * k, col(c), .18 * k, .7 * k, .7, .8 * k); },
   shotPop(s) { const c = SHOTC[s.k] || [1, .7, .8]; if (s.k === 'petal') petals(s.x, s.y, s.z, 5, 2, PETAL, 1.2); else chips(s.x, s.y, s.z, 6, 2.6, c, s.k === 'flake' ? 1 : 0, .045); star(s.x, s.y, s.z, .35, c, 2, .12); },
   arrowLand(s, gy) { puff(s.x, gy, s.z, 2, .8, dust(), .08, .3, .5); if (s.own === 1) FX.stuck?.(s.x, gy, s.z, s.vx, s.vy, s.vz); },
   splat(x, y, z) { for (let i = 0; i < 18; i++) { const v = dir(rnd(1.5, 4), 1.1); put(6, x, y + .15, z, v[0], v[1], v[2], rnd(.4, .8), [.95, .62, .72], 0, .07, .04, 11, .5); } ring(x, y + .2, z, 1.3, [1, .7, .8], .6, .3); },
@@ -165,7 +165,7 @@ Object.assign(FX, {
   slain(m) { FX.partOff?.(m, '*'); for (const q of m.hits) for (let i = 0; i < 9; i++) { const v = dir(rnd(2, 8), 1); put(5, q.x, q.y, q.z, v[0], v[1], v[2], rnd(1, 2), PUR, 3, rnd(.05, .13), .04, 8, .6, rnd(6, 16)); } const c = m.hits[0] || m; star(c.x, c.y, c.z, 5, [1, .95, 1], 10, .4); ring(m.x, m.y + 2, m.z, 9, [.8, .6, 1], 3, .7); light(c.x, c.y + 1, c.z, [.8, .6, 1], 120, 3); },
   rage(m) { const q = m.hits.find(c => c.id === 'head') || m; ring(m.x, m.y + 2, m.z, 8, [1, .35, .12], 2.4, .6); light(q.x, q.y + 1, q.z, [1, .35, .12], 60, 2.4); for (let i = 0; i < 40; i++) { const v = dir(rnd(1, 4), 1); put(2, q.x, q.y, q.z, v[0], v[1] + 1, v[2], rnd(.6, 1.4), [1, .30, .06], 4, .07, .03, -2, 1.4); } },
   fallen(m) { const r = m.r || 2; ringDust(m.x, m.z, r * .8, 44, 5, dust(), 1.7); chips(m.x, m.y + .2, m.z, 24, 5, dust().map(v => v * .5), 0, .1, 10, 1); if (m.kind === 'snail') petals(m.x, m.y + 2.5, m.z, 90 * (gfx?.q.fx || 1) | 0, 6, PETAL, 5); FX.wave(m.x, m.z, r * 2.6, dust().map(v => v * 1.2), .7); },
-  smallGone(s) { FX.smallOff?.(s); FX.poof(s.x, s.y + (s.up || .5), s.z, '#fff6f0'); },
+  smallGone(s) { FX.smallOff?.(s); FX.poof(s.x, s.y + (s.up || .5), s.z, '#ffe9b0', .32); },
   nodeOff(o) { glow(o.x, o.y + .4, o.z, 10, 1.2, [.8, 1, .6], 1.6, .04, .7, -.8); for (let i = 0; i < 8; i++) { const v = dir(rnd(1, 2.4), 1.2); put(4, o.x, o.y + .3, o.z, v[0], v[1], v[2], rnd(.7, 1.3), [.20, .42, .10], 0, .05, .04, 6, 1, rnd(4, 9)); } },
   tailOut(t) { glow(t.x, t.y + .5, t.z, 34, 1.6, [.9, .8, 1], 2.4, .07, 1.4, -1); },
   /* 몬스터가 살아 있는 동안 늘 하는 일: 걸을 때 먼지, 돌 때 꽃잎, 화났을 때 김 */
