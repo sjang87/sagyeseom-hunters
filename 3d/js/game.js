@@ -74,7 +74,8 @@ function meet(m) {
   m.met = 1; const D = MON[m.kind], h = G.me; if (NET.on || calmMotion.matches || G.talk || S.v.opt.intro === 0) { UI.title(D.n, D.sub, m.hard); return; } let t = 0; const q = V(), s = Math.random() < .5 ? 1 : -1, N = 150; G.talk = 'cine'; UI.cine(true); UI.title(D.n, D.sub, m.hard); h.inv = Math.max(h.inv, 190); h.vx = h.vz = 0;
   G.cam.cine = (v, dt) => { t += dt * 60; if (t > N || v.skip) { v.skip = 0; v.cine = null; G.talk = false; v.yaw = dirTo(h, m); v.pitch = .16; v.p.set(h.x, h.y + 1.42, h.z); UI.cine(false); return; } m.aimPt(q); const a = m.ry + s * (.62 - t * .0016), R = m.r * 1.6 + 4.2 - t * .006; v.cam.position.set(q.x + Math.sin(a) * R, 0, q.z + Math.cos(a) * R); v.cam.position.y = Math.max(G.land.h(v.cam.position.x, v.cam.position.z) + .45, Math.min(q.y - .5, m.y + 1.9)); v.cam.up.set(0, 1, 0); q.y += .25; v.cam.lookAt(q); v.fov = 44; };
 }
-G.addFaint = name => { const q = G.q; if (!q || G.over || q.end > 0) return; q.faints++; NET.ev?.(['ft', q.faints, name]); UI.toast(`${name}님이 쓰러졌어요. 앞으로 ${Math.max(0, 3 - q.faints)}번 더 쓰러지면 실패예요.`, 'bad'); if (q.faints >= 3) G.finish(false, 'faint'); };
+export const fell = (name, n) => UI.toast(`${name}님이 쓰러졌어요.${n < 3 ? ` ${n === 2 ? '한' : '두'} 번 더 쓰러지면 실패예요.` : ''}`, 'bad');
+G.addFaint = name => { const q = G.q; if (!q || G.over || q.end > 0) return; q.faints++; NET.ev?.(['ft', q.faints, name]); fell(name, q.faints); if (q.faints >= 3) G.finish(false, 'faint'); };
 G.finish = (win, why = '') => { NET.ev?.(['qe', win ? 1 : 0, why]); questEnd(win, why); };
 /* 아직 갈무리할 것이 남았는가 */
 const uncut = () => G.mons.some(m => m.st === 'dead' && !m.cap && m.cv > 0) || G.tails.some(t => t.n > 0);

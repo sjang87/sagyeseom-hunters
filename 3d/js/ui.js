@@ -144,7 +144,7 @@ function line() { const q = X.talk, p = $('#talk p'), t = q.lines[q.i]; q.c = 0;
 const lineEnd = () => { const q = X.talk; clearInterval(q.t); q.c = q.lines[q.i].length; $('#talk p').textContent = q.lines[q.i]; const m = $('#talk .more'); m.hidden = false; m.classList.add('go'); };
 export function next() { const q = X.talk; if (!q) return; if (q.c < q.lines[q.i].length) { lineEnd(); return; } SND.play('ui'); if (++q.i < q.lines.length) { line(); return; } hush(); q.done?.(); if (!G.menu && !G.talk) In.grab(); }
 export function hush() { const q = X.talk; if (!q) return; clearInterval(q.t); X.talk = null; $('#talk').hidden = true; G.talk = false; body.remove('talk'); UI.face(q.who, 0); In.clear(); }
-export function story(ch) { S.v.told[ch] = 1; save(); say('elder', STORY[ch], () => { if (ch === 0) tip('v0', isTouch() ? '화면 왼쪽을 누르고 밀어 움직이고, 오른쪽 버튼으로 공격해요. 꽃잎 표시가 있는 곳으로 가 봐요!' : 'WASD로 걷고 마우스로 둘러봐요. 꽃잎 표시가 있는 곳으로 가 봐요!'); if (ch === 6) UI.open('ending'); }); }
+export function story(ch) { S.v.told[ch] = 1; save(); say('elder', STORY[ch], () => { if (ch === 0) tip('v0', isTouch() ? '화면 왼쪽을 누르고 밀어 움직이고, 오른쪽 버튼으로 공격해요. 꽃잎 표시가 있는 곳으로 가 봐요!' : 'WASD로 걷고 마우스로 둘러봐요. 꽃잎 표시가 있는 곳으로 가 봐요!'); /* 초대 링크로 처음 온 사람: 첫 이야기가 끝나면 바로 친구의 방으로 */ if (ch === 0 && !NET.on && /^#join-[A-Z2-9]{5}$/i.test(location.hash)) UI.invited(); if (ch === 6) UI.open('ending'); }); }
 function npc(id) {
   if (id === 'elder') { if (!S.v.told[S.v.ch]) { story(S.v.ch); return; } const k = QUEST.find(q => q.key && q.ch === S.v.ch), T = oneTip(); say('elder', k ? [`지금은 ‘${k.n}’ 의뢰가 급해요. 의뢰판에서 받을 수 있답니다.`, '아참, 이것도 알아 둬요. ' + T] : ['계절이 다시 흐르니 좋네요. 천천히 쉬다 가요.', T]); return; } S.v.told[id] = 1; UI.open(id);
 }

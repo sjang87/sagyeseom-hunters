@@ -4,13 +4,14 @@
 import { G, S, FX, SND, UI, NET, V, clamp, lerp, angDiff, wrap, gdist, dirTo } from './core.js';
 import { MON, QMAP, ITEM, EMOTE, ARMOR, WEAPON, SET } from './data.js'; import { SKIN, HAIR, DYE, STYLE, cleanName } from './rules.js';
 import { KEYS } from './poses.js'; import { doEv, uidMon, hurtMon, addTail, addFaint, finishQuest, num } from './foe.js'; import { Hunter, MOVES, unsheathe, sheathe, slam } from './hero.js';
-import { placeObj, detonate, lob, addTrace, revive } from './fight.js'; import { CLIP } from './anim.js'; import { dressUp, newFoe, questEnd, tunes } from './game.js'; import { hideBroken } from './spell.js'; import { doEmote } from './town.js';
+import { placeObj, detonate, lob, addTrace, revive } from './fight.js'; import { CLIP } from './anim.js'; import { dressUp, newFoe, questEnd, tunes, fell } from './game.js'; import { hideBroken } from './spell.js'; import { doEmote } from './town.js';
 /* 주고받는 내용이 바뀔 때마다 1씩 올린다. 두 사람의 숫자가 다르면 새로고침하라고 알려 준다 */
 export const NETVER = 1;
 const BASE = 'sagyeseom-3d-v1-', now = () => performance.now(), later = (ms, v) => new Promise(r => setTimeout(() => r(v), ms)), r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const ACTS = ['', 'atk', 'roll', 'charge', 'guard', 'draw', 'shoot', 'rain', 'drink', 'whet', 'gather', 'carve', 'revive', 'throw', 'hurt', 'cover', 'lie', 'ride', 'down', 'emote', 'sit'], MST = ['calm', 'notice', 'fight', 'travel', 'flinch', 'down', 'stun', 'trap', 'zap', 'sleep', 'dizzy', 'blind', 'dead'], BST = ['', 'hop', 'ko'];
 const SETS = Object.keys(SET), HK = Object.keys(HAIR), DK = Object.keys(DYE), at = (A, i) => A[clamp(i | 0, 0, A.length - 1)];
 /* ── 연결 방법 ── */
+const why = e => e.type === 'browser-incompatible' ? '이 브라우저에서는 같이 할 수 없어요. 크롬이나 엣지로 열어 주세요.' : '만남 서버에 연결하지 못했어요. 인터넷을 확인하고 다시 해 보세요.';
 const TRANSPORT = {
   /* 클로드 페이지 안에서: 이 페이지를 연, 초대받은 사람끼리. 모두가 한 공간에 있으므로 방 코드가 같은 사람의 소식만 듣는다 */
   async claude(code, host, on) {
@@ -26,12 +27,12 @@ const TRANSPORT = {
   async peer(code, host, on) {
     if (!window.Peer) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../lib/peerjs.min.js', import.meta.url); s.onload = ok; s.onerror = () => no(new Error('연결 도구를 불러오지 못했어요.')); document.head.append(s); });
     const opt = NET.peerOpt || {}, conns = new Set(), peer = host ? new Peer(BASE + code, opt) : new Peer(opt);
-    await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('만남 서버가 대답하지 않아요. 잠시 뒤에 다시 해 보세요.')), 12000); peer.on('open', () => { clearTimeout(t); ok(); }); peer.on('error', e => { clearTimeout(t); no(new Error(e.type === 'unavailable-id' ? '같은 코드의 방이 이미 있어요. 다시 만들어 주세요.' : '연결하지 못했어요. (' + e.type + ')')); }); });
-    const wire = c => { conns.add(c); c.on('data', d => { if (d && typeof d === 'object') { c.pid = String(d.f || d.id).slice(0, 16); on.packet(d); if (host) for (const o of conns) if (o !== c && o.open) o.send(d); } }); const bye = () => { if (conns.delete(c) && c.pid) on.left(c.pid); }; c.on('close', bye); c.on('error', bye); };
-    if (host) { peer.on('connection', c => { if (conns.size >= 3) { c.on('open', () => c.close()); return; } wire(c); }); peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000)); }
+    await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('만남 서버가 대답하지 않아요. 잠시 뒤에 다시 해 보세요.')), 12000); peer.on('open', () => { clearTimeout(t); ok(); }); peer.on('error', e => { clearTimeout(t); no(new Error(e.type === 'unavailable-id' ? '같은 코드의 방이 이미 있어요. 다시 만들어 주세요.' : why(e))); }); });
+    const wire = c => { conns.add(c); c.on('data', d => { if (d && typeof d === 'object') { if (d.full && !host) { NET.full = true; return; } c.pid = String(d.f || d.id).slice(0, 16); on.packet(d); if (host) for (const o of conns) if (o !== c && o.open) o.send(d); } }); const bye = () => { if (conns.delete(c) && c.pid) on.left(c.pid); }; c.on('close', bye); c.on('error', bye); };
+    if (host) { peer.on('connection', c => { if (conns.size >= 3) { c.on('open', () => { c.send({ full: 1 }); setTimeout(() => c.close(), 1500); }); return; } wire(c); }); peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000)); }
     else {
       const c = peer.connect(BASE + code, { reliable: false, serialization: 'json' });
-      await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('방을 찾았지만 연결되지 않았어요. 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요.')), 15000); c.on('open', () => { clearTimeout(t); ok(); }); peer.on('error', e => { clearTimeout(t); no(new Error(e.type === 'peer-unavailable' ? '그 코드의 방이 없어요. 코드를 다시 확인해 주세요.' : '연결하지 못했어요. (' + e.type + ')')); }); });
+      await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('방을 찾았지만 연결되지 않았어요. 다른 인터넷(휴대폰 핫스팟 등)으로 바꿔 보세요.')), 15000); c.on('open', () => { clearTimeout(t); ok(); }); peer.on('error', e => { clearTimeout(t); no(new Error(e.type === 'peer-unavailable' ? '그 코드의 방이 없어요. 코드를 다시 확인해 주세요.' : why(e))); }); });
       wire(c); c.on('close', () => on.lost());
     }
     return { max: 12000, send: p => { for (const c of conns) if (c.open) try { c.send(p); } catch { /* 다음 번에 다시 보낸다 */ } }, leave: () => { conns.forEach(c => c.close()); peer.destroy(); } };
@@ -50,10 +51,10 @@ Object.assign(NET, {
   on: false, host: true, code: '', id: 'u' + Math.random().toString(36).slice(2, 10), t: null, peers: new Map(), seq: 0, out: [], timer: 0, kind: '', pk: 0, sentAt: 0, last: '', quest: '', live: false,
   which() { return NET.force || (window.claude && window.claude.use ? 'claude' : /^(https?|file):/.test(location.protocol) ? 'peer' : 'tabs'); },
   async open(code, host) {
-    NET.close(); NET.kind = NET.which(); NET.host = host; NET.code = code; NET.out = []; NET.odd = false; NET.peers.clear();
+    NET.close(); NET.kind = NET.which(); NET.host = host; NET.code = code; NET.out = []; NET.odd = NET.full = false; NET.peers.clear();
     try { NET.t = await TRANSPORT[NET.kind](code, host, { packet: recv, left: id => drop(id), lost }); } catch (e) { NET.host = true; NET.code = ''; throw e; }
     NET.on = true; NET.last = host ? '' : code; NET.timer = setInterval(send, 50);
-    if (!host) { const t0 = Date.now(); while (!NET.peers.size && !NET.odd && Date.now() - t0 < 9000) await later(200); if (NET.odd && !NET.peers.size) { NET.close(); throw new Error('친구와 게임 버전이 달라요. 두 사람 모두 페이지를 새로고침한 뒤 다시 만나요.'); } if (![...NET.peers.values()].some(p => p.host)) { NET.close(); throw new Error('그 코드의 방을 찾지 못했어요. 방장이 방을 열어 두었는지 확인해 주세요.'); } }
+    if (!host) { const t0 = Date.now(); while (!NET.peers.size && !NET.odd && !NET.full && Date.now() - t0 < 9000) await later(200); if (NET.full) { NET.close(); throw new Error('방이 가득 찼어요. 한 방에는 네 명까지 들어갈 수 있어요.'); } if (NET.odd && !NET.peers.size) { NET.close(); throw new Error('친구와 게임 버전이 달라요. 두 사람 모두 페이지를 새로고침한 뒤 다시 만나요.'); } if (![...NET.peers.values()].some(p => p.host)) { NET.close(); throw new Error('그 코드의 방을 찾지 못했어요. 방장이 방을 열어 두었는지 확인해 주세요.'); } }
   },
   close() { if (NET.timer) clearInterval(NET.timer); NET.timer = 0; if (NET.t) try { NET.t.leave(); } catch { /* 이미 닫힘 */ } NET.t = null; const was = NET.on; NET.on = false; NET.host = true; NET.code = ''; NET.quest = ''; NET.live = false; for (const id of [...NET.peers.keys()]) drop(id, true); if (was) change(); },
   /* 꼭 전달돼야 하는 일 */
@@ -186,7 +187,7 @@ function event(r, e) {
     case 'tc': { const o = G.area.traces?.find(o => o.id === e[1]); if (o && !o.got) { o.got = 1; addTrace(o); } break; } case 'rd': { const m = uidMon(e[1]); if (m) { m.rode = 1; if (NET.host) m.sT = Math.max(m.sT, 190); } break; }
     case 'rv': if (e[1] === NET.id) revive(); else { const o = G.pals.get(e[1]); if (o) FX.healed(o); } break;
     case 'hf': if (e[1] === NET.id && G.me.act === '') { const h = G.me; h.ry = dirTo(h, p); h.start('emote', 50, { emo: 'clap', eT0: 0 }); FX.word((h.x + p.x) / 2, h.y + 2.2, (h.z + p.z) / 2, '짝!', '#ffe45e', 1); FX.sparks((h.x + p.x) / 2, h.y + 1.6, (h.z + p.z) / 2, 18, '#ffd0de'); SND.play('hi', h); } break;
-    case 'fa': if (NET.host) addFaint(who); break; case 'ft': if (r.host && G.q && !G.over) { G.q.faints = num(e[1], 0, 9); UI.toast(`${cleanName(e[2])}님이 쓰러졌어요. 앞으로 ${Math.max(0, 3 - G.q.faints)}번 더 쓰러지면 실패예요.`, 'bad'); } break;
+    case 'fa': if (NET.host) addFaint(who); break; case 'ft': if (r.host && G.q && !G.over) { G.q.faints = num(e[1], 0, 9); fell(cleanName(e[2]), G.q.faints); } break;
     case 'qe': if (r.host) questEnd(!!e[1], String(e[2] || '').slice(0, 8)); break; case 'gt': if (NET.host && G.q?.def.type === 'gather' && !G.over) { G.q.n += num(e[1], 0, 5); if (G.q.n >= G.q.def.need[1]) finishQuest(true); } break;
   }
 }

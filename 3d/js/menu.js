@@ -165,6 +165,7 @@ function reEquip(newW) { const h = G.me; G.stat = calcStat(); if (!h || G.mode =
 const saveCode = () => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(S.v))));
 async function copy(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok, 'good'); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); let r = false; try { r = document.execCommand('copy'); } catch { /* 아래에서 알린다 */ } a.remove(); toast(r ? ok : '복사하지 못했어요. 코드를 직접 적어 주세요.', r ? 'good' : 'bad'); } }
 const hasLink = () => NET.kind === 'peer' && /^http/.test(location.protocol), inviteLink = () => location.href.split('#')[0] + '#join-' + NET.code, opt = () => (S.v || X.tmp).opt, keep = () => { if (S.v && X.scr?.id !== 'make') save(); };
+UI.invited = () => { UI.open('net'); setTimeout(() => { if (X.scr?.id === 'net' && !NET.on && !X.scr.busy) ACT.join(); }, 500); };
 const makeCode = () => { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(5)), b => A[b % A.length]).join(''); };
 const done = (t, x, act) => setTimeout(() => UI.show(t, [x], { act }), 420), tell = (t, p) => toast(t, 'good', p);
 
