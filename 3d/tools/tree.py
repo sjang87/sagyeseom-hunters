@@ -91,27 +91,33 @@ def palm(seed, h, n):
             for u in range(8): a_ = n0 + v * 9 + u; B['idx'] += [a_, a_ + 1, a_ + 9, a_ + 1, a_ + 10, a_ + 9]
     return {'bark0': B, 'leaf0': join(F0), 'bark1': B1, 'leaf1': join(F1)}, .16
 def pine(seed, h, w0):
-    rng = np.random.default_rng(seed); T = np.array([[rng.normal() * .015 * i, -.4 + (h + .4) * i / 14, rng.normal() * .015 * i] for i in range(15)]); R = .17 * h / 8 * (1 - np.arange(15) / 14.6) + .012; B = [(T, R, 0)]; C0 = []; C1 = []; y = 1.05; A0 = rng.random() * 6
-    def card(o, f, S, roll, de, ph, g):
-        s = nrm(np.cross(f, [0, 1, 0])); u = np.cross(s, f); s2 = s * math.cos(roll) + u * math.sin(roll); z = np.cross(s2, f); z = z if z[1] > 0 else -z; q = rng.integers(0, 4); u0, v0 = (q % 2) * .5, (q // 2) * .5; V = []; N = []; T_ = []; C = []; I = []; ou = nrm(np.array([f[0], .0, f[2]]))
-        for b in range(g + 1):
-            for a in range(g + 1): x, e = a / g, b / g; V.append(o + s2 * (x - .5) * S + f * (e - .08) * S + z * (-.16 * S * e * e - .10 * S * (2 * x - 1) ** 2)); N.append(nrm(z * .55 + ou * .45 + np.array([0, .45, 0]))); T_.append((u0 + .008 + x * .484, v0 + .492 - e * .484)); C.append((min(1, de + .32 * e), .35 + .3 * e, ph, ph))
-        for b in range(g):
-            for a in range(g): n = b * (g + 1) + a; I += [n, n + 1, n + g + 1, n + 1, n + g + 2, n + g + 1]
+    '''눈 얹힌 전나무: 가지가 처마처럼 층층이 처지고, 가지마다 곁가지가 옆으로 벌어져 어느 쪽에서 봐도 속이 비지 않는다'''
+    rng = np.random.default_rng(seed); nt = 18; w1, w2 = rng.random(2) * 6; ys = np.linspace(-.4, h, nt + 1); T = np.array([[.05 * math.sin(y * .7 + w1) * min(1, max(0, y) / 2), y, .05 * math.sin(y * .6 + w2) * min(1, max(0, y) / 2)] for y in ys]); R = .185 * h / 8 * (1 - np.arange(nt + 1) / (nt + .4)) + .012; R[:3] *= (1.55, 1.3, 1.08); B = [(T, R, 0)]; C0 = []; C1 = []; y = .78; A0 = rng.random() * 6
+    def card(o, f, S, roll, de, ph, gx, gy, hang=.24, eave=.30):
+        s = nrm(np.cross(f, [0, 1, 0])); u = np.cross(s, f); s2 = s * math.cos(roll) + u * math.sin(roll); z = np.cross(s2, f); z = z if z[1] > 0 else -z; q = rng.integers(0, 4); u0, v0 = (q % 2) * .5, (q // 2) * .5; V = []; N = []; T_ = []; C = []; I = []; ou = nrm(np.array([f[0], .0, f[2]]) + 1e-6)
+        for b in range(gy + 1):
+            for a in range(gx + 1): x, e = a / gx, b / gy; w = 2 * x - 1; V.append(o + s2 * (x - .5) * S * .96 + f * (e - .10) * S + z * (-hang * S * e * e - eave * S * abs(w) ** 1.35 * (.45 + .55 * e))); N.append(nrm(z * .50 + ou * .42 + s2 * w * .42 + np.array([0, .42, 0]))); T_.append((u0 + .008 + x * .484, v0 + .492 - e * .484)); C.append((min(1, de + .34 * e), .35 + .3 * e, ph, ph))
+        for b in range(gy):
+            for a in range(gx): n = b * (gx + 1) + a; I += [n, n + 1, n + gx + 1, n + 1, n + gx + 2, n + gx + 1]
         return V, N, T_, C, I
-    lv = 0
-    while y < h * .965:
-        k = y / h; L = w0 * (1 - k) ** .82 * (1 + .10 * math.sin(lv * 2.1)) + .16; n = max(4, int(7.4 - 3 * k)); el = -.22 + .62 * k ** 1.5
+    turn = lambda d, a: np.array([d[0] * math.cos(a) + d[2] * math.sin(a), d[1], d[2] * math.cos(a) - d[0] * math.sin(a)]); lv = 0
+    while y < h * .955:
+        k = y / h; L = (w0 * (1 - k) ** .90 * (1 + .13 * math.sin(lv * 2.1 + seed)) + .17) * (.72 + .28 * min(1, y / 1.3)); n = max(5, int(round(8.2 - 3.4 * k))); el = -.16 + .66 * k ** 1.6
         for i in range(n):
-            a = A0 + lv * 1.05 + i * 6.2832 / n + rng.normal() * .10; l = L * (.88 + .24 * rng.random()); f = nrm(np.array([math.cos(a), math.tan(el + rng.normal() * .06), math.sin(a)])); o = np.array([0, y + rng.normal() * .05, 0]); m = 6; P = []; g = f.copy(); p = o.copy()
-            for j in range(m): P.append(p.copy()); g = nrm(g + np.array([0, -.075 + .05 * j / m * 2, 0])); p = p + g * l / (m - 1)
-            P = np.array(P); B.append((P, np.linspace(.035 * (1 - k) + .012, .006, m), 1)); S = min(1.15, .55 + l * .30); c = max(1, int(round((l - S * .45) / .50)))
-            for j in range(c + 1):
-                t = min(.999, max(.05, (l - S * .80) * j / max(1, c) / l)); q = t * (m - 1); ii = int(q); pt = P[ii] + (P[min(m - 1, ii + 1)] - P[ii]) * (q - ii); fd = nrm(P[min(m - 1, ii + 1)] - P[ii] + 1e-6); ph = rng.random(); de = .12 + .56 * t
-                for ro in ((.42, -.42) if j % 2 else (.0,)): C0.append(card(pt, fd, S, ro + rng.normal() * .12, de, ph, 2))
-                if j == c or (c > 2 and j == c - 2): C1.append(card(pt, fd, S * 1.18, rng.normal() * .15, de, ph, 1))
-        y += .40 * (1 - .35 * k); lv += 1
-    for i in range(3): C0.append(card(np.array([0, h - .75, 0]), np.array([.02, 1, .02]), .95, i * 1.05, .7, .5, 1)); C1.append(card(np.array([0, h - .8, 0]), np.array([.02, 1, .02]), 1.05, i * 1.05, .7, .5, 1))
+            a = A0 + lv * 1.05 + i * 6.2832 / n + rng.normal() * .13; l = L * (.80 + .36 * rng.random()); f = nrm(np.array([math.cos(a), math.tan(el + rng.normal() * .07), math.sin(a)])); o = np.array([0, y + rng.normal() * .07, 0]) + np.array([np.interp(y, ys, T[:, 0]), 0, np.interp(y, ys, T[:, 2])]); m = 7; P = []; g = f.copy(); p = o.copy()
+            for q in range(m): P.append(p.copy()); g = nrm(g + np.array([0, (-.150 + .040 * q) * (1.1 - .6 * k), 0])); p = p + g * l / (m - 1)
+            P = np.array(P); B.append((P[:5], np.linspace(.036 * (1 - k) + .012, .005, 5), 1)); S = min(1.22, .50 + l * .34); c = max(1, int(round((l - S * .55) / .50)))
+            at = lambda t: (lambda q: (P[int(q)] + (P[min(m - 1, int(q) + 1)] - P[int(q)]) * (q - int(q)), nrm(P[min(m - 1, int(q) + 1)] - P[int(q)] + 1e-6)))(min(.999, max(.04, t)) * (m - 1))
+            for q in range(c + 1):
+                t = (l - S * .84) * q / max(1, c) / l; pt, fd = at(t); C0.append(card(pt, fd, S * (.92 + .16 * rng.random()), rng.normal() * .16, .10 + .56 * max(.05, t), rng.random(), 2, 2))
+            if l > .85:
+                for sd in (1, -1):
+                    for t in ((.26, .56) if l > 1.7 else (.36,)): pt, fd = at(t + rng.normal() * .04); C0.append(card(pt, nrm(turn(fd, sd * (.80 + rng.normal() * .10)) + np.array([0, -.10, 0])), S * (.80 - .16 * t), sd * .10, .12 + .50 * t, rng.random(), 2, 2))
+            pt, fd = at((l - S * .84) / l); C1.append(card(pt, fd, S * 1.16, rng.normal() * .15, .56, rng.random(), 2, 1))
+            if l > 1.1: pt, fd = at(.18); C1.append(card(pt, fd, S * 1.36, rng.normal() * .15, .30, rng.random(), 2, 1))
+        y += .43 * (1 - .40 * k); lv += 1
+    tp = np.array([T[-1][0], h, T[-1][2]])
+    for i in range(3): C0.append(card(tp - [0, .80, 0], np.array([.02, 1, .02]), .92, i * 1.05, .66, .5, 2, 2, .0, .12)); C1.append(card(tp - [0, .82, 0], np.array([.02, 1, .02]), 1.0, i * 1.05, .66, .5, 2, 1, .0, .12))
     return {'bark0': tubes(B, (10, 4), 1, (1, 2), .9, .3, rng, .17), 'leaf0': join(C0), 'bark1': tubes(B, (6, 3), 0, (3, 3), .9, .3, rng, .17), 'leaf1': join(C1)}, .17
 def bcard(o, f, S, roll, de, ph, g, rng, bend=.22):
     '''잎가지 그림 한 장: f 쪽으로 뻗고 바깥을 본다'''
