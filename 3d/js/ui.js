@@ -82,7 +82,7 @@ export function noBanner() { clearTimeout(bt); X.band = 0; $('#banner').hidden =
 /* 몬스터와 처음 마주쳤을 때 이름을 크게 */
 function title(n, sub, hard) { const d = $('#mtitle'); d.className = ''; d.innerHTML = `<p>${esc(sub)}</p><strong>${hard ? '<em>사나운</em>' : ''}${esc(n)}</strong><hr>`; d.hidden = false; clearTimeout(mt); mt = setTimeout(() => { d.className = 'out'; mt = setTimeout(() => d.hidden = true, 600); }, 2900); }
 export function fade(f, text = '') { const d = $('#fade'); d.textContent = text; d.className = 'on'; clearTimeout(ft); ft = setTimeout(async () => { try { await f(); } finally { setTimeout(() => d.className = '', 70); } }, 350); }
-function cine(on) { body.toggle('cine', !!on); if (on) map(false); else In.clear(); }
+function cine(on) { body.toggle('cine', !!on); if (on) map(false); else { In.clear(); if (onMap()) In.grab(); } }
 function beastNote(k, kind) {
   const n = MON[kind] ? MON[kind].n : '', T = { move: [`${josa(n, '이', '가')} 다른 곳으로 떠나요. 홀씨를 따라가요!`], limp: [`${josa(n, '이', '가')} 다리를 절며 쉴 곳으로 도망쳐요!`, 'good'], nap: [`${josa(n, '이', '가')} 쉴 곳에서 잠들었어요. 살금살금 다가가요.`], weak: [`${n}의 힘이 거의 빠졌어요!`, 'good'], tired: [`${josa(n, '이', '가')} 지쳤어요. 지금이 기회!`, 'good'], stun: ['머리가 핑! 기절했어요!', 'good'], poison: ['독이 퍼졌어요!', 'good'], sleepy: ['꾸벅… 잠들었어요. 첫 공격은 두 배!', 'good'], strong: ['아직 힘이 남아서 포획할 수 없어요. 힘을 더 빼요!'], next: [`이번에는 ${josa(n, '이', '가')} 나타났어요!`, 'bad'], phase1: ['여름의 힘! 파도 사이 빈 길로 들어가요.', 'bad'], phase2: ['가을의 힘! 회오리를 피해 움직여요.', 'bad'], phase3: ['겨울의 힘! 고드름 그림자를 조심해요.', 'bad'] }[k]; if (T) toast(T[0], T[1], monPic(kind)); if (k === 'limp' || k === 'weak') capTip(kind);
 }
@@ -154,7 +154,7 @@ function spot(id) { if (id === 'board' || id === 'gate') UI.open('board'); else 
 let done0 = [0, 0], shown = 0, ot = 0;
 const bar = () => { const [d, n] = done0, k = prog.n > n ? (prog.d - d) / (prog.n - n) : 0; shown = Math.max(shown, k * .96); const i = $('#load .pg i'); if (i) i.style.width = shown * 100 + '%'; };
 function load(on, def) {
-  const e = $('#load'); clearTimeout(ot); if (!on) { const i = $('.pg i', e); if (i) i.style.width = '100%'; e.classList.add('out'); ot = setTimeout(() => { e.hidden = true; e.replaceChildren(); }, 560); prog.on = null; return; }
+  const e = $('#load'); clearTimeout(ot); if (!on) { const i = $('.pg i', e); if (i) i.style.width = '100%'; e.classList.add('out'); ot = setTimeout(() => { e.hidden = true; e.replaceChildren(); }, 560); prog.on = null; if (onMap()) In.grab(); return; }
   noBanner(); $('#mtitle').hidden = true; cine(false); map(false); const p = bigPic('f_' + def.f); e.style.backgroundImage = p ? `url(${p})` : ''; e.innerHTML = `<div class="lt"><p>${esc(def.type ? FIELD[def.f].n + ' · ' + QTYPE[def.type] : def.sub || '')}</p><h2>${esc(def.n)}</h2><p class="tip">${esc(def.tip || oneTip())}</p></div>${ORN('', 1)}<div class="pg"><i></i></div>`; e.hidden = false; e.classList.remove('out'); done0 = [prog.d, prog.n]; shown = 0; prog.on = bar;
 }
 function fatal(e) {
@@ -187,6 +187,7 @@ function move([dx, dy]) {
   for (const o of A) { if (o === a) continue; const q = o.getBoundingClientRect(), X0 = clamp(x, q.left, q.right), Y = clamp(y, q.top, q.bottom), ox = q.left + q.width / 2 - x, oy = q.top + q.height / 2 - y; if (dx ? ox * dx < 6 : oy * dy < 6) continue; const d = dx ? Math.abs(X0 - x) + Math.abs(Y - y) * 3.2 : Math.abs(Y - y) + Math.abs(X0 - x) * 2.2; if (d < bd) { bd = d; b = o; } } if (b) { b.focus(); b.scrollIntoView({ block: 'nearest' }); SND.play('ui'); }
 }
 /* 마우스가 풀렸다: Esc 를 눌렀거나 다른 창으로 갔다 */
+const unheld = () => { if (X.unheld || !onMap() || G.menu || isTouch()) return; X.unheld = 1; toast('화면을 한 번 클릭하면 마우스로 둘러볼 수 있어요.'); };
 const unlocked = () => { if (!onMap() || G.menu) return; if (G.talk === 'cine') { G.cam.skip = 1; return; } if (!G.talk) UI.open('pause'); };
 
 export function initUI(ACT) {
@@ -197,6 +198,6 @@ export function initUI(ACT) {
   document.addEventListener('click', e => { SND.init(); const b = e.target.closest?.('[data-a]'); if (!b || b.disabled || (e.detail && (dn !== b.dataset.a || early())) || (b.classList.contains('scrim') && performance.now() - X.openT < 400)) return; const [a, ...x] = b.dataset.a.split('|'); ACT[a]?.(...x); });
   const desc = e => { const b = e.target.closest?.('[data-i]'); if (b) UI.desc(b.dataset.i); }, pn = $('#panel'); pn.addEventListener('pointerover', desc); pn.addEventListener('focusin', desc); pn.addEventListener('input', e => { const f = e.target.dataset.in; if (f && ACT[f]) ACT[f](e.target.value, e.target); });
   $('#talk').addEventListener('click', e => { if (!e.detail || dnT) next(); }); $('#lbx').addEventListener('click', () => { if (G.talk === 'cine') G.cam.skip = 1; }); $('#map').addEventListener('click', e => { if (e.target.closest('[data-map]')) map(false); });
-  Object.assign(UI, { hud, mode, hint, toast, got, banner, finish, title, fade, cine, beastNote, load, fatal, key, unlocked, say, hush, npc, spot, camp: () => UI.open('camp'), turn: d => nextItem(d), clearToasts: () => $('#toasts').replaceChildren(), base, map });
+  Object.assign(UI, { hud, mode, hint, toast, got, banner, finish, title, fade, cine, beastNote, load, fatal, key, unlocked, unheld, say, hush, npc, spot, camp: () => UI.open('camp'), turn: d => nextItem(d), clearToasts: () => $('#toasts').replaceChildren(), base, map });
 }
 void NPCSAY; void glyph;
