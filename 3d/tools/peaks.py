@@ -190,6 +190,11 @@ L = {
     T=[(.050, .088, .028, 6, 0), (.085, .120, .036, 4, 0), (.50, .32, .36, .9, 1)]),
 }
 
+# 하늘 그림의 세로: 산이 있는 고도 -4~25도에 640줄, 그 위 하늘에 896줄 (게임의 sky.js, water.js와 같은 셈)
+ROWS, VA = 1536, 640 / 1536
+def v_of(e): return (e + 4) / 29 * VA if e < 25 else VA + (e - 25) / 65 * (1 - VA)
+def el_of(v): return np.where(v < VA, -4 + 29 * v / VA, 25 + 65 * (v - VA) / (1 - VA))
+
 if __name__ == '__main__':
     from PIL import Image
     k, D = sys.argv[1], sys.argv[2]; A = [float(a) for a in sys.argv[3:]]; W, H_ = 8192, 1024; SX, SY = (2, 2) if not A else (1, 2); s, o = S[k], L[k]; t0 = time.time()
@@ -199,14 +204,15 @@ if __name__ == '__main__':
         e = ((a + .5) / ah) ** 2 * math.pi / 2
         for b in range(aw): z = (b + .5) / aw * TAU; at_[a, b] = atmo(math.cos(e) * math.cos(z), math.sin(e), math.cos(e) * math.sin(z), *sd, s['mie'])
     at_ *= 20; sc = suncol(sd[1], s['mie']); C = np.array(s['c'], float); P = np.array((list(s['mt']) + [0., 0.])[:10], float); P[2] *= o.get('up', 1); sc = sc * np.array(o.get('sun', (1, 1, 1.))); C[0] *= np.array(o.get('amb', (1, 1, 1.))); at_ = at_ * np.array(o.get('haze', (1, 1, 1.))); y0 = 26. + (190. if s['sea'] == 2 else 0.)
-    B = np.load(f'{D}/B_{k}.npz'); row = int(B['row']); rows = H_ - row; a0, a1, e0, e1 = A or (0, 360, -4, 37)
-    j0 = int(((e0 + 4) / 94) ** (1 / 1.5) * H_); j1 = min(rows, int(((e1 + 4) / 94) ** (1 / 1.5) * H_)); w = W * SX; i0, i1 = int(a0 / 360 * w), int(a1 / 360 * w); n = i1 - i0; wrap = n == w
-    v = (np.arange(j0 * SY, j1 * SY) + .5) / (H_ * SY); te = np.tan(np.radians(-4 + 94 * v ** 1.5)); r0 = P[1] * .96; dr = .0010 if not A else .0013; K = int(math.log(15000 / r0) / dr); dt = TAU / w
+    B = np.load(f'{D}/B_{k}.npz'); row = int(B['row']); rows = H_ - row; a0, a1, e0, e1 = A or (0, 360, -4, 36.8)
+    j0 = int(v_of(e0) * ROWS); j1 = int(v_of(min(e1, 36.8)) * ROWS); w = W * SX; i0, i1 = int(a0 / 360 * w), int(a1 / 360 * w); n = i1 - i0; wrap = n == w
+    ev = el_of((np.arange(j0 * SY, j1 * SY) + .5) / (ROWS * SY)); te = np.tan(np.radians(ev)); old = lambda e: ((e + 4) / 94) ** (1 / 1.5) * H_ - .5  # old: 바탕 그림(sky.py)의 아래에서 센 줄
+    r0 = P[1] * .96; dr = .0010 if not A else .0013; K = int(math.log(15000 / r0) / dr); dt = TAU / w
     G = np.zeros((n, K), np.float32); Cr = np.zeros((n, K), np.int8); H = np.zeros((n, K), np.float32); Sl = np.zeros((n, K), np.uint8); q = [np.array(o[c], float) for c in 'QVXT']
     lay(G, Cr, i0, n, K, r0, dr, dt, P, q[0]); print('땅', n, K, round(time.time() - t0, 1)); plant(G, Cr, H, Sl, i0, n, K, r0, dr, dt, q[1], wrap); soft(H, n, K, r0, dr, dt, wrap); R = np.zeros((len(te), n), np.float32); scan(H, R, te, n, K, r0, dr, y0); print('훑기', round(time.time() - t0, 1))
-    dep = np.repeat(np.repeat(B['dep'][::-1][j0:j1, i0 // SX:i1 // SX].astype(np.float32), SY, 0), SX, 1); R[R > dep] = 0; O = np.zeros((len(te), n, 4), np.float32)
+    dep = np.repeat(B['dep'][::-1][np.clip(np.round(old(ev)).astype(int), 0, rows - 1), i0 // SX:i1 // SX].astype(np.float32), SX, 1); R[R > dep] = 0; O = np.zeros((len(te), n, 4), np.float32)
     shade(O, G, Cr, H, Sl, R, te, i0, n, K, r0, dr, dt, sd, sc, C, q[3], at_, P, q[0], q[1], q[2], y0, wrap); O = O.reshape(j1 - j0, SY, n // SX, SX, 4).mean((1, 3))[::-1]; print('빛', round(time.time() - t0, 1))
-    e_ = -4 + 94 * ((np.arange(j0, j1)[::-1] + .5) / H_) ** 1.5; k_ = np.clip(1 - e_ / 38, 0, 1)[:, None, None] ** 1.4; O[..., :3] *= np.array(s['top']) * (1 - k_) + np.array(s['low']) * k_
+    e_ = el_of((np.arange(j0, j1)[::-1] + .5) / ROWS); k_ = np.clip(1 - e_ / 38, 0, 1)[:, None, None] ** 1.4; O[..., :3] *= np.array(s['top']) * (1 - k_) + np.array(s['low']) * k_
     import cv2
     def clean(c, it=2):  # 구름에 남은 점만 지운다
         for _ in range(it):
@@ -214,11 +220,13 @@ if __name__ == '__main__':
             d = np.abs(c - m).max(2); g = cv2.GaussianBlur(d, (0, 0), 2.); w = np.clip((np.maximum(d * .9, g * 2.2) - .012) / .03, 0, 1)[..., None]; c = c * (1 - w) + np.dstack([cv2.GaussianBlur(m[..., j], (0, 0), .8) for j in range(3)]) * w
         return c
     root = lambda a: np.sqrt(np.clip(a / 4, 0, 1)).astype(np.float32)
+    def stretch(c, top, e):  # 바탕 그림(맨 윗줄 = 아래에서 top번째)을 고도 e의 줄들로 옮긴다
+        y = np.clip(top - 1 - old(e), 0, len(c) - 1).astype(np.float32); return np.clip(cv2.remap(c, np.tile(np.arange(c.shape[1], dtype=np.float32), (len(y), 1)), np.tile(y[:, None], (1, c.shape[1])), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), 0, 1)
     if A:
-        b = B['img'].astype(np.float32)[rows - j1:rows - j0, i0 // SX:i1 // SX]; c = clean(root(b)) ** 2 * 4 * (1 - O[..., 3:]) + O[..., :3]; x = c * 1.15; x = np.clip(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0, 1) ** (1 / 2.2)
-        ey = np.arange(e1, e0, -360 / W); vy = ((ey + 4) / 94) ** (1 / 1.5) * H_; x = cv2.remap(x.astype(np.float32), np.tile(np.arange(x.shape[1], dtype=np.float32), (len(ey), 1)), np.tile((j1 - .5 - vy).astype(np.float32)[:, None], (1, x.shape[1])), cv2.INTER_LINEAR)  # 게임에서 보이는 비율로 편다
+        c = stretch(clean(root(B['img'].astype(np.float32)[:, i0 // SX:i1 // SX])), rows, e_) ** 2 * 4 * (1 - O[..., 3:]) + O[..., :3]; x = c * 1.15; x = np.clip(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0, 1) ** (1 / 2.2)
+        ey = np.arange(e1, e0, -360 / W); vy = np.array([v_of(e) for e in ey]) * ROWS; x = cv2.remap(x.astype(np.float32), np.tile(np.arange(x.shape[1], dtype=np.float32), (len(ey), 1)), np.tile((j1 - .5 - vy).astype(np.float32)[:, None], (1, x.shape[1])), cv2.INTER_LINEAR)  # 게임에서 보이는 비율로 편다
         Image.fromarray((np.clip(x, 0, 1) * 255).astype(np.uint8)).save(f'{D}/pk_{k}.jpg', quality=93)
     else:
-        full = np.load(f'{D}/S_{k}.npz')['img'].astype(np.float32); full[row:] = B['img']; c = clean(root(full)) ** 2 * 4; c[row:] = c[row:] * (1 - O[..., 3:]) + O[..., :3]; q = root(c) * 255 + (np.random.default_rng(1).random(c.shape) - .5) * .9
-        out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sky', k + '.webp'); Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)).save(out, quality=98, method=6); print(k, os.path.getsize(out) // 1024, 'KB')
+        full = np.load(f'{D}/S_{k}.npz')['img'].astype(np.float32); full[row:] = B['img']; c = stretch(clean(root(full)), H_, el_of((np.arange(ROWS)[::-1] + .5) / ROWS)) ** 2 * 4; c[ROWS - j1:] = c[ROWS - j1:] * (1 - O[..., 3:]) + O[..., :3]; q = root(c) * 255 + (np.random.default_rng(1).random(c.shape) - .5) * .9
+        out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'sky', k + '.webp'); Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)).save(out, quality=98, method=6); print(k, c.shape, os.path.getsize(out) // 1024, 'KB')
     print(round(time.time() - t0, 1), 's')

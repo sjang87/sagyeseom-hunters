@@ -1,12 +1,15 @@
 /* 하늘: 미리 계산한 풍경 그림 + 해. 같은 그림으로 주변 빛(환경광)도 만든다. */
 import * as THREE from '../lib/three.module.js';
 import { U } from './mat.js'; import * as L from './load.js';
+/* 하늘 그림의 세로: 산이 있는 고도 -4~25도에 줄을 몰아 두었다 (tools/peaks.py의 v_of와 같은 셈) */
+export const ROW = `float skyV(float y){float e=degrees(asin(clamp(y,-1.,1.)));return clamp(e<25.?(e+4.)/69.6:.4166667+(e-25.)/111.42857,0.,1.);}`;
 const F = `uniform sampler2D tS;uniform float uM,uGain,uStar,uSpin;uniform vec3 uSunP,uSunC,uGnd,uTintH;uniform float uEnv,uDisk,uDz;varying vec3 vD;
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 /* 그림 파일의 색은 255단계뿐이라 잔잔한 구름에 계단이 진다. 둘레의 비슷한 색을 섞어 계단만 지우고, 마주 보는 두 점의 가운데 색과 다르면 결(나무, 바위, 구름 끝)로 보고 그대로 둔다 */
 vec3 tap(vec2 q){return textureGrad(tS,q,vec2(0.),vec2(0.)).rgb;}
-vec3 calm(vec2 q){vec3 c=tap(q);if(uEnv>.5)return c;float n=h13(vec3(gl_FragCoord.xy,mod(uDz,97.))),f=0.;vec3 s=vec3(0.);for(int i=0;i<2;i++){float a=fract(n*(3.7+float(i)*5.1))*6.2831853,r=(i==0?9.:26.)*(.35+.65*fract(n*(11.3+float(i)*7.9)));vec2 e=vec2(cos(a),sin(a))*r,o=e*vec2(1./8192.,.5/1024.),p=vec2(-e.y,e.x)*vec2(1./8192.,.5/1024.);vec3 m=(tap(q+o)+tap(q-o))*.5,k=(tap(q+p)+tap(q-p))*.5,d=max(abs(m-c),abs(k-c));f=max(f,max(d.r,max(d.g,d.b)));s+=m+k;}return mix(s*.25,c,smoothstep(.007,.015,f));}
-vec3 pano(vec3 d){float el=degrees(asin(clamp(d.y,-1.,1.)));float v=pow(clamp((el+4.)/94.,0.,1.),1./1.5);float u=atan(d.z,d.x)/6.2831853-uSpin;vec2 q=vec2(fract(u+1.),1.-v);vec3 c=calm(q);return c*c*uM;}
+vec3 calm(vec2 q){vec3 c=tap(q);if(uEnv>.5)return c;float n=h13(vec3(gl_FragCoord.xy,mod(uDz,97.))),f=0.;vec3 s=vec3(0.);for(int i=0;i<2;i++){float a=fract(n*(3.7+float(i)*5.1))*6.2831853,r=(i==0?9.:26.)*(.35+.65*fract(n*(11.3+float(i)*7.9)));vec2 e=vec2(cos(a),sin(a))*r,o=e*vec2(1./8192.,1./1536.),p=vec2(-e.y,e.x)*vec2(1./8192.,1./1536.);vec3 m=(tap(q+o)+tap(q-o))*.5,k=(tap(q+p)+tap(q-p))*.5,d=max(abs(m-c),abs(k-c));f=max(f,max(d.r,max(d.g,d.b)));s+=m+k;}return mix(s*.25,c,smoothstep(.007,.015,f));}
+${ROW}
+vec3 pano(vec3 d){float v=skyV(d.y);float u=atan(d.z,d.x)/6.2831853-uSpin;vec2 q=vec2(fract(u+1.),1.-v);vec3 c=calm(q);return c*c*uM;}
 void main(){vec3 d=normalize(vD);vec3 c=pano(d)*uGain;
 if(uStar>0.&&d.y>0.){vec3 p=d*190.,i=floor(p);float s=h13(i);vec3 f=fract(p)-.5;c+=vec3(1.,.95,.9)*step(.9965,s)*smoothstep(.28,.0,length(f))*uStar*smoothstep(.05,.4,d.y)*(s-.9965)*280.;}
 float m=max(dot(d,uSunP),0.);
