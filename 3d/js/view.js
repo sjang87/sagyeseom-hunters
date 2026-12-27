@@ -3,6 +3,8 @@ import * as THREE from '../lib/three.module.js';
 import { G, S, V, PI, clamp, lerp, wrap, angDiff, ease, dirTo, smooth, calmMotion } from './core.js'; import { In } from './input.js';
 const a = V(), b = V(), c = V(), d = V();
 const nz = (t, s) => Math.sin(t * 1.7 + s * 3.1) * .5 + Math.sin(t * 3.3 + s * 7.7) * .3 + Math.sin(t * 7.1 + s * 1.3) * .2;
+/* 오른쪽 창이 가린 넓이 */
+export const sideW = () => document.querySelector('#panel:not([hidden]) .win.side')?.offsetWidth || 0;
 export class View {
   constructor(cam) { this.cam = cam; this.yaw = 0; this.pitch = .16; this.dist = 4.6; this.dk = 4.6; this.p = V(); this.fov = 58; this.shk = 0; this.kick = 0; this.lock = null; this.t = 0; this.side = 0; this.lift = 0; this.free = 0; this.sh = V(); this.cine = null; this.pull = 1; this.idle = 0; }
   shake(p) { const o = S.v?.opt; if (o && !o.shake) return; this.shk = Math.min(1.25, Math.max(this.shk, p) + p * .15); }
@@ -22,7 +24,7 @@ export class View {
   update(dt, al) {
     this.t += dt; const h = G.me, cam = this.cam; if (this.cine) { this.cine(this, dt); this.finish(dt); return; } if (!h) return; const L = G.land, x = lerp(h.px, h.x, al), z = lerp(h.pz, h.z, al), y = lerp(h.py, h.y, al), sp = Math.hypot(h.vx, h.vz);
     this.lift += (y - this.lift) * ease(Math.abs(y - this.lift) > 1.5 ? 14 : 9, dt); const low = h.act === 'down' || h.act === 'lie' ? .7 : h.act === 'ride' ? 1.1 : 1.42; a.set(x, this.lift + low, z); const k = ease(16, dt); this.p.x += (a.x - this.p.x) * k; this.p.z += (a.z - this.p.z) * k; this.p.y += (a.y - this.p.y) * ease(11, dt);
-    const aim = h.act === 'draw' || h.act === 'shoot' || h.act === 'rain', big = G.fightT > 0 && G.fightM ? G.fightM.camD || 1.6 : 0; let D = (aim ? 2.7 : 4.5 + big) + (h.act === 'ride' ? 3.6 : 0); D *= 1 + Math.max(0, this.pitch - .2) * .5; this.dist += (D - this.dist) * ease(3.2, dt); this.side += ((aim ? .62 : .0) - this.side) * ease(6, dt);
+    const aim = h.act === 'draw' || h.act === 'shoot' || h.act === 'rain', big = G.fightT > 0 && G.fightM ? G.fightM.camD || 1.6 : 0; let D = (aim ? 2.7 : 4.5 + big) + (h.act === 'ride' ? 3.6 : 0); D *= 1 + Math.max(0, this.pitch - .2) * .5; this.dist += (D - this.dist) * ease(3.2, dt); this.side += ((G.mode === 'result' ? sideW() / innerWidth * this.dist * .554 * cam.aspect : aim ? .62 : 0) - this.side) * ease(6, dt);
     const fov = (aim ? 46 + (h.lv > 2 ? -3 : 0) : 58) + (sp > 5.6 ? 6 : 0) + this.kick * 9; this.fov += (fov - this.fov) * ease(5, dt); this.kick *= Math.exp(-6 * dt);
     const cp = Math.cos(this.pitch), dir = c.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp), rt = d.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); const o = b.copy(this.p).addScaledVector(rt, this.side); o.y += aim ? .12 : .16;
     /* 땅과 나무에 막히면 다가온다. 당길 때는 빠르게, 돌아갈 때는 천천히 */

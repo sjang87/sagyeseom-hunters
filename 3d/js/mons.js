@@ -103,7 +103,7 @@ export const LOOKS = {
       fur: furMat(b.t, { key: 'wh', hit: b.hit, len: .13, rep: 90, droop: .15, tip: [1.5, 1.45, 1.1], trans: [.8, 1, .4, 3] }),
       flora: partMat({ key: 'fl', hit: b.hit, rough: .6, sway: '.05', trans: [1, .95, .7, 3] }), maple: partMat({ key: 'fl', hit: b.hit, rough: .5, sway: '.05', trans: [1, .8, .3, 3] }),
       bark: texMat(b.tex.bc, b.tex.bn, { key: 'bk', hit: b.hit, tint: [.62, .54, .50] }), blossom: texMat(b.tex.lc, b.tex.ln, { key: 'bl', hit: b.hit, cut: 1, rough: .7, ns: .7, trans: [1, .82, .88, 3] }),
-      cr_horn: cryMat({ hit: b.hit, glow: 2.1 }), cr_fin: cryMat({ hit: b.hit }), cr_belly: cryMat({ hit: b.hit }), eyelid: lidMat([.012, .030, .080], [.050, .100, .200], 0, .35, b.hit),
+      cr_horn: cryMat({ hit: b.hit, glow: 1.8, s: 1.7 }), cr_fin: cryMat({ hit: b.hit, s: 3.6 }), cr_belly: cryMat({ hit: b.hit, s: 3.6 }), eyelid: lidMat([.012, .030, .080], [.050, .100, .200], 0, .35, b.hit),
     }),
   },
 };

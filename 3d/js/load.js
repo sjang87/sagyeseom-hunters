@@ -20,5 +20,7 @@ export async function texArray(us, size, srgb) {
   ms.forEach((m, i) => { g.globalCompositeOperation = 'copy'; g.drawImage(m, 0, 0, size, size); d.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); m.close(); });
   const t = new THREE.DataArrayTexture(d, size, size, us.length); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; t.source.data = { data: null, width: size, height: size, depth: us.length }; }; return t;
 }
+/* 사냥터가 저 혼자 쓰려고 지은 그림들(땅 묶음, 먼 나무 그림판): 떠날 때 한꺼번에 내린다 */
+const own = new Set(); export const mine = t => (own.add(t), t); export function dropMine() { for (const t of own) t.dispose(); own.clear(); }
 /* 다 쓴 그림은 메모리에서 내린다 */
 export function drop(re) { for (const [k, p] of cache) if (re.test(k)) { cache.delete(k); p.then(t => { t.dispose(); t.image?.close?.(); }, () => {}); } }

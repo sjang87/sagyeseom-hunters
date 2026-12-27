@@ -101,7 +101,7 @@ export function updMe() {
     if (face !== null) { const q = angDiff(h.ry, face), s = q * ease(rate, DT) * 1.25, m = rate * DT; h.ry = wrap(h.ry + (Math.abs(q) < .01 ? q : clamp(s, -m, m))); } const q = strafe || want === null ? 0 : angDiff(h.ry, want), dir = strafe ? want : h.ry, v = tv * (strafe ? 1 : clamp(Math.cos(q) * .7 + .3, .15, 1)), k = ease(tv ? 10 : brake, DT), tx = tv ? Math.sin(dir) * v : 0, tz = tv ? Math.cos(dir) * v : 0; h.vx += (tx - h.vx) * k; h.vz += (tz - h.vz) * k; if (!tv && Math.hypot(h.vx, h.vz) < .05) h.vx = h.vz = 0;
     if (h.vx || h.vz) { const x = h.x, z = h.z; if (F.move(h, h.vx * DT, h.vz * DT, .38)) { h.vx += ((h.x - x) / DT - h.vx) * .5; h.vz += ((h.z - z) / DT - h.vz) * .5; } }
     /* 몬스터 몸은 뚫고 지나갈 수 없다 */
-    if (h.act !== 'down') for (const m of G.mons) if (m.st === 'dead') { /* 쓰러진 몸에도 파묻히지 않고 밀려난다 */ for (const q of m.hits) { const dy = Math.max(0, q.y - h.y - 1.2), r = q.r * q.r > dy * dy ? Math.sqrt(q.r * q.r - dy * dy) * .92 + .32 : 0, dx = h.x - q.x, dz = h.z - q.z, e = Math.hypot(dx, dz); if (e < r) { const k = Math.min(.12, r - e), a = e > .05 ? Math.atan2(dx, dz) : m.ry + 1.57; F.move(h, Math.sin(a) * k, Math.cos(a) * k, .38); } } } else if (!(m.up > 1.6) && !m.ghost) for (const c of m.discs || []) { const r = c.r + .34, dx = h.x - c.x, dz = h.z - c.z, e = Math.hypot(dx, dz); if (e < r && e > .01 && c.y0 < h.y + 1.5) { const q = Math.min(.16, r - e); F.move(h, dx / e * q, dz / e * q, .38); } }
+    if (h.act !== 'down') for (const m of G.mons) if (m.st === 'dead') around(h, m, tv ? want : null); else if (!(m.up > 1.6) && !m.ghost) for (const c of m.discs || []) { const r = c.r + .34, dx = h.x - c.x, dz = h.z - c.z, e = Math.hypot(dx, dz); if (e < r && e > .01 && c.y0 < h.y + 1.5) { const q = Math.min(.16, r - e); F.move(h, dx / e * q, dz / e * q, .38); } }
     const gy = F.h(h.x, h.z); h.y += (gy - h.y) * ease(Math.abs(gy - h.y) > .5 ? 26 : 18, DT); if (h.y < gy - .12) h.y = gy - .12;
   }
   if (field) h.sta = clamp(h.sta + regen, 0, h.staMax); else { h.sta = h.staMax = st.sta; h.hp = h.red = st.hp; }
@@ -147,4 +147,15 @@ export function slam(h, m) {
   for (const t of G.mons) if (hittable(t) && !h.hs.has(t)) { const e = nearPart(t, x, y + .6, z); if (e && e.d < m.slam) { h.hs.add(t); const b = e.q; d.set(x - b.x, y + 1 - b.y, z - b.z).setLength(b.r * .92); strikeMon(t, b.id, { mv: m.mv, kind: 'blunt', x: b.x + d.x, y: b.y + d.y, z: b.z + d.z, hs: m.hs, big: m.big, stun: m.mv * 25 }); } }
 }
 /* 자세를 만들고 날의 판정까지. 나와 친구 모두 */
+/* 쓰러진 몸에도 파묻히지 않는다. 발이나 지느러미는 넘어 다니고, 몸통은 동그라미들을 고무줄로 두른 볼록한 한 덩어리로 본다.
+   그래서 오목하게 끼는 곳이 없고, 계속 밀고 가면 가까운 쪽으로 몸을 끼고 돌아간다 */
+const LIMB = new Set(['paw', 'claw', 'fin', 'foot', 'horn', 'wing', 'tail']), BC = [];
+function around(h, m, want) {
+  const F = G.area; let cx = 0, cz = 0, a = 0, s = -1e9; BC.length = 0;
+  for (const q of m.hits) { if (LIMB.has(q.id)) continue; const dy = Math.max(0, q.y - h.y - 1.2), x = q.x - h.x, z = q.z - h.z; cx += x; cz += z; if (q.r > dy) BC.push(x, z, Math.sqrt(q.r * q.r - dy * dy) * .92 + .32); } if (!BC.length) return;
+  const out = b => { const X = Math.sin(b), Z = Math.cos(b); let t = -1e9; for (let i = 0; i < BC.length; i += 3) t = Math.max(t, X * BC[i] + Z * BC[i + 1] + BC[i + 2]); return -t; }, tri = b => { const t = out(b); if (t > s) { s = t; a = b; } };
+  for (let i = 0; i < 24; i++) tri(i * PI / 12); if (s >= 0) return; for (let q = PI / 24; q > .01; q *= .5) { const b = a; tri(b + q); tri(b - q); } if (s >= 0) return;
+  const X = Math.sin(a), Z = Math.cos(a), k = Math.min(.14, -s), vn = h.vx * X + h.vz * Z; F.move(h, X * k, Z * k, .38); if (vn >= 0) return; h.vx -= vn * X; h.vz -= vn * Z; if (want === null || Math.cos(want - a) > -.3) return;
+  const e = 1 - 2 * Math.abs(Math.sin(want - a)), t = cx * Math.cos(want) - cz * Math.sin(want) > 0 ? .06 : -.06; if (e > 0) F.move(h, Z * t * e, -X * t * e, .38);
+}
 export function moveBody(h, dt = DT) { animate(h, dt); if (h.foot) FX.step(h); sweep(h); }

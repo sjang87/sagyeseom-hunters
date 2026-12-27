@@ -23,7 +23,7 @@ async function people() {
   })); G.npcs = who;
 }
 function leave() {
-  for (const n of who) { n.f.root.removeFromParent(); n.f.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); for (const m of [o.material].flat()) m.dispose(); } }); } if (who.length) { drop(/^(hum|arm)\/(elder|smith|cook|shop|gem)_/); dropBin(/^(hum|arm)\/(elder|smith|cook|shop|gem)[._]/); }
+  for (const n of who) { n.f.root.removeFromParent(); n.f.root.traverse(o => { if (o.isMesh) { o.skeleton?.dispose(); o.geometry.dispose(); for (const m of [o.material].flat()) m.dispose(); } }); } if (who.length) { drop(/^(hum|arm)\/(elder|smith|cook|shop|gem)_/); dropBin(/^(hum|arm)\/(elder|smith|cook|shop|gem)[._]/); }
   who = []; talk = null; fires = []; smoke = []; dm = null; lamp?.removeFromParent(); key?.removeFromParent(); lamp = key = null;
 }
 /* 손에 쥐이거나 곁에 두는 도구 */
@@ -33,7 +33,7 @@ const SET = {
   smith(n, f) { hang(f.hold.R, n.tool.ham, 0, 0, 0, 0, PI, 0); n.tg = new THREE.Group(); f.root.add(n.tg); n.tg.add(n.tool.tong); hang(n.tg, n.tool.bar, 0, .37, 0); },
   cook(n, f) { n.lg = new THREE.Group(); f.root.add(n.lg); n.lg.add(n.tool.ladle); },
   shop(n, f) { hang(f.hold.L, n.tool.book, 0, .02, .035, -.35, PI, 0); hang(f.hold.R, feather(), 0, .01, 0, .25, 0, 0); },
-  gem(n, f) { hang(f.hold.R, n.tool.loupe); const g = n.stone = new THREE.Mesh(new THREE.OctahedronGeometry(.018, 0), cryMat({ key: 'pd', c: [.95, .18, .42], glow: 2.4 })); g.scale.set(1, 1.35, 1); f.root.add(g); },
+  gem(n, f) { hang(f.hold.R, n.tool.loupe); const g = n.stone = new THREE.Mesh(new THREE.OctahedronGeometry(.018, 0), cryMat({ key: 'pd', c: [.95, .18, .42], glow: 1.6, s: 60 })); g.scale.set(1, 1.35, 1); f.root.add(g); },
 };
 /* 글씨 쓰는 깃털 */
 function feather() {

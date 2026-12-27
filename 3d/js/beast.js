@@ -78,10 +78,29 @@ export function lidMat(a, b, kind = 0, rough = .6, hit) {
     fMap: `{vec3 p=normalize(vL);float an=atan(p.x,p.z),h=asin(clamp(p.y,-1.,1.)),k=0.,e=0.;${LID[kind]}diffuseColor.rgb=mix(uL1,uL2,k)*(1.-e)*mix(.22,1.,smoothstep(.0,.15,h));}`, fEnd: 'gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;' });
 }
 /* 멈춤결정: 안에서 보랏빛이 새어 나오는 수정 */
+/* 계절 결정: 빛이 꺾여 들어가 속의 금 간 면에 부딪혀 나오는 보석. s = 속 면의 촘촘함(1m 에 몇 번) */
+const GEM = `
+vec3 gemF(vec3 p){vec3 a=vec3(.80,.36,.48),b=vec3(-.52,.75,.41),c=vec3(.18,-.55,.81);vec3 k=vec3(dot(p,a),dot(p,b),dot(p,c));k+=.30*sin(k.yzx*1.9+vec3(0.,2.1,4.2))+.16*sin(k.zxy*4.3);vec3 i=floor(k*2.),s=1.-2.*mod(i,2.),h=fract(sin(vec3(dot(i,vec3(12.99,78.23,37.72)),dot(i,vec3(39.35,11.13,83.15)),dot(i,vec3(73.16,52.23,9.15))))*43758.5)-.5;return normalize(a*s.x+b*s.y*.8+c*s.z*.6+h*1.3);}
+vec3 gemE(vec3 d){
+#ifdef USE_ENVMAP
+return getIBLRadiance(d,d,.18);
+#else
+return mix(vec3(.10,.09,.10),vec3(.75,.85,1.),smoothstep(-.3,.7,(vec4(d,0.)*viewMatrix).y));
+#endif
+}`;
 export function cryMat(o = {}) {
-  return std({ roughness: .12, metalness: 0, flatShading: true }, { key: 'cry' + (o.key || ''), uni: { uCr: v(C3(o.c || [.42, .12, .95])), uCg: v(o.glow ?? 1.6), uHit: o.hit || v(new THREE.Vector4()) }, vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;',
-    fPars: `centroid varying vec4 vA;varying vec3 vB;uniform vec3 uCr;uniform float uCg;uniform vec4 uHit;${MICRO}`, fMap: `{float n=n3(vB*9.)*.6+n3(vB*23.)*.4;diffuseColor.rgb=mix(uCr*.10,uCr*.55,n*n);}`,
-    fEnd: `{vec3 V=normalize(vViewPosition);float f=pow(1.-saturate(dot(normal,V)),2.2);float n=n3(vB*7.+uTime*.10)*.65+n3(vB*19.-uTime*.07)*.35;float ps=.8+.2*sin(uTime*1.6+vB.x*2.);gl_FragColor.rgb+=uCr*uCg*ps*(smoothstep(.35,.9,n)*1.1+f*.8+vA.r*.5);gl_FragColor.rgb+=vec3(.9,.8,1.)*f*.12;gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;}` });
+  return std({ roughness: .10, metalness: 0, flatShading: true }, { key: 'cry' + (o.key || ''), uni: { uCr: v(C3(o.c || [.42, .12, .95])), uCg: v(o.glow ?? 1.6), uCs: v(o.s || 6), uHit: o.hit || v(new THREE.Vector4()) }, vPars: 'attribute vec4 aC;centroid varying vec4 vA;varying vec3 vB;', vEnd: 'vA=aC;vB=position;',
+    fPars: `centroid varying vec4 vA;varying vec3 vB;uniform vec3 uCr;uniform float uCg,uCs;uniform vec4 uHit;${MICRO}${GEM}`, fMap: 'diffuseColor.rgb=uCr*.05;', fLit: '',
+    fEnd: `{vec3 V=normalize(vViewPosition),N=normal;if(dot(N,V)<0.)N=-N;vec3 dX=dFdx(vB),dY=dFdy(vB),eX=-dFdx(vViewPosition),eY=-dFdy(vViewPosition),a=normalize(dX),c=normalize(cross(dX,dY)),b=cross(c,a),A=normalize(eX),C=normalize(cross(eX,eY)),B=cross(C,A);
+vec3 R=refract(-V,N,.64),r=a*dot(R,A)+b*dot(R,B)+c*dot(R,C),L=normalize((viewMatrix*vec4(uSunDir,0.)).xyz),t=uCr/max(max(uCr.r,uCr.g),max(uCr.b,.01));t=max(t,vec3(.03));
+float nv=saturate(dot(N,V)),F=.05+.95*pow(1.-nv,5.);vec3 p=vB*uCs,q1=p+r*.30,q2=p*1.7+r*1.5;
+vec3 n1=gemF(q1),n2=gemF(q2);n1=A*dot(n1,a)+B*dot(n1,b)+C*dot(n1,c);n2=A*dot(n2,a)+B*dot(n2,b)+C*dot(n2,c);vec3 D1=reflect(R,n1),D2=reflect(reflect(R,n1),n2);
+float vl=n3(q2*1.3)*.6+n3(q1*4.)*.4,ps=.8+.2*sin(uTime*1.6+dot(vB,vec3(2.,1.3,.7)));
+vec3 E=gemE(D1)*pow(t,vec3(.75))*.42+gemE(D2)*pow(t,vec3(1.7))*.62;
+E+=uSunCol*gSun*(pow(saturate(dot(D1,L)),26.)*pow(t,vec3(.35))*1.5+pow(saturate(dot(D2,L)),14.)*pow(t,vec3(.8))*.9+pow(saturate(dot(-V,L)),4.)*t*.5);
+E=mix(E,(pow(t,vec3(.5))*.5+.12)*(gemE(N)*.6+uSunCol*gSun*.16),smoothstep(.52,.85,vl)*.5);
+gl_FragColor.rgb+=E*(1.-F)*(.35+.65*nv)*(.62+.72*vA.r)+uCr*uCg*ps*(.05+.34*smoothstep(.42,.9,vl)+.16*pow(1.-nv,2.2));
+gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*.3;}` });
 }
 /* 배발 바닥: 넘어졌을 때 보이는 분홍 살. 몸의 아래 테두리를 따라 한 장을 깐다 */
 function soleGeo(g, [z0, z1, yb]) {
