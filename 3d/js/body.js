@@ -1,7 +1,7 @@
 /* 사냥꾼의 몸놀림: 규칙이 정한 상태(act, at)를 보고 이번 순간의 자세를 만든다. 나와 친구가 함께 쓴다 */
 import * as THREE from '../lib/three.module.js';
 import * as A from './anim.js'; import { turn } from './rig.js'; import { mount } from './mount.js'; import { gather, relax } from './gather.js';
-import { G, V, clamp, lerp, ease, angDiff, wrap, smooth, PI, TAU } from './core.js';
+import { G, SND, V, clamp, lerp, ease, angDiff, wrap, smooth, PI, TAU } from './core.js';
 /* 걸음: 길이, 자연스러운 빠르기(m/s), 왼발이 앞에 오는 때 */
 const GAIT = { walk: [1.38, .90, 0], back: [.96, .75, 0], left: [.96, .55, .07], right: [.96, .44, .66], limp: [1.63, .59, 0], jog: [1.17, 4.7, .94], run: [.79, 6.93, .92], hRun: [.79, 3.33, .92], carry: [1.96, .65, 0], crouchW: [2.46, .57, 0] };
 /* 공격마다: 동작 이름, 준비 시작, 때리기 시작, 때리기 끝, 마무리 끝, 이어지는 가라앉는 동작 */
@@ -69,7 +69,7 @@ export function animate(h, dt) {
     case 'lie': { key = 'lie' + h.actN; fade = .05; const up = h.ad - 26; if (at < up) fn = seg('knock', Math.min(.66, .05 + sec * 1.45)); else { key = 'getup' + h.actN; fade = .1; fn = seg('getup', lerp(.08, 1.40, (at - up) / 26)); } o.stick = at < 20 ? 0 : 1; two = 0; FC.pain = 1; FC.open = at < 30 ? .7 : 0; FC.blink = at > 16 && at < up ? 1 : 0; hands = [HANDP[wt][0], HANDP[wt][1]]; break; }
     case 'down': key = 'down'; fade = .1; fn = seg('faint', Math.min(1.95, .1 + sec * 1.25)); two = 0; FC.pain = at < 60 ? 1 : .3; FC.blink = at > 50 ? 1 : 0; break;
     case 'ride': { rm = h.rm || (h !== G.me ? riding(h) : null); const R = mount(h, o, FC, rm); key = R.key; fade = R.fade; fn = R.fn; hands = R.hands; two = R.two; spin = R.spin; if (R.yaw) ry += R.yaw; h.sw = 0; break; }
-    case 'emote': key = 'em' + h.emo; fade = .22; fn = seg(h.emo || 'hi', h.eT0 + sec, 1); two = 0; hands = ['relax', 'relax']; FC.smile = 1; break;
+    case 'emote': { key = 'em' + h.emo; fade = .22; fn = seg(h.emo || 'hi', h.eT0 + sec, 1); two = 0; hands = ['relax', 'relax']; FC.smile = 1; const l = SND.lips(h); if (l > 0) FC.open = .6 * l; break; }
     case 'sit': key = 'sit'; fade = .3; fn = seg('sit', h.life, 1); two = 0; hands = ['relax', 'relax']; if (h.seat) o.dy += .05; FC.smile = .6; tk = .045; break;
     default: {
       /* 때린 뒤 아무것도 안 하면 자세를 천천히 추스른다 */

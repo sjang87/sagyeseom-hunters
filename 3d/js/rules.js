@@ -10,7 +10,7 @@ export const KEY3 = 'sagyeseom-3d-1';
 export const newSave = () => ({
   v: 3, at: 0, name: '사냥꾼', look: { body: 'f', skin: 1, hair: '밤색', style: 0, scarf: '빨강' }, coin: 200, ch: 0, done: {}, inv: { potion: 6, rice: 3, keg: 1 }, gems: {}, weps: ['sword_w1', 'hammer_w1', 'bow_w1'], arms: Object.keys(PART).map(p => 'start_' + p), charms: {},
   equip: { w: 'sword_w1', head: 'start_head', body: 'start_body', arm: 'start_arm', leg: 'start_leg', charm: null }, slots: {}, lv: {}, meal: null, log: {}, told: {}, tut: 0, fresh: {}, seen: {},
-  opt: { bgm: .5, sfx: .8, shake: 1, easy: 0, keys: 1, sens: 1, inv: 0, q: -1, hat: 1, tele: 1, hp: 0 },
+  opt: { bgm: .5, sfx: .8, vox: .8, shake: 1, easy: 0, keys: 1, sens: 1, inv: 0, q: -1, hat: 1, tele: 1, hp: 0 },
 });
 export const have = id => S.v.inv[id] || 0;
 export const gain = (id, n = 1) => { S.v.inv[id] = have(id) + n; if (S.v.inv[id] <= 0) delete S.v.inv[id]; };
@@ -24,6 +24,8 @@ export function calcStat(s = S.v) {
   o.hp = 100 + S0('hp') * 15 + (m.hp || 0); o.sta = 100 + (m.sta || 0); o.el = w.el; o.sharpMax = w.sharp.reduce((a, b) => a + b, 0); return o;
 }
 export const sharpLv = (cur = G.me.sharp, w = G.stat.w) => { if (w.t === 'bow') return 2; let s = 0; for (let i = 0; i < 5; i++) { s += w.sharp[i]; if (cur <= s) return i; } return 4; };
+/* 같은 몸이라도 사람마다 목소리 높이가 조금씩 다르다 */
+export const tone = h => { let k = 7; for (const c of h.name || '') k = (k * 31 + c.charCodeAt(0)) % 997; return .95 + k / 997 * .11; };
 export const cleanName = n => [...String(n || '').replace(/[\u0000-\u001f<>&"'`\\\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim()].slice(0, 8).join('') || '사냥꾼';
 export function fixSave(s) {
   if (!s || typeof s !== 'object') return null; const d = newSave(), o = { ...d, ...s, v: 3, look: { ...d.look, ...s.look }, equip: { ...d.equip, ...s.equip }, opt: { ...d.opt, ...s.opt } }; o.name = cleanName(o.name); const L = o.look; if (!STYLE[L.body]) L.body = 'f'; if (!HAIR[L.hair]) L.hair = '밤색'; if (!SKIN[L.skin]) L.skin = 1; if (!DYE[L.scarf]) L.scarf = '빨강'; L.style = clamp(L.style | 0, 0, STYLE[L.body].length - 1);

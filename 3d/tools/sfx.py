@@ -246,12 +246,8 @@ def pull(): return [mix((bp(P(g(f'rp/creak{k}'), 4), 300, 5000), 0, .6), (hp(g('
 def shoot(): return [mix((dec(P(nt('cbP', 43 + k, .95, .3), 0), .07), 0, .55), (hp(dec(nt('vcP', 55 + 2 * k, .95, .2), .05), 300), 0, .5), (cut(hp(g('og/whip-1'), 1200), .16), .004, .35), (wh(.30, ((0, 3200), (.3, 2200), (1, 700)), ((0, .7), (.12, 1), (1, 0)), 1.8, .3), .02, .55), (cut(g(i3('impactWood_light', k)), .07), 0, .35)) for k in range(3)]
 @snd('fx', .55)
 def whet(): return [mix((wh(.26, ((0, 3000), (.5, a), (1, 7600)), ((0, 0), (.15, 1), (.8, .8), (1, 0)), 3.2, 0.), 0, .5), (cut(hp(P(g(W_ + f'varMetal/Cymbals/susp/susp_FX_scrape_{k}', 0, .8), 5), 1800), .3), 0, .6), (hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 2000), .02, .3)) for k, a in ((1, 5200), (2, 5800), (3, 4700))]
-@snd('fx', .9)
-def mine(): return [mix((hp(g(i3('impactMining', k)), 170), 0, .9), (dec(hp(g(i3('impactMetal_light', k)), 1500), .12), 0, .35), (cut(hp(P(g(f'v/Miscellania Raw/Misc 1/metal_hit{k + 1}'), 2), 900), .2), 0, .2), (P(g(i3('impactGeneric_light', k)), -4), .09, .2), (P(g(i3('impactGeneric_light', k + 1)), -2), .17, .12)) for k in range(5)]
 @snd('fx', .6)
 def rustle(): return [cut(g(f'og/leaves-{k}'), .62, .25) for k in (1, 2, 3, 5)]
-@snd('fx', .7)
-def carve(): return [mix((hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 700), 0, .6), (P(g(f'og/squish-{k}'), -3), .05, .55), (g(f'rp/cloth{k}'), .02, .25)) for k in (1, 2, 3, 4)]
 @snd('fx', .8)
 def land(): return [mix((lp(P(g(i3('impactSoft_heavy', k)), -4), 2200), 0, .8), (g(i3('footstep_grass', k)), .0, .5), (g(f'rp/cloth{k % 4 + 1}'), .02, .3), (sw(.22, 110, 45, 1.2, 4), 0, .5)) for k in range(4)]
 @snd('fx', .7)
@@ -272,6 +268,96 @@ def faint(): return [mix((lp(g(BD[0]), 400), 0, .9), (dec(nt('cb', 'd2', .8, 1.5
 def drink(): return [mix((g('og/pop-2'), 0, .3), (g(f'og/drink-{a}'), .14, .8), (g(f'og/drink-{b}'), .50, .7)) for a, b in ((2, 4), (4, 5), (5, 2))]
 @snd('fx', .75)
 def ride(): return [mix((wh(.42, ((0, 300), (.5, 1400), (1, 400)), ((0, 0), (.45, 1), (1, 0)), 1.2, .8), 0, .6), (g('rp/clothBelt'), .10, .5), (lp(P(g(i3('impactSoft_heavy', 0)), -2), 1500), .36, .8), (g('rp/handleSmallLeather'), .38, .4))]
+
+
+# ── 채집과 올라타기 ── 돌, 흙, 뼈, 풀, 가죽을 손과 연장으로 다루는 소리
+def modal(d, L):
+    """두드리면 저마다 울리다 사그라드는 떨림들. L: (Hz, 크기, 사그라드는 초)"""
+    t = T(d); y = np.zeros(len(t), np.float32)
+    for f, a, q in L: y += (a * np.exp(-t / q) * np.sin(2 * np.pi * f * t + R.uniform(0, 6.28))).astype(np.float32)
+    return fade(y, .0003, .008)
+def glide(d, f0, f1, q): t = T(d); return (np.sin(2 * np.pi * np.cumsum(f0 * (f1 / f0) ** (t / d)) / SR) * np.exp(-t / q)).astype(np.float32)
+def tick(d=.0014, lo=2500, hi=14000): return dec(bp(noi(d * 5 + .003), lo, hi), d)
+def pebble(f):
+    """돌멩이 하나가 부딪는 소리. 클수록 낮고 길다"""
+    q = .009 * (1500 / f) ** .5; return mix((modal(.045, [(f, 1., q), (f * 1.63, .6, q * .7), (f * 2.41, .35, q * .5), (f * 3.3, .2, q * .35)]), 0, 1.), (tick(.0009), 0, .5))
+def rubble(d, n, lo=1300, hi=6000, p=1.5):
+    """떨어진 돌멩이가 저마다 몇 번씩 튀며 구른다"""
+    L = []
+    for _ in range(n):
+        t = d * .62 * R.random() ** p; f = np.exp(R.uniform(np.log(lo), np.log(hi))); a = min(1., R.pareto(2.) * .32 + .14) * (lo / f) ** .3; e = R.uniform(.05, .13)
+        for _ in range(R.integers(1, 5)):
+            if t > d: break
+            L.append((pebble(f * R.uniform(.93, 1.07)), t, a)); t += e; e *= R.uniform(.55, .8); a *= R.uniform(.4, .72)
+    return mix(*L)
+def soil(d, env, n=150, lo=450, hi=5600, bed=.5):
+    """흙: 크고 작은 알갱이가 무수히 부딪는다. env: 시간(0~1)에 따른 세기"""
+    y = np.zeros(int((d + .03) * SR), np.float32); u = np.linspace(0, 1, 400); e = crv(u, *env); c = np.cumsum(e); c /= c[-1]
+    for _ in range(n):
+        f = np.exp(R.uniform(np.log(lo), np.log(hi))); q = R.uniform(.0012, .006) * (1200 / f) ** .3; m = int(q * 5 * SR); t = np.arange(m) / SR; i = int(np.interp(R.random(), c, u) * d * SR); m = min(m, len(y) - i); y[i:i + m] += ((np.sin(2 * np.pi * f * t + R.uniform(0, 6)) + .8 * R.standard_normal(len(t))) * np.exp(-t / q) * min(1.6, R.pareto(1.9) * .34 + .07) * (900 / f) ** .28)[:m]
+    y = unit(lp(y, hi * 1.5)); b = unit(bp(noi(d, .7), 220, 2600) * crv(T(d) / d, *env)); return mix((y, 0, 1.), (b, 0, bed))
+def fiber(d, n, env=((0, .3), (.8, 1), (1, .2)), lo=1500, hi=7000):
+    """질긴 섬유가 한 올씩 끊어지는 소리"""
+    y = np.zeros(int((d + .02) * SR), np.float32); u = np.linspace(0, 1, 400); c = np.cumsum(crv(u, *env)); c /= c[-1]
+    for _ in range(n): x = modal(.02, [(np.exp(R.uniform(np.log(lo), np.log(hi))), 1., R.uniform(.0008, .0035)) for _ in range(2)]); i = int(np.interp(R.random(), c, u) * d * SR); m = min(len(x), len(y) - i); y[i:i + m] += x[:m] * min(1.5, R.pareto(2.) * .4 + .1)
+    return unit(y)
+def bone(f):
+    """속이 빈 뼈가 부딪는 소리"""
+    return mix((modal(.16, [(f, 1., .026), (f * 1.72, .75, .018), (f * 2.77, .45, .011), (f * 4.1, .25, .007)]), 0, 1.), (tick(.001, 1800, 9000), 0, .4))
+def steel(f, k=1.):
+    """나무 자루에 박힌 곡괭이 날: 맑게 울리지만 손에 막혀 금세 잦아든다"""
+    return modal(.5, [(f * .52, .30, .05 * k), (f, .85, .095 * k), (f * 1.483, 1., .072 * k), (f * 2.07, .72, .052 * k), (f * 2.71, .55, .038 * k), (f * 3.48, .35, .026 * k), (f * 4.4, .2, .018 * k)])
+ANV = 'v/Percussion/Anvil_Hit1_v1_Sum'
+@snd('dig', 1.05)
+def hew(): return [rev(mix((tick(.0016, 2200, 15000), 0, .8), (steel(f), 0, .42), (hp(cut(g(f'og/hammer-{3 + k % 3}'), .14), 1100), 0, .50), (hp(dec(g(ANV), .06), 2200), 0, .20), (modal(.12, [(285 + 22 * k, 1., .022), (530 + 30 * k, .8, .017), (940, .6, .012), (1520, .4, .008)]), 0, .70), (dec(bp(noi(.12, .5), 350, 4200), .020), 0, .60), (sw(.11, 175, 64, 1.5, 5), 0, .55), (rubble(.55, 8 + k % 3 * 2), .035, .34), (soil(.35, ((0, 1), (.4, .4), (1, 0)), 40, 900, 6000, .2), .05, .10)), .10, 'open', .25) for k, f in enumerate((2480, 2640, 2360, 2790, 2550))]
+@snd('dig', 1.3)
+def hew2(): return [rev(mix((tick(.002, 1800, 15000), 0, .8), (steel(f, 1.15), 0, .40), (hp(cut(g(f'og/hammer-{5 - k}'), .16), 900), 0, .45), (modal(.16, [(205 + 18 * k, 1., .032), (390, .85, .024), (720, .6, .017), (1240, .4, .011)]), 0, .80), (dec(bp(noi(.2, .6), 260, 4000), .036), 0, .70), (sw(.20, 150, 46, 1.3, 4.5), 0, .80), (cut(hp(g('og/ice-2', .42 + .06 * k, 1.1), 500), .42, .3), .004, .50), (hp(g(i3('impactGlass_light', k)), 900), .012, .42), (hp(P(g(i3('impactGlass_medium', k + 1)), 5), 1400), .05, .30), *[(modal(.5, [(fq, 1., .10), (fq * 1.51, .5, .06), (fq * 2.3, .3, .04)]), .06 + .07 * j + .02 * R.random(), .10 / (1 + .3 * j)) for j, fq in enumerate((3950 + 210 * k, 5230, 4480 - 120 * k, 6140))], (rubble(.95, 20, 1000, 5200, 1.3), .05, .42), (soil(.6, ((0, 1), (.3, .5), (1, 0)), 90, 700, 5200, .3), .04, .16)), .14, 'open', .4) for k, f in enumerate((2290, 2440, 2160))]
+@snd('dig', .75)
+def snatch(): return [mix((cut(bp(g('og/clap-3'), 210, 5200), .10), 0, .8), (dec(bp(noi(.07, .3), 700, 4200), .010), 0, .45), (cut(hp(P(g(i3('impactPunch_medium', k)), 5), 160), .07), 0, .45), (hp(g(i3('impactGlass_light', k + 1)), 1800), .004, .28), (cut(g(f'rp/cloth{k + 1}'), .22), .03, .22)) for k in range(3)]
+@snd('dig', .85)
+def dig(): return [mix((soil(.25, ((0, .25), (.16, 1), (.5, .7), (1, 0)), 170), 0, .75), (lp(cut(P(g('og/dig-1', 0, .17), -4 - k % 3), .3), 6500), 0, .38), (lp(P(g(f'rp/footstep0{k}'), -3), 2400), .01, .42), (soil(.38, ((0, 1), (.3, .6), (1, 0)), 46, 900, 6500, 0.), .19, .30), (rubble(.42, 2, 1500, 4200), .15, .12)) for k in range(5)]
+@snd('dig', .9)
+def bones(): return [mix(*[(bone(f * R.uniform(.92, 1.1)), t + .012 * k * R.random(), a) for f, t, a in ((760 + 60 * k, 0, .8), (1040, .062, .5), (890, .118, .62), (1290, .19, .3))], (soil(.3, ((0, .6), (.3, 1), (1, 0)), 90), 0, .34), (cut(g(i3('impactWood_light', k)), .08), 0, .22)) for k in range(4)]
+@snd('dig', 1.05)
+def unearth(): return [mix((soil(.42, ((0, .1), (.22, 1), (.5, .55), (1, 0)), 320, 320, 5200), 0, .85), (lp(P(g(f'rp/footstep0{k + 3}'), -6), 1800), .05, .55), (sw(.2, 74, 150, .6, 3.), .04, .42), (bone(640 + 50 * k), .13, .55), (bone(980 - 40 * k), .20, .32), (g(f'rp/cloth{k + 2}'), .06, .3), (soil(.55, ((0, 1), (.3, .55), (1, 0)), 80, 800, 6000, 0.), .28, .30), (rubble(.6, 4, 1200, 3800), .24, .14)) for k in range(3)]
+@snd('dig', .5)
+def puff(): return [mix((lp(P(g('og/breath-2'), -5 - k), 3800), 0, .7), (wh(.36, ((0, 900), (.3, 1700 + 200 * k), (1, 700)), ((0, 0), (.18, 1), (.6, .55), (1, 0)), 1.1, .7), 0, .45), (soil(.26, ((0, .3), (.4, 1), (1, 0)), 26, 1500, 8000, 0.), .08, .12)) for k in range(3)]
+@snd('dig', .75)
+def reap(): return [mix((hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 1800), 0, .30), (hp(cut(g(f'fs/chop_food-{4 + k % 3}'), .26, .12), 350), .01, .62), (fiber(.12, 16 + 3 * k), .02, .32), (cut(hp(g(f'og/leaves-{k + 1}', .1, .5), 900), .28, .14), .02, .25)) for k in range(4)]
+@snd('dig', .95)
+def reap2(): return [mix((hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 1200), 0, .45), (hp(cut(g(f'fs/chop_food-{4 + k}'), .34, .14), 260), .01, .62), (fiber(.20, 40), .01, .42), (cut(hp(g(f'og/leaves-{(1, 3, 5)[k]}', .1, .8), 500), .62, .3), .05, .42), (cut(P(g('og/twig_snap-1', .13 + .06 * k, .3), -3), .12), .02, .30)) for k in range(3)]
+@snd('dig', .75)
+def pluck(): return [mix((modal(.05, [(980 + 90 * k, 1., .009), (1720, .6, .006), (2900, .4, .004)]), 0, .7), (tick(.0012, 1500, 9000), 0, .5), (fiber(.05, 7), 0, .3), (cut(hp(g(f'og/leaves-{k % 5 + 1}', .2, .5), 1100), .22, .14), .004, .30), (soil(.10, ((0, 1), (1, 0)), 14, 700, 5000, 0.), .01, .14)) for k in range(5)]
+@snd('dig', .95)
+def popout(): return [mix((fade(glide(.075, 230 + 20 * k, 760 + 60 * k, .06), .004, .010), .012, .80), (glide(.06, 760 + 60 * k, 340, .018), .087, .35), (cut(P(g(f'og/pop-{(1, 3, 5)[k]}'), -5), .14), .06, .42), (fiber(.09, 18), 0, .34), (soil(.30, ((0, .4), (.2, 1), (1, 0)), 80, 500, 5200, .3), .03, .36), (cut(hp(g(f'og/leaves-{k + 2}', .1, .5), 900), .26, .16), .06, .2)) for k in range(3)]
+@snd('dig', .8)
+def strain(): return [mix((bp(P(g(f'rp/creak{k + 1}'), -5 - k), 150, 4200), 0, .62), (fiber(.42, 26, ((0, .1), (1, 1))), .02, .32), (cut(hp(g(f'og/leaves-{k + 1}'), 700), .5, .25), 0, .32), (cut(g('rp/handleSmallLeather'), .2), .0, .3)) for k in range(3)]
+@snd('dig', 1.05)
+def rip(): return [mix((fiber(.17, 90, ((0, .4), (.7, 1), (1, .6))), 0, .60), (cut(P(g(f'og/twig_snap-2', .38 + .02 * k, .54), -5), .14), .10, .55), (cut(P(g(f'og/paper-{(1, 2, 1)[k]}', .14, .47), -5), .30, .12), 0, .42), (cut(hp(g(f'og/leaves-{(3, 1, 5)[k]}'), 450), .75, .4), .06, .52), (cut(lp(g(i3('impactPunch_medium', k)), 1500), .14), .13, .42), (soil(.4, ((0, 1), (.4, .5), (1, 0)), 50, 700, 5200, .1), .18, .18)) for k in range(3)]
+@snd('dig', .7)
+def squish(): return [mix((lp(P(g(f'og/squish-{(1, 3, 4)[k]}'), -3), 5200), 0, .7), (cut(lp(g(i3('impactSoft_medium', k)), 1200), .1), 0, .35), (fiber(.10, 9, lo=900, hi=3500), .02, .2)) for k in range(3)]
+@snd('dig', .95)
+def squish2(): return [mix((P(g(f'og/squish-{(2, 5, 3)[k]}'), -5), .02, .62), (cut(P(g(f'og/eat-{(1, 3, 2)[k]}', .22, .55), -4), .28, .1), 0, .52), (cut(lp(P(g(f'og/bubbles-{k + 1}', .1, .6), -4), 2600), .35, .2), .10, .30), (cut(lp(g(i3('impactPunch_medium', k)), 1300), .12), .0, .38)) for k in range(3)]
+@snd('dig', .9)
+def clasp(): return [mix((cut(bp(P(g('og/clap-3'), -2 + k), 190, 4200), .13), 0, .85), (dec(bp(noi(.08, .3), 500, 3200), .012), 0, .55), (cut(hp(P(g(i3('impactPunch_medium', k)), 3), 140), .08), 0, .4), (cut(g(f'rp/cloth{k + 1}'), .25), .02, .25)) for k in range(3)]
+@snd('dig', .45)
+def chirp(): return [mix(*[(fade(np.sin(2 * np.pi * (4150 + 160 * k) * T(.075)).astype(np.float32) * (np.abs(np.sin(np.pi * T(.075) * (52 + 6 * k))) ** 1.5), .01, .02), t, a) for t, a in ((0, .5), (.11, .7), (.22, .6), (.42, .35), (.53, .45))], (fiber(.6, 22, ((0, 1), (1, .3)), 2500, 8000), 0, .16)) for k in range(3)]
+@snd('dig', .5)
+def rub(): return [mix((soil(.20, ((0, .1), (.35, 1), (.7, .6), (1, 0)), 90, 900, 7000, .35), 0, .8), (cut(hp(g(i3('footstep_carpet', k)), 500), .16), 0, .25)) for k in range(4)]
+@snd('dig', .8)
+def tap(): return [mix((cut(lp(P(g(i3('impactSoft_medium', k)), -2), 1800), .16), 0, .7), (cut(g(i3('impactWood_light', k)), .09), .01, .40), (soil(.18, ((0, 1), (.4, .5), (1, 0)), 60), .01, .36), (cut(bp(P(g('rp/creak3'), -6), 200, 3500), .16), .03, .09)) for k in range(3)]
+@snd('dig', .95)
+def gash(): return [mix((hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 1500), 0, .50), (cut(P(g(i3('impactPunch_medium', k)), -2), .14), .01, .62), (cut(lp(P(g(f'og/squish-{k + 3}'), -6), 2600), .22, .1), .02, .55), (cut(P(g('rp/dropLeather'), -2 + k), .2), .02, .40), (sw(.14, 190, 70, 1.5, 4.5), .005, .45)) for k in range(3)]
+@snd('dig', .8)
+def flay(): return [mix((bp(noi(.26, .3), 700, 5200) * crv(T(.26) / .26, (0, 0), (.2, 1), (.75, .7), (1, 0)).astype(np.float32) * (.35 + .65 * np.abs(np.sin(np.pi * (34 + 4 * k) * T(.26)))).astype(np.float32), 0, .30), (cut(P(g('rp/handleSmallLeather' + ('2' if k % 2 else '')), -3), .3), 0, .55), (fiber(.22, 34, lo=1100, hi=5200), .02, .34), (cut(lp(P(g(f'og/squish-{k + 1}'), -4), 2400), .24, .1), .03, .40), (hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 2500), .0, .18)) for k in range(4)]
+@snd('dig', 1.1)
+def tear(): return [mix((fiber(.30, 130, ((0, .25), (.75, 1), (1, .3)), 900, 5200), 0, .52), (cut(P(g(f'og/paper-{(2, 1, 2)[k]}', .16, .48), -8), .42, .12), 0, .50), (cut(P(g('rp/dropLeather'), -4 + k), .32), .10, .50), (cut(lp(P(g(f'og/squish-{(5, 2, 4)[k]}'), -8), 2400), .36, .15), .12, .52), (cut(P(g(i3('impactPunch_heavy', k)), -4), .2), .25, .52), (sw(.2, 140, 48, 1.3, 4.5), .25, .55), (g(f'rp/cloth{k + 1}'), .22, .3)) for k in range(3)]
+@snd('dig', 1.05)
+def stab(): return [mix((cut(P(g(i3('impactPunch_medium', k)), -3 + k % 2), .15), 0, .80), (cut(lp(P(g(f'og/squish-{k % 5 + 1}'), -5 + k % 3), 3000), .20, .1), .008, .62), (hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 2600), 0, .26), (fiber(.05, 12, ((0, 1), (1, .1)), 1100, 4200), 0, .30), (sw(.13, 210, 62, 1.6, 4.5), 0, .60), (dec(modal(.12, [(3300 + 170 * k, 1., .03), (5100, .6, .02)]), .05), 0, .07)) for k in range(5)]
+@snd('dig', 1.2)
+def stab2(): return [mix((cut(P(g(i3('impactPunch_heavy', k)), -3), .24), 0, .85), (cut(lp(P(g(f'og/squish-{(2, 5, 3)[k]}'), -7), 2800), .30, .14), .01, .65), (hp(g(f'rp/knifeSlice{"" if k % 2 else "2"}'), 1800), 0, .40), (cut(P(g(f'fs/chop_food-{5 + k % 2}'), -7), .24, .1), 0, .50), (sw(.24, 175, 46, 1.4, 4.2), 0, .80), (lp(g(BM[k % 4]), 800), 0, .45), (dec(modal(.3, [(2700 + 160 * k, 1., .06), (4200, .6, .04), (6100, .3, .02)]), .12), .0, .09)) for k in range(3)]
+@snd('dig', 1.45)
+def impale(): return [rev(mix((wh(.20, ((0, 500), (.7, 2600), (1, 900)), ((0, 0), (.75, 1), (1, .1)), 1.4, .6), 0, .30), (cut(P(g(i3('impactPunch_heavy', k)), -6), .4), .16, .90), (cut(P(g(f'og/squish-{2 + k}'), -9), .55, .2), .17, .75), (cut(P(g(f'fs/chop_food-{4 + k}'), -9), .4, .15), .16, .55), (hp(g('rp/drawKnife2'), 1500), .10, .32), (lp(g(BD[k]), 520), .16, .85), (sw(.5, 150, 34, 1.2, 4), .16, .95), (fiber(.26, 60, ((0, 1), (1, .1)), 700, 3800), .17, .34), (cut(P(g(f'og/ice-{k + 1}', .4, .9), -7), .4, .25), .18, .28)), .16, 'open', .5) for k in range(2)]
 
 
 # 맞히는 소리

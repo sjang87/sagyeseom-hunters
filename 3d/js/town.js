@@ -1,7 +1,7 @@
 /* 마을: 사람들이 하는 일, 대화할 때의 카메라, 불과 연기, 드나들기 */
 import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, PI, TAU, clamp, lerp, rnd, pick, angDiff, dirTo, gdist, ease, smooth, calmMotion } from './core.js';
-import { EMOTE, TOWN } from './data.js'; import { W, enter, place, dressMe, fit, ready, render, step } from './game.js'; import { Folk } from './folk.js'; import { dress } from './wear.js'; import { sample, copy, mix, pose } from './anim.js';
+import { EMOTE, TOWN } from './data.js'; import { tone } from './rules.js'; import { W, enter, place, dressMe, fit, ready, render, step } from './game.js'; import { Folk } from './folk.js'; import { dress } from './wear.js'; import { sample, copy, mix, pose } from './anim.js';
 import { rod, split } from './body.js'; import { loadProps, prop } from './props.js'; import { put, fire } from './fx.js'; import { cryMat } from './beast.js'; import { std } from './mat.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { save, newSave, loadLocal, cleanName } from './rules.js'; import { In } from './input.js'; import { X, toast, oneTip, story } from './ui.js';
 const Q = () => new THREE.Quaternion(), va = V(), vb = V(), vc = V(), qa = Q(), up = V(0, 1, 0);
 /* at: [기준이 되는 건물, 옆, 앞, 도는 각, 바닥 높이]. 건물이 없으면 마을 좌표 그대로 */
@@ -69,11 +69,14 @@ UI.town = dt => {
   if (G.mode !== 'village' || !who.length) return; const h = G.me, c = W.g.cam, dt0 = dt; for (const n of who) {
     n.acc += dt; const d = n.near = gdist(n, h), cd = gdist(n, c.position), f = n.f, on = cd < 62 && inView(n, c); f.root.visible = on; if (!on) { n.t += n.acc; n.jt += n.acc; n.acc = 0; continue; } if (cd > 26 && n.acc < .03) continue; dt = n.dt = Math.min(.05, n.acc); n.acc = 0; n.t += dt; const mine = talk?.n === n; n.w += ((mine ? 0 : 1) - n.w) * ease(mine ? 6 : 3.5, dt); if (n.w > .5) n.jt += dt;
     const o = { gy: (x, z) => G.land.h(x, z), stick: 0, look: null }; if (n.id !== 'elder') o.gy = null; if (d < 7 && Math.abs(angDiff(n.ry0, dirTo(n, h))) < 1.9 || mine) o.look = n.lk.lerp(vb.set(h.x, h.y + 1.52, h.z), ease(5, dt)); else n.lk.set(h.x, h.y + 1.5, h.z); if (mine) o.look = n.lk.lerp(c.position, ease(6, dt));
-    if (n.id === 'shop' && d < 9 && !n.saw && !mine) { n.saw = 1; n.hi = 2.6; } else if (d > 20) n.saw = 0; let [key, fn] = JOB[n.id](n, o); const F = f.face; F.smile = mine ? .8 : d < 7 ? .6 : .35; F.open = 0; F.fierce = CAST[n.id].brow ?? -.25;
-    if (mine) { if (X.talk && X.talk.c < X.talk.lines[X.talk.i].length) F.open = .12 + .38 * Math.abs(Math.sin(n.t * 11) * Math.sin(n.t * 6.3 + 1)); if (talk.g && n.id !== 'gem') { talk.gt += dt; key = 'g' + talk.k; const k = talk.g, t = talk.gt; fn = p => { sample(k, t, 1, p); }; if (n.id === 'elder' || n.id === 'cook') { /* 한 손은 지팡이나 국자를 쥐고 있다 */ } } n.tt = angDiff(n.ry0, dirTo(n, h)); }
+    if (n.id === 'shop' && d < 9 && !n.saw && !mine) { n.saw = 1; n.hi = 2.6; n.ch = .35; } else if (d > 20) n.saw = n.met = 0; let [key, fn] = JOB[n.id](n, o); const F = f.face; F.smile = mine ? .8 : d < 7 ? .6 : .35; F.open = 0; F.fierce = CAST[n.id].brow ?? -.25;
+    const lip = SND.lips(n.id); if (lip >= 0 && lip !== null) F.open = .04 + .62 * lip; else if (mine && X.talk && X.talk.c < X.talk.lines[X.talk.i].length) F.open = .12 + .38 * Math.abs(Math.sin(n.t * 11) * Math.sin(n.t * 6.3 + 1)); call(n, d, mine, dt);
+    if (mine) { if (talk.g && n.id !== 'gem') { talk.gt += dt; key = 'g' + talk.k; const k = talk.g, t = talk.gt; fn = p => { sample(k, t, 1, p); }; if (n.id === 'elder' || n.id === 'cook') { /* 한 손은 지팡이나 국자를 쥐고 있다 */ } } n.tt = angDiff(n.ry0, dirTo(n, h)); }
     const want = mine && n.id === 'elder' ? clamp(n.tt || 0, -.9, .9) : 0; n.tr = (n.tr || 0) + (want - (n.tr || 0)) * ease(4, dt); if (n.id !== 'elder') f.root.rotation.y = n.ry0 + n.tr; f.play(key, .35, fn); if (n.tr && n.id === 'elder') o.aim = [0, n.tr * .6]; f.step(dt, o);
   } dt = dt0; if (G.t < lastT) lastT = G.t - 1; for (let t = Math.max(lastT + 1, G.t - 6); t <= G.t; t++) burn(t); lastT = G.t; straw(dt); fill(dt);
 };
+/* 지나가는 사냥꾼에게 건네는 말. 한 번에 한 사람만, 가끔 */
+let callT = 0; function call(n, d, mine, dt) { callT -= dt; if (mine || G.menu || G.talk) { n.ch = Math.max(n.ch ?? 0, 6); return; } n.ch = (n.ch ?? rnd(.4, 1.5)) - dt; if (d > (n.id === 'shop' ? 9.5 : 5.5) || n.ch > 0 || callT > 0) return; if (SND.say(n.id, '', { at: n, R: 5, vol: .85, k: n.met ? pick(['sts', 'exs', 'stm', 'ask']) : 'hi' })) { n.met = 1; callT = 5; n.ch = rnd(13, 28); } else n.ch = 1; }
 /* 이야기하는 동안의 손짓 */
 const GEST = { hi: ['hi', 'talk'], yes: ['yes', 'nod', 'talk'], talk: ['talk', 'talk', 'fold'] };
 UI.gesture = (id, t) => { if (!talk || talk.n.id !== id) return; const k = /안녕|어서 와|반가/.test(t) ? 'hi' : /고마|좋|해냈|잡았/.test(t) ? 'yes' : 'talk'; talk.g = pick(GEST[k]); talk.k = talk.n.id + (talk.gn = (talk.gn || 0) + 1); talk.gt = rnd(.4); };
@@ -136,7 +139,7 @@ UI.begin = nm => { const v = S.v; v.name = cleanName(nm || ''); UI.close(); G.me
 function dropMe() { const h = G.me; if (h) { h.shown?.root.removeFromParent(); h.body?.root.removeFromParent(); } return null; }
 /* 인사 */
 const EMO = { heart: ['cheer1', 2.0, '#ff9fc2'], hi: ['hi', 2.5, '#ffffff'], help: ['help', 2.6, '#ffb27a'], nice: ['clap', 2.4, '#ffe45e'], sorry: ['sorry', 3.0, '#cfe0ff'], go: ['fist', 2.2, '#a9f0b0'] };
-export function doEmote(h, i) { const e = EMOTE[i], c = e && EMO[e[0]]; if (!c) return; h.say = { t: 170, n: e[1], k: e[0], c: c[2] }; if (h === G.me) { if (h.act && h.act !== 'emote' && h.act !== 'sit') return; h.start('emote', c[1] * 60, { emo: c[0], eT0: 0 }); } FX.shine(h, c[2]); SND.play('hi', h); }
+export function doEmote(h, i) { const e = EMOTE[i], c = e && EMO[e[0]]; if (!c) return; h.say = { t: 170, n: e[1], k: e[0], c: c[2] }; if (h === G.me) { if (h.act && h.act !== 'emote' && h.act !== 'sit') return; h.start('emote', c[1] * 60, { emo: c[0], eT0: 0 }); } FX.shine(h, c[2]); SND.play('hi', { x: h.x, y: h.y, z: h.z, vol: SND.say(h.body?.id, '', { id: h, at: h, R: 9, k: e[0], rate: tone(h) }) ? .4 : 1 }); }
 UI.emote = i => { const h = G.me; if (!h || G.menu || G.talk || G.mode !== 'field' && G.mode !== 'village' || !EMOTE[i]) return; if ((h.emT || 0) > G.t) return; h.emT = G.t + 40; doEmote(h, i); NET.ev?.(['em', i]); };
 /* 모닥불 쬐기: 가장 가까운 통나무에 앉는다 */
 UI.rest = () => { const h = G.me, f = G.spots.find(s => s.id === 'fire'); let b = null, bd = 9; for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4, x = f.x + Math.cos(a) * 2.75, z = f.z + Math.sin(a) * 2.75, d = Math.hypot(x - h.x, z - h.z); if (d < bd) { bd = d; b = { x, z }; } } if (!b) return; h.end(); h.drawn = false; const ry = dirTo(b, f); h.start('sit', 0, { ry, seat: { x: b.x + Math.sin(ry) * .25, z: b.z + Math.cos(ry) * .25, out: { x: b.x + Math.sin(ry) * .85, z: b.z + Math.cos(ry) * .85 } } }); SND.play('bell'); toast('모닥불이 따뜻해요. ' + oneTip()); };
