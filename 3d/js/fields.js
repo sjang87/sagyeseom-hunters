@@ -1,7 +1,7 @@
 /* 사냥터마다 다른 모습 */
-const GREEN = { lt: 'cherryleaf', leaf: { tint: [1.05, 1.08, .92], inner: [.62, .70, .42], trans: [.75, 1.05, .30, 3] } };
-const BUSH = { bush: { ...GREEN, near: .8, cap: 150 }, fern: { lt: 'palm', near: .8, cap: 130, leaf: { tint: [.92, 1.02, .80], inner: [.45, .55, .30], trans: [.8, 1.1, .3, 3] } }, azalea: { geo: 'bush2', lt: 'cherry', near: .8, cap: 130, leaf: { tint: [1.18, .50, .82], inner: [.70, .34, .52], trans: [1.2, .45, .75, 3] } } };
-const MAPLE = (t, i, g) => ({ geo: g, lt: 'maple', leaf: { tint: t, inner: i, trans: [1.25, .62, .22, 3] }, moss: [.10, .085, .030], mossK: .5 });
+const GREEN = { lt: 'cherryleaf', leaf: { tint: [1.05, 1.08, .92], inner: [.62, .70, .42], trans: [.75, 1.05, .30, 3], sc: .6 } };
+const BUSH = { bush: { ...GREEN, near: .8, cap: 150 }, fern: { lt: 'palm', near: .8, cap: 130, leaf: { tint: [.92, 1.02, .80], inner: [.45, .55, .30], trans: [.8, 1.1, .3, 3], sc: .6 } }, azalea: { geo: 'bush2', lt: 'cherry', near: .8, cap: 130, leaf: { tint: [1.18, .50, .82], inner: [.70, .34, .52], trans: [1.2, .45, .75, 3], sc: .5 } } };
+const MAPLE = (t, i, g) => ({ geo: g, lt: 'maple', leaf: { tint: t, inner: i, trans: [1.25, .62, .22, 3], sc: .4 }, moss: [.10, .085, .030], mossK: .5 });
 const SNOWB = { moss: [.80, .85, .92], mossK: 1.25, bark: [.42, .39, .38] };
 export const LOOK = {
   spring: {
@@ -16,7 +16,7 @@ export const LOOK = {
   summer: {
     sky: { sun: 6.8, sunTint: [1, .95, .84], gain: 1.0, fog: [.50, .72, .92], fogSun: [1.05, 1.02, .95], fogP: [.0010, .050, 0, 34], cloud: .16, env: .74, gnd: [.36, .31, .22] },
     land: { tex: ['sand', 'sand', 'sandst', 'grassy'], petal: [1, .92, .85, 0], tint: [[1.42, 1.38, 1.30], [1.20, 1.15, 1.06], [1.10, 1.02, .92], [1, 1.04, .82]], scale: [.30, .52, .15, .3], rough: [.94, .92, .85, .95], deep: [.46, .66, .64], grass: { h: .46, hv: .7, w: .0062, clump: 1, a: [.075, .085, .030], b: [.21, .265, .070], c: [.42, .38, .16] } },
-    trees: { ...BUSH, palm: { lt: 'palm', near: 1.5, leaf: { tint: [1.06, 1.10, .86], inner: [.50, .56, .32], trans: [.85, 1.15, .32, 3] }, bark: [1.7, 1.45, 1.18], mossK: 0 }, palm2: { lt: 'palm', near: 1.5, leaf: { tint: [1.12, 1.10, .80], inner: [.50, .54, .30], trans: [.85, 1.15, .32, 3] }, bark: [1.7, 1.45, 1.18], mossK: 0 } },
+    trees: { ...BUSH, palm: { lt: 'palm', near: 1.5, leaf: { tint: [1.06, 1.10, .86], inner: [.50, .56, .32], trans: [.85, 1.15, .32, 3], sc: .6 }, bark: [1.7, 1.45, 1.18], mossK: 0 }, palm2: { lt: 'palm', near: 1.5, leaf: { tint: [1.12, 1.10, .80], inner: [.50, .54, .30], trans: [.85, 1.15, .32, 3], sc: .6 }, bark: [1.7, 1.45, 1.18], mossK: 0 } },
     rocks: { tex: ['rock', 'sand'], top: [.62, 1, 1, 1] },
     flowers: [{ petals: 5, a: [.90, .20, .22], b: [.98, .42, .30], h: .34, r: .045, n: 300, c: [.95, .70, .10] }, { petals: 8, a: [.92, .90, .86], b: [1, .98, .94], h: .28, r: .034, n: 380 }],
     water: { abs: [.36, .072, .050], sca: [.006, .070, .085], wave: .16, scale: .13, speed: .030, swell: .05, foam: 1, size: 3200 },
@@ -35,7 +35,7 @@ export const LOOK = {
     lake: 2,
     sky: { el: 24, sun: 5.6, sunTint: [1, 1.18, 1.55], gain: 1.05, fog: [.66, .78, .94], fogSun: [1.15, 1.0, .88], fogP: [.0030, .040, 0, 16], cloud: .22, env: .86, gnd: [.56, .62, .74] },
     land: { tex: ['snow', 'snow', 'rock', 'snow'], petal: [1, 1, 1, 0], ice: 1, spark: 1, tint: [[.93, .96, 1], [.78, .82, .90], [.80, .84, .92], [.95, .97, 1]], scale: [.22, .62, .15, .11], rough: [.62, .68, .86, .60], under: 1, grass: { h: .30, hv: .7, n: 3600, clump: 1, a: [.10, .09, .06], b: [.40, .34, .22], c: [.52, .46, .34], snow: 1 } },
-    trees: { pine: { lt: 'pinesnow', near: 1.1, leaf: { tint: [1.45, 1.45, 1.48], inner: [.50, .56, .62], trans: [.55, .70, .80, 3] }, ...SNOWB }, pine2: { lt: 'pinesnow', near: 1.1, leaf: { tint: [1.5, 1.5, 1.54], inner: [.50, .56, .62], trans: [.55, .70, .80, 3] }, ...SNOWB }, frost: { geo: 'cherry', lt: 'cherry', leaf: { tint: [1.08, 1.34, 1.46], inner: [.60, .74, .88], trans: [.80, .92, 1.1, 3] }, ...SNOWB }, bushw: { geo: 'bush', lt: 'cherry', near: .8, cap: 130, leaf: { tint: [1.08, 1.32, 1.42], inner: [.58, .72, .86], trans: [.80, .92, 1.1, 3] }, ...SNOWB } },
+    trees: { pine: { lt: 'pinesnow', near: 1.1, leaf: { tint: [1.45, 1.45, 1.48], inner: [.50, .56, .62], trans: [.55, .70, .80, 3], sc: .6 }, ...SNOWB }, pine2: { lt: 'pinesnow', near: 1.1, leaf: { tint: [1.5, 1.5, 1.54], inner: [.50, .56, .62], trans: [.55, .70, .80, 3], sc: .6 }, ...SNOWB }, frost: { geo: 'cherry', lt: 'cherry', leaf: { tint: [1.08, 1.34, 1.46], inner: [.60, .74, .88], trans: [.80, .92, 1.1, 3] }, ...SNOWB }, bushw: { geo: 'bush', lt: 'cherry', near: .8, cap: 130, leaf: { tint: [1.08, 1.32, 1.42], inner: [.58, .72, .86], trans: [.80, .92, 1.1, 3] }, ...SNOWB } },
     rocks: { tex: ['rock', 'snow'], top: [.22, 1, 1, 1] },
     drift: { snow: 1, n: 1700, a: [.90, .94, 1], b: [1, 1, 1], box: 30, top: 15, size: .013, fall: .85, env: [.62, .70, .82] },
     grade: { exp: 2.0, sat: 1.06, con: 1.24, bloom: .05, rays: .40, key: .2, adapt: .25, adMax: 1.35, tint: [1.0, 1, 1.01], shadow: [.0002, .0006, .0020] },

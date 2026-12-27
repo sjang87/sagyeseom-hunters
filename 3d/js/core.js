@@ -17,6 +17,8 @@ export class Spr {
   set(x) { this.x = this.g = x; this.v = 0; }
 }
 /* 게임 상태. 1초에 60번 step 이 고친다. 길이는 미터, 시간은 1/60초 */
+/* 그리는 횟수와 상관없이 박자 n 번에 한 번만 참 (화면이 빠르거나 느려도 불티와 연기 양이 같다) */
+export const beat = (n, o = 0) => Math.floor((G.t - o) / n) > Math.floor(((G.pt ?? 0) - o) / n);
 export const G = {
   mode: 'boot', t: 0, area: null, land: null, me: null, stat: null, pals: new Map(), bean: null, mons: [], small: [], shots: [], lobs: [], areas: [], waves: [], tele: [], emits: [], tides: [], objs: [], shines: [], tails: [],
   cam: null, stop: 0, slow: 0, over: 0, win: 0, fin: 0, q: null, carry: {}, selId: '', turned: 0, menu: false, talk: false, combo: 0, comboT: 0, loot: {}, breaks: [], calmed: [], fightT: 0, hush: 0, dealt: 0, nHit: 0, nDodge: 0, maxCombo: 0, dummyHit: 0,

@@ -140,7 +140,7 @@ export function render(dt, al = 1) {
   const g = W.g, h = G.me, ts = W.ts; G.al = al; W.t += dt * ts; U.uTime.value = W.t; if (G.land && W.world.id) {
     h?.lag?.mix(al); for (const p of G.pals.values()) { p.lag?.mix(al); if (p.body) p.body.root.visible = p.map === h.map; } for (const m of G.mons) { if (!m.lag) continue; m.lag.mix(al); m.b.blink(m.eye); m.tint(); }
     G.cam.update(dt, al); { const c = G.cam.p; U.uSee.value.set(c.x, c.y - .35, c.z, h && !G.cam.cine && !G.live ? 1.5 : 0); } let i = 0; const P = U.uPush.value, add = (x, z, r, s) => { if (i < P.length) P[i++].set(x, z, r, s); }; if (h) add(h.x, h.z, .75, .85); for (const m of G.mons) if (m.up < 1) for (const d of m.discs.slice(0, 3)) add(d.x, d.z, d.r * 1.5, 1); if (G.bean) add(G.bean.x, G.bean.z, .6, .8); for (const s of G.small) if (s.t === 'sheep' && Math.hypot(s.x - G.cam.p.x, s.z - G.cam.p.z) < 16) add(s.x, s.z, .8, .7); while (i < P.length) P[i++].set(0, 0, 0, 0);
-    propFrame(dt * ts); spellFrame(dt * ts); UI.town(dt * ts); UI.critters(dt * ts, al); fxFrame(dt, ts); W.world.update(g.cam);
+    propFrame(dt * ts); spellFrame(dt * ts); UI.town(dt * ts); UI.critters(dt * ts, al); fxFrame(dt, ts); G.pt = G.t; W.world.update(g.cam);
     movers(g);
   } g.render(W.t); void PUSH;
 }

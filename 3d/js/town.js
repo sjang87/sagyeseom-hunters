@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, PI, TAU, clamp, lerp, rnd, pick, angDiff, dirTo, gdist, ease, smooth, calmMotion } from './core.js';
 import { EMOTE, TOWN } from './data.js'; import { W, enter, place, dressMe, fit, render, step } from './game.js'; import { Folk } from './folk.js'; import { dress } from './wear.js'; import { sample, copy, mix, pose } from './anim.js';
-import { rod, split } from './body.js'; import { loadProps, prop } from './props.js'; import { put } from './fx.js'; import { cryMat } from './beast.js'; import { std } from './mat.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { save, newSave, loadLocal, cleanName } from './rules.js'; import { In } from './input.js'; import { X, toast, oneTip, story } from './ui.js';
+import { rod, split } from './body.js'; import { loadProps, prop } from './props.js'; import { put, fire } from './fx.js'; import { cryMat } from './beast.js'; import { std } from './mat.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { save, newSave, loadLocal, cleanName } from './rules.js'; import { In } from './input.js'; import { X, toast, oneTip, story } from './ui.js';
 const Q = () => new THREE.Quaternion(), va = V(), vb = V(), vc = V(), qa = Q(), up = V(0, 1, 0);
 /* at: [기준이 되는 건물, 옆, 앞, 도는 각, 바닥 높이]. 건물이 없으면 마을 좌표 그대로 */
 const CAST = {
@@ -72,7 +72,7 @@ UI.town = dt => {
     if (n.id === 'shop' && d < 9 && !n.saw && !mine) { n.saw = 1; n.hi = 2.6; } else if (d > 20) n.saw = 0; let [key, fn] = JOB[n.id](n, o); const F = f.face; F.smile = mine ? .8 : d < 7 ? .6 : .35; F.open = 0; F.fierce = CAST[n.id].brow ?? -.25;
     if (mine) { if (X.talk && X.talk.c < X.talk.lines[X.talk.i].length) F.open = .12 + .38 * Math.abs(Math.sin(n.t * 11) * Math.sin(n.t * 6.3 + 1)); if (talk.g && n.id !== 'gem') { talk.gt += dt; key = 'g' + talk.k; const k = talk.g, t = talk.gt; fn = p => { sample(k, t, 1, p); }; if (n.id === 'elder' || n.id === 'cook') { /* 한 손은 지팡이나 국자를 쥐고 있다 */ } } n.tt = angDiff(n.ry0, dirTo(n, h)); }
     const want = mine && n.id === 'elder' ? clamp(n.tt || 0, -.9, .9) : 0; n.tr = (n.tr || 0) + (want - (n.tr || 0)) * ease(4, dt); if (n.id !== 'elder') f.root.rotation.y = n.ry0 + n.tr; f.play(key, .35, fn); if (n.tr && n.id === 'elder') o.aim = [0, n.tr * .6]; f.step(dt, o);
-  } dt = dt0; if (G.t !== lastT) { lastT = G.t; burn(); } straw(dt); fill(dt);
+  } dt = dt0; if (G.t < lastT) lastT = G.t - 1; for (let t = Math.max(lastT + 1, G.t - 6); t <= G.t; t++) burn(t); lastT = G.t; straw(dt); fill(dt);
 };
 /* 이야기하는 동안의 손짓 */
 const GEST = { hi: ['hi', 'talk'], yes: ['yes', 'nod', 'talk'], talk: ['talk', 'talk', 'fold'] };
@@ -94,13 +94,13 @@ const $w = () => { const e = document.querySelector('#panel:not([hidden]) .win')
 /* ── 불과 연기 ── 가장 가까운 불에만 등불 하나를 놓는다 */
 function hearths() {
   const P = n => G.land.f.place.find(p => p[0] === n), at = (n, a, y, c) => { const [, x, z, q] = P(n), s = Math.sin(q), k = Math.cos(q); return V(x + a * k + c * s, G.land.h(x, z) + y, z - a * s + c * k); };
-  fires = [{ p: at('hearth', 0, .16, 0), s: 1.55, L: 7 }, { p: at('smith', 2.55, 1.12, -1.95), s: .55, L: 4 }, { p: at('cook', 1.1, .20, .75), s: .8, L: 3, w: .4 }]; smoke = [[at('smith', 2.55, 6.7, -2.29), .9, [.30, .29, .29]], [at('cook', 3.62, 6.35, -3.5), .8, [.66, .65, .64]], [at('home', -3.56, 5.95, -.2), .6, [.70, .69, .68]]]; fires.soup = at('cook', 1.1, 1.22, .75); G.fires = fires.map(f => ({ x: f.p.x, y: f.p.y, z: f.p.z, s: Math.min(1.2, f.s) }));
+  fires = [{ p: at('hearth', 0, .16, 0), s: 1.55, L: 9 }, { p: at('smith', 2.55, 1.12, -1.95), s: .62, L: 15 }, { p: at('cook', 1.1, .20, .75), s: .8, L: 9, w: .4 }]; smoke = [[at('smith', 2.55, 6.7, -2.29), .9, [.30, .29, .29]], [at('cook', 3.62, 6.35, -3.5), .8, [.66, .65, .64]], [at('home', -3.56, 5.95, -.2), .6, [.70, .69, .68]]]; fires.soup = at('cook', 1.1, 1.22, .75); G.fires = fires.map(f => ({ x: f.p.x, y: f.p.y, z: f.p.z, s: Math.min(1.2, f.s) }));
   lamp = new THREE.PointLight(0xff9a4a, 0, 15, 1.7); key = new THREE.PointLight(0xffe6cc, 0, 6.5, 1.5); for (const l of [lamp, key]) { l.layers.enableAll(); W.g.scene.add(l); } key.w = 0;
 }
-function burn() {
-  const h = G.me, c = W.g.cam.position, t = G.t; let b = null, bd = 1e9; for (const f of fires) { const d = Math.hypot(f.p.x - c.x, f.p.z - c.z); if (d < bd) { bd = d; b = f; } if (d > 60) continue; const { x, y, z } = f.p, s = f.s; if (t % 3 === 0) put(10, x + rnd(-.22, .22) * s, y, z + rnd(-.22, .22) * s, rnd(-.12, .12), rnd(.6, 1.35) * s, rnd(-.12, .12), rnd(.45, .85), [.12, .11, .10], 5, .18 * s, .40 * s, -1.2 * s, .6, rnd(-1, 1)); if (t % 9 === 0) put(1, x + rnd(-.25, .25) * s, y + .3 * s, z + rnd(-.25, .25) * s, rnd(-.4, .4), rnd(1.2, 3), rnd(-.4, .4), rnd(.8, 1.7), [1, .6, .2], 5, .008, .003, -1, .6, 0, .012); if (s > 1 && t % 14 === 0) put(0, x, y + 1.3, z, .12, .9, 0, 4.2, [.55, .54, .52], 0, .22, 1.3, -.25, .4, .3); }
+function burn(t) {
+  const c = W.g.cam.position; let b = null, bd = 1e9; for (const f of fires) { const d = Math.hypot(f.p.x - c.x, f.p.z - c.z); if (d < bd) { bd = d; b = f; } if (d > 60) continue; const { x, y, z } = f.p, s = f.s; fire(x, y, z, s, t + (f.w ? 5 : 0), s > 1 ? 1 : 0); }
   if (b && lamp) { lamp.position.copy(b.p).y += .85 * b.s; lamp.intensity = b.L * (1 + .17 * Math.sin(t * .31) + .12 * Math.sin(t * .77)); }
-  for (const [p, s, col] of smoke) if (t % 13 === (p.x | 0) % 13 && Math.hypot(p.x - c.x, p.z - c.z) < 110) put(0, p.x + rnd(-.1, .1), p.y, p.z + rnd(-.1, .1), .25, rnd(.8, 1.1), .1, rnd(5, 7), col, 0, .28 * s, 1.9 * s, -.06, .22, rnd(-.3, .3)); if (fires.soup && t % 9 === 0) { const p = fires.soup; put(0, p.x + rnd(-.35, .35), p.y, p.z + rnd(-.35, .35), .05, rnd(.5, .8), 0, 1.9, [.95, .94, .92], 0, .12, .55, -.1, .5, rnd(-.4, .4)); } void h;
+  for (const [p, s, col] of smoke) if (t % 13 === (p.x | 0) % 13 && Math.hypot(p.x - c.x, p.z - c.z) < 110) put(0, p.x + rnd(-.1, .1), p.y, p.z + rnd(-.1, .1), .25, rnd(.8, 1.1), .1, rnd(5, 7), col, 0, .28 * s, 1.9 * s, -.06, .22, rnd(-.3, .3)); if (fires.soup && t % 9 === 0) { const p = fires.soup; put(0, p.x + rnd(-.35, .35), p.y, p.z + rnd(-.35, .35), .05, rnd(.5, .8), 0, 2.1, [.95, .94, .92], -.42, .14, .62, -.1, .5, rnd(-.4, .4)); }
 }
 /* 그늘에 선 사람의 얼굴이 어둡게 묻히지 않게, 카메라 쪽 위에서 부드럽게 비춘다 */
 function fill(dt) {

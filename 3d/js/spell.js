@@ -1,6 +1,6 @@
 /* 몬스터가 부리는 것들: 물줄기, 회오리, 구름 파도, 부서지는 결정, 포획 덩굴, 물결 고리 */
 import * as THREE from '../lib/three.module.js';
-import { U, NOISE, std } from './mat.js'; import { V2, V2G } from './gfx.js'; import { cryMat } from './beast.js'; import { G, FX, SND, V, TAU, PI, clamp, lerp, rnd, pick, smooth } from './core.js'; import { put, mark, uFx, PETAL, puff, ringDust, chips, glow, star, ring, light, dir, dust, keep } from './fx.js'; import { Swarm, fin, prop, addLob } from './props.js';
+import { U, NOISE, std } from './mat.js'; import { V2, V2G } from './gfx.js'; import { cryMat } from './beast.js'; import { G, FX, SND, V, TAU, PI, clamp, lerp, rnd, pick, smooth, beat } from './core.js'; import { put, mark, uFx, PETAL, puff, ringDust, chips, glow, star, ring, light, dir, dust, keep } from './fx.js'; import { Swarm, fin, prop, addLob } from './props.js';
 let gx = null, sc = null, root = null, W_ = {};
 const L1 = (o, r = 40) => { o.layers.set(1); o.renderOrder = r; o.frustumCulled = false; return o; };
 const mat2 = (vs, fs, uni = {}, o = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, ...o, uniforms: { ...U, ...V2, uT: uFx, uEn: EN, ...uni }, vertexShader: vs, fragmentShader: `${V2G}uniform vec3 uSunDir,uSunCol,uEn;uniform float uT;${NOISE}` + fs });
@@ -15,7 +15,7 @@ class Jet {
   run(m, dt) {
     const J = m.jet, o = this.m; if (!J?.p) { this.g = Math.max(0, this.g - dt * 5); this.u.uK.value = this.g; o.visible = this.g > .02 && !!this.at; return !o.visible; } if (!this.at) { this.len = .5; this.g = .2; } this.at = 1; this.g = Math.min(1, this.g + dt * 6); this.len = Math.min(J.L, this.len + dt * 44); let L = this.len; const F = G.area, [x, y, z] = J.p, [a, b, c] = J.d; for (let s = 1; s < L; s += .4) if (y + b * s < F.h(x + a * s, z + c * s) + .05) { L = s; break; }
     o.visible = true; o.position.set(x, y, z); o.lookAt(x + a, y + b, z + c); this.u.uL.value = L; this.u.uK.value = this.g; const X = x + a * L, Y = y + b * L, Z = z + c * L, q = gx.q.fx; if (G.stop) return false;
-    for (let i = 0; i < 5 * q; i++) { const A = rnd(TAU), v = rnd(1.4, 5); put(6, X, Y + .1, Z, Math.cos(A) * v + a * 2.4, rnd(1.6, 5), Math.sin(A) * v + c * 2.4, rnd(.4, .8), [.92, .97, 1], 0, rnd(.04, .09), .03, 10, .4); } if (G.t % 2 === 0) put(0, X, Y + .2, Z, rnd(-2, 2) + a * 2, rnd(.6, 2.2), rnd(-2, 2) + c * 2, rnd(.6, 1), [.90, .96, 1], .1, .35, 1.6, -.1, 1.6, rnd(-1, 1)); for (let i = 0; i < 5; i++) { const s = rnd(.1, .95) * L; put(6, x + a * s, y + b * s, z + c * s, a * 14 + rnd(-1.4, 1.4), b * 14 + rnd(-.8, 1.6), c * 14 + rnd(-1.4, 1.4), rnd(.25, .5), [.94, .98, 1], 0, .035, .02, 8, .2); } if (G.t % 7 === 0) FX.wave(X, Z, 1.9, [.75, .92, 1], .3); return false;
+    for (let i = 0; i < 5 * q; i++) { const A = rnd(TAU), v = rnd(1.4, 5); put(6, X, Y + .1, Z, Math.cos(A) * v + a * 2.4, rnd(1.6, 5), Math.sin(A) * v + c * 2.4, rnd(.4, .8), [.92, .97, 1], 0, rnd(.04, .09), .03, 10, .4); } if (beat(2)) put(0, X, Y + .2, Z, rnd(-2, 2) + a * 2, rnd(.6, 2.2), rnd(-2, 2) + c * 2, rnd(.6, 1), [.90, .96, 1], .1, .35, 1.6, -.1, 1.6, rnd(-1, 1)); for (let i = 0; i < 5; i++) { const s = rnd(.1, .95) * L; put(6, x + a * s, y + b * s, z + c * s, a * 14 + rnd(-1.4, 1.4), b * 14 + rnd(-.8, 1.6), c * 14 + rnd(-1.4, 1.4), rnd(.25, .5), [.94, .98, 1], 0, .035, .02, 8, .2); } if (beat(7)) FX.wave(X, Z, 1.9, [.75, .92, 1], .3); return false;
   }
 }
 /* ── 회오리 ── 낙엽을 휘감아 도는 바람기둥 */
@@ -30,7 +30,7 @@ class Torn {
   run(dt) {
     const a = this.a, t = a.t + G.al, k = smooth(0, 40, t) * smooth(0, 40, a.life - t); this.u.uK.value = k; const x = a.x + a.vx * (G.al - 1) / 60, z = a.z + a.vz * (G.al - 1) / 60, y = G.area.h(x, z); this.g.position.set(x, y, z); this.g.visible = k > .01; const tt = uFx.value;
     for (const [p, h0, r, w, s] of this.lv) { const h = (h0 + tt * .16 * r) % 1, R = lerp(.5, 2.7, h ** 1.3) * r, A = p + tt * w; LV.put(x + Math.cos(A) * R + Math.sin(h * 4 + tt * 3) * .3 * h, y + .15 + h * 7 * k, z + Math.sin(A) * R, tt * 5 + s, A, tt * 4 + s, .30 * k * Math.min(1, (1 - h) * 6)); }
-    if (!G.stop && G.t % 3 === 0) { const A = rnd(TAU); put(0, x + Math.cos(A) * .7, y + .1, z + Math.sin(A) * .7, -Math.sin(A) * 3, rnd(.6, 1.6), Math.cos(A) * 3, .8, [.60, .52, .42], 0, .3, 1.2, -.3, 1.6, 1); } mark(7, x, y, z, a.r + .2, 0, 0, .8 * k, [1, .62, .30]);
+    if (!G.stop && beat(3)) { const A = rnd(TAU); put(0, x + Math.cos(A) * .7, y + .1, z + Math.sin(A) * .7, -Math.sin(A) * 3, rnd(.6, 1.6), Math.cos(A) * 3, .8, [.60, .52, .42], 0, .3, 1.2, -.3, 1.6, 1); } mark(7, x, y, z, a.r + .2, 0, 0, .8 * k, [1, .62, .30]);
   }
   off() { this.g.removeFromParent(); for (const m of this.g.children) m.material.dispose(); }
 }
@@ -51,7 +51,7 @@ float a=smoothstep(0.,.14,vQ.z)*mix(.93,1.,fo)*smoothstep(0.,.45,z-d)*smoothstep
   }
   run(dt) {
     const w = this.w, u = this.u, go = w.go + w.sp * (G.al - 1) / 60, sx = Math.sin(w.a), sz = Math.cos(w.a), q = gx.q.fx; u.uG.value.w = go; const k = u.uK.value = smooth(0, 7, go) * smooth(0, 7, w.len - go); if (!G.stop) for (let i = 0; i < 9 * q; i++) { const v = rnd(-w.w, w.w); if (Math.abs(v - w.g) < w.gw * .5 + .6) continue; const x = w.x + sx * (go + .5) + sz * v, z = w.z + sz * (go + .5) - sx * v, d = Math.hypot(x - G.me.x, z - G.me.z); if (d > 40) continue; const y = G.area.h(x, z) + rnd(2.2, 3.7) * k; put(i % 3 ? 6 : 0, x, y, z, sx * w.sp * .8 + rnd(-1.5, 1.5), rnd(.5, 3.2), sz * w.sp * .8 + rnd(-1.5, 1.5), rnd(.5, .9), [.93, .97, 1], .05, i % 3 ? .05 : .4, i % 3 ? .03 : 1.7, i % 3 ? 9 : .6, .6, rnd(-1, 1)); }
-    const x = w.x + sx * (go + 1) + sz * w.g, z = w.z + sz * (go + 1) - sx * w.g, L = Math.min(34, w.len - go); if (k > .1 && L > 3) mark(3, x, G.area.h(G.me.x, G.me.z), z, w.a, L, w.gw * .5 - .3, 1, [.25, .85, 1], .55 * k); if (G.t % 24 === 0) SND.play('splash', { x: G.me.x + (x - G.me.x) * .5, z: G.me.z + (z - G.me.z) * .5, vol: .7 });
+    const x = w.x + sx * (go + 1) + sz * w.g, z = w.z + sz * (go + 1) - sx * w.g, L = Math.min(34, w.len - go); if (k > .1 && L > 3) mark(3, x, G.area.h(G.me.x, G.me.z), z, w.a, L, w.gw * .5 - .3, 1, [.25, .85, 1], .55 * k); if (beat(24)) SND.play('splash', { x: G.me.x + (x - G.me.x) * .5, z: G.me.z + (z - G.me.z) * .5, vol: .7 });
   }
   off() { this.m.removeFromParent(); this.m.material.dispose(); }
 }
@@ -106,7 +106,7 @@ function vines(m) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('aO', new THREE.Float32BufferAttribute(O, 4)); g.setIndex(I); const q = new THREE.Mesh(g, vineMat()); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; root.add(q); return q;
 }
-function runVines(dt) { for (const m of G.mons) if (m.cap && m.dk > 84 && !VN.has(m) && m.b) { VN.set(m, { q: vines(m), t: 0 }); SND.play('rustle', m); } for (const [m, o] of VN) { if (!G.mons.includes(m)) { o.q.removeFromParent(); o.q.geometry.dispose(); VN.delete(m); continue; } o.t += dt; const k = clamp(o.t / 1.7); UG.value = 1 - (1 - k) ** 1.8; if (k < 1 && G.t % 2 === 0) { const h = pick(m.hits), a = rnd(TAU); put(4, h.x + Math.cos(a) * h.r, h.y + rnd(-.5, 1) * h.r, h.z + Math.sin(a) * h.r, Math.cos(a) * 2, rnd(.5, 3), Math.sin(a) * 2, rnd(1, 1.8), pick([[.16, .42, .08], [.30, .55, .12]]), 0, .09, .07, 4, 1.4, rnd(4, 9)); } } }
+function runVines(dt) { for (const m of G.mons) if (m.cap && m.dk > 84 && !VN.has(m) && m.b) { VN.set(m, { q: vines(m), t: 0 }); SND.play('rustle', m); } for (const [m, o] of VN) { if (!G.mons.includes(m)) { o.q.removeFromParent(); o.q.geometry.dispose(); VN.delete(m); continue; } o.t += dt; const k = clamp(o.t / 1.7); UG.value = 1 - (1 - k) ** 1.8; if (k < 1 && beat(2)) { const h = pick(m.hits), a = rnd(TAU); put(4, h.x + Math.cos(a) * h.r, h.y + rnd(-.5, 1) * h.r, h.z + Math.sin(a) * h.r, Math.cos(a) * 2, rnd(.5, 3), Math.sin(a) * 2, rnd(1, 1.8), pick([[.16, .42, .08], [.30, .55, .12]]), 0, .09, .07, 4, 1.4, rnd(4, 9)); } } }
 /* ── 물결 고리 ── 얕은 물을 딛을 때 퍼지는 동그라미. 물이 스스로 일렁인다 */
 let rn = 0; const rip = (x, z, k) => { const u = W_.wa?.material?.uniforms?.uRing; if (u) u.value[rn++ % 8].set(x, z, U.uTime.value, k); };
 const JT = new Map(), TN = new Map(), TD = new Map();

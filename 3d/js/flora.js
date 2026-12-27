@@ -9,12 +9,12 @@ const VF0 = `float h120(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+3
 const FADE = `varying float vFd;float ign2(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}`;
 /* 가까운 나무 재질 */
 function barkMat(t, o, lod) {
-  return std({ map: t.bc, normalMap: t.bn, roughness: .95, normalScale: new THREE.Vector2(1.5, 1.5) }, { still: 1, see: 1, key: 'bark' + lod, uni: { uMoss: { value: new THREE.Color(...(o.moss || [.07, .09, .025])) }, uMk: { value: o.mossK ?? .9 }, uBt: { value: new THREE.Color(...(o.bark || [.55, .5, .48])) } }, far: 'mix(landTex().r,1.,clamp((vHg-1.)*.18,0.,1.))',
+  return std({ map: t.bc, normalMap: t.bn, roughness: .95, normalScale: new THREE.Vector2(1.5, 1.5) }, { still: 1, see: 1, key: 'bark' + lod, uni: { uMoss: { value: new THREE.Color(...(o.moss || [.07, .09, .025])) }, uMk: { value: o.mossK ?? .9 }, uBt: { value: new THREE.Color(...(o.bark || [1.02, .92, .85])) } }, far: 'mix(landTex().r,1.,clamp((vHg-1.)*.18,0.,1.))',
     vPars: `attribute vec4 aC;attribute float aFd;centroid varying vec4 vA;varying float vHg;varying vec3 vGn;${VF0}${SWAY}${FADE}`, vNor: '', vPos: `vA=aC;`, vEnd: 'vHg=position.y*instanceMatrix[1][1];',
     fPars: `centroid varying vec4 vA;varying float vHg;uniform vec3 uMoss,uBt;uniform float uMk;${FADE}`,
     fMap: `#include <map_fragment>
-{float d=ign2(gl_FragCoord.xy);if(vFd>0.?d>vFd:d<1.+vFd)discard;diffuseColor.rgb*=uBt*(.75+.5*vn(vW.xz*3.+vW.y*2.))*vA.r;vec3 gn=inverseTransformDirection(normalize(vNormal),viewMatrix);float ms=smoothstep(.15,.95,gn.y*.55+vn(vW.xz*2.3+vW.yy*1.7)*.75+smoothstep(1.4,0.,vHg)*.5-.25)*uMk*(1.-vA.g*.7);diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.6+.9*vn(vW.xz*31.+vW.yy*27.)),ms);}`,
-    fLit: 'irradiance*=vA.r;', after: s => patchSway(s, 0) });
+{float d=ign2(gl_FragCoord.xy);if(vFd>0.?d>vFd:d<1.+vFd)discard;diffuseColor.rgb*=uBt*(.75+.5*vn(vW.xz*3.+vW.y*2.))*mix(.45,1.,vA.r);vec3 gn=inverseTransformDirection(normalize(vNormal),viewMatrix);float ms=smoothstep(.15,.95,gn.y*.55+vn(vW.xz*2.3+vW.yy*1.7)*.75+smoothstep(1.4,0.,vHg)*.5-.25)*uMk*(1.-vA.g*.7);diffuseColor.rgb=mix(diffuseColor.rgb,uMoss*(.6+.9*vn(vW.xz*31.+vW.yy*27.)),ms);}`,
+    fLit: 'irradiance*=mix(.35,1.25,vA.r);', after: s => patchSway(s, 0) });
 }
 function patchSway(s, leaf) {
   s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition=vec4(transformed,1.);
@@ -27,11 +27,11 @@ vec3 wP=(modelMatrix*mvPosition).xyz;wP=sway(wP,oW,max(0.,wP.y-oW.y),${leaf ? 'a
 mvPosition=viewMatrix*vec4(wP,1.);gl_Position=projectionMatrix*mvPosition;`).replace('#include <worldpos_vertex>', '#if defined(USE_ENVMAP)||defined(DISTANCE)||defined(USE_SHADOWMAP)||defined(USE_TRANSMISSION)||NUM_SPOT_LIGHT_COORDS>0\nvec4 worldPosition=vec4(wP,1.);\n#endif\nvec4 wP4=vec4(wP,1.);').replace('vW=worldPosition.xyz;', 'vW=wP;');
 }
 function leafMat(t, o, lod) {
-  const c = o.leaf || {}; return std({ map: t.lc, normalMap: t.ln, normalScale: new THREE.Vector2(.75, .75), roughness: .72, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: true }, { see: 1, key: 'leaf' + lod, uni: { uLt: { value: new THREE.Color(...(c.tint || [1, 1, 1])) }, uLi: { value: new THREE.Color(...(c.inner || [.75, .55, .62])) } }, trans: new THREE.Vector4(...(c.trans || [1, .8, .86, 3])), far: 'mix(landTex().r,1.,clamp((vHg-1.5)*.22,0.,1.))',
+  const c = o.leaf || {}; return std({ map: t.lc, normalMap: t.ln, normalScale: new THREE.Vector2(.75, .75), roughness: .72, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: true }, { see: 1, key: 'leaf' + lod, uni: { uLt: { value: new THREE.Color(...(c.tint || [1, 1, 1])) }, uLi: { value: new THREE.Color(...(c.inner || [.75, .55, .62])) }, uSc: { value: c.sc ?? 1 } }, trans: new THREE.Vector4(...(c.trans || [1, .8, .86, 3])), far: 'mix(landTex().r,1.,clamp((vHg-1.5)*.22,0.,1.))',
     vPars: `attribute vec4 aC;attribute float aFd;centroid varying vec4 vA;varying float vHg;${VF0}${SWAY}${FADE}`, vPos: 'vA=aC;', vEnd: 'vHg=position.y*instanceMatrix[1][1];',
-    fPars: `centroid varying vec4 vA;varying float vHg;uniform vec3 uLt,uLi;${FADE}`,
+    fPars: `centroid varying vec4 vA;varying float vHg;uniform vec3 uLt,uLi;uniform float uSc;${FADE}`,
     fMap: `{float d=ign2(gl_FragCoord.xy);if(vFd>0.?d>vFd:d<1.+vFd)discard;vec4 k=texture2D(map,vMapUv);vec2 px=vMapUv*1024.;vec2 dx=dFdx(px),dy=dFdy(px);float mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));k.a*=1.+mip*.28;diffuseColor*=k;diffuseColor.rgb*=uLt*(.9+.2*vA.b);diffuseColor.rgb*=mix(uLi,vec3(1.),vA.r);}`,
-    fLit: 'irradiance*=mix(.42,1.,vA.r);radiance*=.35;reflectedLight.directDiffuse*=mix(.55,1.,vA.r);', trK: 'trK=mix(.3,1.,vA.r);',
+    fLit: 'irradiance*=mix(.60,1.20,vA.r);irradiance+=uSunCol*sqrt(uTr.rgb)*(.03+.075*vA.r)*uSc*PI;radiance*=.35;reflectedLight.directDiffuse*=mix(.55,1.,vA.r);', trK: 'trK=mix(.3,1.,vA.r);',
     after: s => { patchSway(s, 1); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;\nmat3 tbn=getTangentFrame(-vViewPosition,normal,vNormalMapUv);'); } });
 }
 function depthMat(t) {
@@ -41,8 +41,8 @@ function depthMat(t) {
 const NV = 8;
 function bake(g, parts, meta, t, o) {
   const T = 256, r = g.r, hi = meta.hi, lo = meta.lo, R = Math.max(hi[0], hi[2], -lo[0], -lo[2]) * 1.04, H = hi[1] * 1.03, cy = H / 2 - .2, half = Math.max(R, H / 2 + .1), rt = () => new THREE.WebGLRenderTarget(T * NV, T, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4 }), a = L.mine(rt()), b = L.mine(rt());
-  const vs = `attribute vec4 aC;varying vec2 vT;varying vec3 vN;centroid varying vec4 vA;varying float vY;void main(){vT=uv;vN=normal;vA=aC;vY=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, c = o.leaf || {}, u = { m: { value: t.lc }, bk: { value: t.bc }, bt: { value: new THREE.Color(...(o.bark || [.55, .5, .48])) }, lt: { value: new THREE.Color(...(c.tint || [1, 1, 1])) }, li: { value: new THREE.Color(...(c.inner || [.75, .55, .62])) } };
-  const fs = (leaf, nor) => `uniform sampler2D m,bk;uniform vec3 bt,lt,li;varying vec2 vT;varying vec3 vN;centroid varying vec4 vA;varying float vY;void main(){${leaf ? 'vec4 k=texture2D(m,vT);if(k.a<.4)discard;k.rgb*=lt*mix(li,vec3(1.),vA.r);' : 'vec4 k=texture2D(bk,vT);k.rgb*=bt*vA.r;'}${nor ? `gl_FragColor=vec4(normalize(vN)*.5+.5,${leaf ? 'vA.r' : '.0'});` : 'gl_FragColor=vec4(sqrt(k.rgb),1.);'}}`;
+  const vs = `attribute vec4 aC;varying vec2 vT;varying vec3 vN;centroid varying vec4 vA;varying float vY;void main(){vT=uv;vN=normal;vA=aC;vY=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, c = o.leaf || {}, u = { m: { value: t.lc }, bk: { value: t.bc }, bt: { value: new THREE.Color(...(o.bark || [1.02, .92, .85])) }, lt: { value: new THREE.Color(...(c.tint || [1, 1, 1])) }, li: { value: new THREE.Color(...(c.inner || [.75, .55, .62])) } };
+  const fs = (leaf, nor) => `uniform sampler2D m,bk;uniform vec3 bt,lt,li;varying vec2 vT;varying vec3 vN;centroid varying vec4 vA;varying float vY;void main(){${leaf ? 'vec4 k=texture2D(m,vT);if(k.a<.4)discard;k.rgb*=lt*mix(li,vec3(1.),vA.r);' : 'vec4 k=texture2D(bk,vT);k.rgb*=bt*mix(.45,1.,vA.r);'}${nor ? `gl_FragColor=vec4(normalize(vN)*.5+.5,${leaf ? 'vA.r' : '.0'});` : 'gl_FragColor=vec4(sqrt(k.rgb),1.);'}}`;
   const sc = new THREE.Scene(), ms = [0, 1].map(n => [0, 1].map(l => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: fs(l, n), uniforms: u, side: l ? THREE.DoubleSide : THREE.FrontSide }))), mb = new THREE.Mesh(parts.bark0), ml = new THREE.Mesh(parts.leaf0); sc.add(mb, ml); mb.frustumCulled = ml.frustumCulled = false;
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, .1, 200), old = r.getRenderTarget(), cc = new THREE.Color(), ca = r.getClearAlpha(); r.getClearColor(cc); const ac = r.autoClear; r.autoClear = false;
   /* 빈 곳은 투명한 검정. 그릴 때 덮인 만큼으로 나누면 가장자리가 검게 물들지 않는다 */
@@ -50,12 +50,12 @@ function bake(g, parts, meta, t, o) {
   r.setRenderTarget(old); r.setClearColor(cc, ca); r.autoClear = ac; ms.flat().forEach(m => m.dispose()); return { a: a.texture, b: b.texture, half, cy };
 }
 function impMat(im, o) {
-  const c = o.leaf || {}; return std({ roughness: .9, alphaTest: .4, alphaToCoverage: true }, { key: 'imp', uni: { tA: { value: im.a }, tB: { value: im.b }, uIm: { value: new THREE.Vector2(im.half, im.cy) } }, trans: new THREE.Vector4(...(c.trans || [1, .8, .86, 3])), far: 'mix(landTex().r,1.,clamp((vHg-1.5)*.22,0.,1.))',
+  const c = o.leaf || {}; return std({ roughness: .9, alphaTest: .4, alphaToCoverage: true }, { key: 'imp', uni: { tA: { value: im.a }, tB: { value: im.b }, uIm: { value: new THREE.Vector2(im.half, im.cy) }, uSc: { value: c.sc ?? 1 } }, trans: new THREE.Vector4(...(c.trans || [1, .8, .86, 3])), far: 'mix(landTex().r,1.,clamp((vHg-1.5)*.22,0.,1.))',
     vPars: `attribute vec4 aT;attribute float aS,aFd;uniform vec2 uIm;varying vec2 vT;varying vec3 vRt;varying float vHg;vec3 gP,gN;${FADE}`,
     vNor: `{vec3 o=aT.xyz;vec3 d=cameraPosition-o;vFd=aFd;vec2 e=normalize(d.xz);vec3 rt=vec3(e.y,0.,-e.x);float an=atan(e.y,e.x)+aT.w;float k=floor(mod(an/6.2831853*${NV}.+.5,${NV}.));vec2 q=position.xy;vec3 up=normalize(vec3(-e.x*.10,1.,-e.y*.10));gP=o+(rt*q.x*uIm.x+up*(q.y*uIm.x+uIm.y))*aS*step(.001,abs(vFd));vT=vec2((k+.004+(q.x*.5+.5)*.992)/${NV}.,q.y*.5+.5);vHg=(q.y*uIm.x+uIm.y)*aS;gN=vec3(e.x,.3,e.y);vRt=vec3(cos(aT.w),sin(aT.w),0.);}objectNormal=gN;`,
-    vPos: 'transformed=gP;', fPars: `uniform sampler2D tA,tB;varying vec2 vT;varying vec3 vRt;varying float vHg;vec4 im;${FADE}`,
+    vPos: 'transformed=gP;', fPars: `uniform sampler2D tA,tB;varying vec2 vT;varying vec3 vRt;varying float vHg;vec4 im;uniform float uSc;${FADE}`,
     fMap: `{float d=ign2(gl_FragCoord.xy);if(vFd>0.?d>vFd:d<1.+vFd)discard;vec4 k=texture2D(tA,vT);im=texture2D(tB,vT);{float cv=max(k.a,.05);im=clamp(im/cv,0.,1.);k.rgb=clamp(k.rgb/cv,0.,1.);}vec2 px=vT*vec2(2048.,256.);vec2 dx=dFdx(px),dy=dFdy(px);k.a*=1.+max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))))*.22;diffuseColor.rgb=k.rgb*k.rgb;diffuseColor.a=k.a;}`,
-    fNor: `{vec3 n=normalize(im.rgb*2.-1.);n=vec3(n.x*vRt.x+n.z*vRt.y,n.y,-n.x*vRt.y+n.z*vRt.x);normal=normalize((viewMatrix*vec4(n,0.)).xyz);}`, fLit: 'irradiance*=mix(.45,1.,im.a);radiance*=.3;reflectedLight.directDiffuse*=mix(.55,1.,im.a);', trK: 'trK=im.a;' });
+    fNor: `{vec3 n=normalize(im.rgb*2.-1.);n=vec3(n.x*vRt.x+n.z*vRt.y,n.y,-n.x*vRt.y+n.z*vRt.x);normal=normalize((viewMatrix*vec4(n,0.)).xyz);}`, fLit: 'irradiance*=mix(.62,1.20,im.a);irradiance+=uSunCol*sqrt(uTr.rgb)*(.03+.075*im.a)*uSc*PI;radiance*=.3;reflectedLight.directDiffuse*=mix(.55,1.,im.a);', trK: 'trK=im.a;' });
 }
 export class Flora {
   constructor(g, land) { this.g = g; this.land = land; this.grp = new THREE.Group(); g.scene.add(this.grp); this.sp = {}; }
