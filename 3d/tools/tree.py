@@ -24,10 +24,10 @@ def grow(k):
     nl, an, LL, rr = p['lim']; a0 = rng.random() * 6.28
     for i in range(nl):
         top = i / max(1, nl - 1); f = .62 + .38 * top; ix = f * (len(T) - 1); q = int(min(len(T) - 2, math.floor(ix))); o = T[q] + (T[q + 1] - T[q]) * (ix - q); d0 = nrm(T[-1] - T[-3]); s = perp(d0); a = a0 + i * 2.399 + rng.normal() * .25; ang = an * (1.35 - .75 * top) + rng.normal() * .08; d = rotv(rotv(d0, s, ang), d0, a); L = LL * (.82 + .3 * rng.random()) * (1 - .18 * top); r = p['r'] * rr * (.8 + .3 * rng.random())
-        P1, R1 = path(o, d, L, 11, .15, p['up'][0], r, r * .16, 1.1); B.append((P1, R1, 1)); n2, a2, L2, r2 = p['sub']
+        P1, R1 = path(o, d, L, 11, .15, p['up'][0], r, r * (.16 if k != 'elder' else .035), 1.1); B.append((P1, R1, 1)); n2, a2, L2, r2 = p['sub']
         for j in range(n2):
             f = .24 + .76 * (j + .6 * rng.random()) / n2; ix = f * (len(P1) - 1); q = int(min(len(P1) - 2, math.floor(ix))); o = P1[q] + (P1[q + 1] - P1[q]) * (ix - q); d0 = nrm(P1[q + 1] - P1[q]); d = rotv(rotv(d0, perp(d0), a2 * (.75 + .5 * rng.random())), d0, j * 2.399 + rng.normal() * .3); d = nrm(d + np.array([0, .12, 0])); l = L2 * (1.12 - .55 * f) * (.8 + .4 * rng.random()); r = max(.012, R1[q] * r2)
-            P2, Q2 = path(o, d, l, 7, .2, p['up'][1], r, r * .22); B.append((P2, Q2, 2)); n3, a3, L3, r3 = p['sub2']
+            P2, Q2 = path(o, d, l, 7, .2, p['up'][1], r, r * (.22 if k != 'elder' else .06)); B.append((P2, Q2, 2)); n3, a3, L3, r3 = p['sub2']
             for m in range(n3):
                 f = .3 + .7 * (m + .5 * rng.random()) / n3; ix = f * (len(P2) - 1); q = int(min(len(P2) - 2, math.floor(ix))); o = P2[q] + (P2[q + 1] - P2[q]) * (ix - q); d0 = nrm(P2[q + 1] - P2[q]); d = rotv(rotv(d0, perp(d0), a3 * (.7 + .6 * rng.random())), d0, m * 2.399 + rng.normal() * .4); l = L3 * (1.1 - .4 * f) * (.8 + .4 * rng.random()); P3, Q3 = path(o, d, l, 4, .2, p['up'][2], max(.006, Q2[q] * r3), .003); B.append((P3, Q3, 3)); tips.append((P3[1], nrm(P3[-1] - P3[0]))); tips.append((P3[-1], nrm(P3[-1] - P3[-2])))
             tips.append((P2[-1], nrm(P2[-1] - P2[-2])))
@@ -147,5 +147,5 @@ if __name__ == '__main__':
     k, out = sys.argv[1], sys.argv[2]; p, B, tips, rng = grow(k); big = k == 'elder'; uv = .9 if not big else 2.4; sz, per = p['card']
     import wood; thin = [b for b in B if b[2] >= 2]; r2 = np.random.default_rng(p['seed'] + 1000)
     trunk = wood.sculpt(k, p, B, r2, 1.8 if big else uv, 15000 if big else p.get('tri', 4200), .095 if big else .028, knots=p.get('knots', 2), extra=p.get('extra', 2), tw=p.get('tw', .55), rcut=.26 if big else .065, sides=14 if big else 9)
-    parts = {'bark0': wood.glue(*trunk, tubes(thin, (14, 9, 6, 4) if not big else (30, 14, 8, 5), 3 if not big else 2, (1, 1, 1, 2), uv, p['root'], rng, p['r'])), 'leaf0': cards(tips, sz, per, .74 if not big else .8, 1, rng, True), 'bark1': tubes(B, (8, 5, 3, 3), 2, (2, 2, 3, 3), uv, p['root'], rng, p['r']), 'leaf1': cards(tips, sz, 1, .85 if not big else .9, 1.22, rng, False)}
+    parts = {'bark0': wood.glue(*trunk, tubes(thin, (14, 9, 6, 4) if not big else (30, 14, 8, 3), 3, (1, 1, 1, 2), uv, p['root'], rng, p['r'])), 'leaf0': cards(tips, sz, per, .74 if not big else .8, 1, rng, True), 'bark1': tubes(B, (8, 5, 3, 3), 2, (2, 2, 3, 3), uv, p['root'], rng, p['r']), 'leaf1': cards(tips, sz, 1, .85 if not big else .9, 1.22, rng, False)}
     A = np.concatenate([parts['bark0']['pos'], parts['leaf0']['pos']]); n = mdl.save(out, parts, dict(r=p['r'], lo=A.min(0).round(2).tolist(), hi=A.max(0).round(2).tolist())); print(k, {a: len(b['idx']) // 3 for a, b in parts.items()}, 'size', A.min(0).round(1), A.max(0).round(1), n // 1024, 'KB')

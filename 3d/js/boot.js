@@ -16,7 +16,7 @@ let raf = 0; function petals(c) {
 }
 UI.front = () => {
   G.mode = 'title'; G.q = null; In.clear(); In.free(); if (X.scr) UI.close(); UI.mode(); SND.need('title'); SND.music('title'); const s = S.v = loadLocal(), hash = /^#join-([A-Z2-9]{5})$/i.exec(location.hash), u = bigPic('hero');
-  $('#title').innerHTML = `<div class="bg"${u ? ` style="background-image:url(${u})"` : ''}></div><canvas id="pet"></canvas><div class="in"><div class="logo">${ORN('', 1)}<h1><span>사계섬</span>사냥단</h1><p>멈춰 버린 계절을 깨우러 떠나는 사냥</p></div><nav>${s ? `<button data-a="play">이어하기<small>${esc(s.name)} · ${s.ch > 5 ? '계절을 되찾은 사냥꾼' : s.ch + 1 + '번째 이야기'}</small></button>` : '<button data-a="newgame">시작하기</button>'}<button data-a="open|net">${hash ? '초대받은 방에 들어가기' : '친구와 같이 하기'}</button>${s ? '<button data-a="newgame">처음부터 새로</button>' : ''}<button data-a="open|help">조작법</button><button data-a="open|opt">설정</button></nav></div><i class="ver">3D판 1</i>`; $('#title').hidden = false; petals($('#pet')); setTimeout(focusTitle, 60);
+  $('#title').innerHTML = `<div class="bg"${u ? ` style="background-image:url(${u})"` : ''}></div><canvas id="pet"></canvas><div class="in"><div class="logo">${ORN('', 1)}<h1><span>사계섬</span>사냥단</h1><p>멈춰 버린 계절을 깨우러 떠나는 사냥</p></div><nav>${s ? `<button data-a="play">이어하기<small>${esc(s.name)} · ${s.ch > 5 ? '계절을 되찾은 사냥꾼' : s.ch + 1 + '번째 이야기'}</small></button>` : '<button data-a="newgame">시작하기</button>'}<button data-a="open|net">${hash ? '초대받은 방에 들어가기' : '친구와 같이 하기'}</button>${s ? '<button data-a="newgame">처음부터 새로</button>' : ''}<button data-a="open|help">조작법</button><button data-a="open|opt">설정</button></nav></div><i class="ver">3D판 2</i>`; $('#title').hidden = false; petals($('#pet')); setTimeout(focusTitle, 60);
 };
 async function main() {
   await door();
