@@ -6,7 +6,7 @@ const nz = (t, s) => Math.sin(t * 1.7 + s * 3.1) * .5 + Math.sin(t * 3.3 + s * 7
 /* 오른쪽 창이 가린 넓이 */
 export const sideW = () => document.querySelector('#panel:not([hidden]) .win.side')?.offsetWidth || 0;
 export class View {
-  constructor(cam) { this.cam = cam; this.yaw = 0; this.pitch = .16; this.dist = 4.6; this.dk = 4.6; this.p = V(); this.fov = 58; this.shk = 0; this.kick = 0; this.lock = null; this.t = 0; this.side = 0; this.lift = 0; this.free = 0; this.sh = V(); this.cine = null; this.pull = 1; this.idle = 0; }
+  constructor(cam) { this.cam = cam; this.yaw = 0; this.pitch = .16; this.dist = 4.6; this.dk = 4.6; this.p = V(); this.fov = 58; this.shk = 0; this.kick = 0; this.lock = null; this.t = 0; this.side = 0; this.lift = 0; this.free = 0; this.sh = V(); this.cine = null; this.pull = 1; this.up = 0; }
   shake(p) { const o = S.v?.opt; if (o && !o.shake) return; this.shk = Math.min(1.25, Math.max(this.shk, p) + p * .15); }
   /* 등 뒤가 막혀 있으면 가장 가까운 트인 쪽으로 */
   open(yaw) {
@@ -17,19 +17,24 @@ export class View {
   /* 마우스·자동 방향. 1초에 60번 */
   look(dt) {
     const h = G.me, sen = (S.v?.opt.sens ?? 1) * .0023 * (h?.act === 'draw' ? .7 : 1), iv = S.v?.opt.inv ? -1 : 1; if (In.dx || In.dy) { this.yaw = wrap(this.yaw - In.dx * sen); this.pitch = clamp(this.pitch + In.dy * sen * iv, -.62, 1.15); if (Math.abs(In.dx) + Math.abs(In.dy) > 1.5) this.free = 90; In.dx = In.dy = 0; } if (this.free > 0) this.free--; if (!h) return;
+    /* 올라탔을 때는 앞쪽 옆으로 돌아가 사냥꾼과 몬스터의 얼굴을 함께 담는다 */
+    if (h.act === 'ride' && h.rm) { if (this.free < 60) { const f = h.rm.ry + Math.PI, s = !h.rm.X.mv && angDiff(f, this.yaw) < 0 ? -1 : 1, k = ease(2.6, dt); this.yaw = wrap(this.yaw + angDiff(this.yaw, f + s * (h.rm.X.mv || .9)) * k); this.pitch += (.2 - this.pitch) * k; } return; }
     const m = this.lock; if (m) { if (m.st === 'dead' || (m.fade ?? 1) < .3 || Math.hypot(m.x - h.x, m.z - h.z) > 46) this.lock = null; else { const p = m.aimPt ? m.aimPt(b) : b.set(m.x, m.y + 2, m.z), dist = Math.hypot(p.x - h.x, p.z - h.z), want = Math.atan2(p.x - h.x, p.z - h.z), k = ease(dist < 3 ? 2.2 : 5.5, dt); if (this.free < 60) { this.yaw = wrap(this.yaw + angDiff(this.yaw, want) * k); const pi = clamp(.14 - Math.atan2(p.y - h.y - 1.6, dist + 3.5) * .6, -.25, .5); this.pitch += (pi - this.pitch) * ease(3, dt); } return; } }
     /* 마우스를 쓰지 않으면 걷는 쪽으로 천천히 돈다 */
     if (!this.free && !In.lock) { const sp = Math.hypot(h.vx, h.vz); if (sp > 1.5 && h.act !== 'draw') { const e = angDiff(this.yaw, Math.atan2(h.vx, h.vz)); if (Math.abs(e) < 2.5) this.yaw = wrap(this.yaw + e * ease(1.15 * Math.min(1, sp / 5), dt)); this.pitch += (.16 - this.pitch) * ease(1.2, dt); } const f = G.fightM; if (f && h.act !== 'draw' && G.fightT > 0) { const e = angDiff(this.yaw, dirTo(h, f)); this.yaw = wrap(this.yaw + e * ease(1.3, dt)); } }
   }
   update(dt, al) {
     this.t += dt; const h = G.me, cam = this.cam; if (this.cine) { this.cine(this, dt); this.finish(dt); return; } if (!h) return; const L = G.land, x = lerp(h.px, h.x, al), z = lerp(h.pz, h.z, al), y = lerp(h.py, h.y, al), sp = Math.hypot(h.vx, h.vz);
-    this.lift += (y - this.lift) * ease(Math.abs(y - this.lift) > 1.5 ? 14 : 9, dt); const low = h.act === 'down' || h.act === 'lie' ? .7 : h.act === 'ride' ? 1.1 : 1.42; a.set(x, this.lift + low, z); const k = ease(16, dt); this.p.x += (a.x - this.p.x) * k; this.p.z += (a.z - this.p.z) * k; this.p.y += (a.y - this.p.y) * ease(11, dt);
-    const aim = h.act === 'draw' || h.act === 'shoot' || h.act === 'rain', big = G.fightT > 0 && G.fightM ? G.fightM.camD || 1.6 : 0; let D = (aim ? 2.7 : 4.5 + big) + (h.act === 'ride' ? 3.6 : 0); D *= 1 + Math.max(0, this.pitch - .2) * .5; this.dist += (D - this.dist) * ease(3.2, dt); this.side += ((G.mode === 'result' ? sideW() / innerWidth * this.dist * .554 * cam.aspect : aim ? .62 : 0) - this.side) * ease(6, dt);
+    this.lift += (y - this.lift) * ease(Math.abs(y - this.lift) > 1.5 ? 14 : 9, dt); const low = h.act === 'down' || h.act === 'lie' ? .7 : h.act === 'ride' ? 1.1 - (h.rm ? (h.y - h.rm.y) * .36 : 0) : 1.42; a.set(x, this.lift + low, z); const k = ease(16, dt); this.p.x += (a.x - this.p.x) * k; this.p.z += (a.z - this.p.z) * k; this.p.y += (a.y - this.p.y) * ease(11, dt);
+    const aim = h.act === 'draw' || h.act === 'shoot' || h.act === 'rain', big = G.fightT > 0 && G.fightM ? G.fightM.camD || 1.6 : 0; let D = (aim ? 2.7 : 4.5 + big) + (h.act === 'ride' ? 2 : 0); D *= 1 + Math.max(0, this.pitch - .2) * .5; this.dist += (D - this.dist) * ease(3.2, dt); this.side += ((G.mode === 'result' ? sideW() / innerWidth * this.dist * .554 * cam.aspect : aim ? .62 : 0) - this.side) * ease(6, dt);
     const fov = (aim ? 46 + (h.lv > 2 ? -3 : 0) : 58) + (sp > 5.6 ? 6 : 0) + this.kick * 9; this.fov += (fov - this.fov) * ease(5, dt); this.kick *= Math.exp(-6 * dt);
     const cp = Math.cos(this.pitch), dir = c.set(Math.sin(this.yaw) * cp, -Math.sin(this.pitch), Math.cos(this.yaw) * cp), rt = d.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); const o = b.copy(this.p).addScaledVector(rt, this.side); o.y += aim ? .12 : .16;
     /* 땅과 나무에 막히면 다가온다. 당길 때는 빠르게, 돌아갈 때는 천천히 */
-    let q = 1; for (let i = 1; i <= 14; i++) { const e = i / 14 * this.dist, X = o.x - dir.x * e, Y = o.y - dir.y * e, Z = o.z - dir.z * e; if (Y < L.h(X, Z) + .28 || G.area && this.block(X, Y, Z)) { q = Math.max(.16, (i - 1) / 14); break; } } this.pull += (q - this.pull) * ease(q < this.pull ? 22 : 3.5, dt); const e = this.dist * this.pull;
-    cam.position.set(o.x - dir.x * e, o.y - dir.y * e, o.z - dir.z * e); const gy = L.h(cam.position.x, cam.position.z) + .24; if (cam.position.y < gy) cam.position.y = gy; a.copy(cam.position).add(dir); cam.up.set(0, 1, 0); cam.lookAt(a); this.finish(dt);
+    const gr = (X, Z) => Math.max(L.h(X, Z), L.water ?? -99), ex = -dir.x * this.dist, ez = -dir.z * this.dist; let ey = -dir.y * this.dist;
+    /* 큰 몬스터를 올려다볼 때도 카메라는 풀 위에 떠 있다 */
+    const up = clamp(gr(o.x + ex, o.z + ez) + .95 - o.y - ey, 0, 2.4); this.up += (up - this.up) * ease(up > this.up ? 12 : 4, dt); ey += this.up;
+    let q = 1; for (let i = 1; i <= 14; i++) { const t = i / 14, X = o.x + ex * t, Y = o.y + ey * t, Z = o.z + ez * t; if (Y < gr(X, Z) + .28 || G.area && this.block(X, Y, Z)) { q = Math.max(.16, (i - 1) / 14); break; } } this.pull += (q - this.pull) * ease(q < this.pull ? 22 : 3.5, dt); const e = this.pull;
+    cam.position.set(o.x + ex * e, o.y + ey * e, o.z + ez * e); const gy = gr(cam.position.x, cam.position.z) + .32; if (cam.position.y < gy) cam.position.y = gy; a.copy(cam.position).add(dir); cam.up.set(0, 1, 0); cam.lookAt(a); this.finish(dt);
   }
   block(x, y, z) { for (const s of G.area.near(x, z, .2)) if (s.tall && !s.off && Math.hypot(s.x - x, s.z - z) < s.r + .22) return true; return false; }
   finish(dt) {

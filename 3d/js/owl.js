@@ -4,7 +4,7 @@ import { SPEC, DRIVE, sin, cos, mix, cl, ss, wings, paws } from './poses.js';
 import { BRAIN, MOVESET, hold, aim, turnFace, hot, at, leap, openUp, walkTo, cast, open } from './acts.js';
 
 SPEC.owl = { roar: { hl: .30, he: .12, hp: .10, bp: -.18, by: .22 },
-  r: 1.5, flat: 1, turn: 2.7, pace: 4.3, top: 6.3, view: 2.7, look: ['chest'], seat: ['chest', 0, 4.45, -.62], tailR: 4, tailB: .4, flinch: { bz: -4, bp: -3, wo: 7, hl: 5 },
+  r: 1.5, flat: 1, meet: [11.2, .7, .5], turn: 2.7, pace: 4.3, top: 6.3, view: 2.7, look: ['chest'], seat: ['head', 0, 5.86, -.20, -.32], tailR: 4, tailB: .4, flinch: { bz: -4, bp: -3, wo: 7, hl: 5 },
   hits: {
     head: [['head', 0, 5.15, .38, 1.12]],
     wing: [['waL', 1.9, 3.95, -.2, .72], ['wbL', 3.5, 4.1, -.35, .70], ['wcL', 5.1, 4.1, -.5, .72], ['waR', -1.9, 3.95, -.2, .72], ['wbR', -3.5, 4.1, -.35, .70], ['wcR', -5.1, 4.1, -.5, .72]],

@@ -1,9 +1,11 @@
 /* 파일 읽기. 진행률을 모아서 알려 준다. */
 import * as THREE from '../lib/three.module.js';
 export const BASE = new URL('../assets/', import.meta.url).href; export const VER = '?v=1';
+/* 다시 구운 것만 번호를 올린다: 나머지는 이미 받아 둔 것을 그대로 쓴다 */
+const NEW = /^(tree\/(bush2?|cherry2?|elder|maple2?|oak)|f_sky\/h|house\/(hearth|smith|cook|gate))\.bin$/, ver = u => NEW.test(u) ? '?v=2' : VER;
 export const prog = { n: 0, d: 0, p: 0, on: null, say(k) { prog.p = k; prog.on?.(); } }; const tick = p => { prog.on?.(prog.d, prog.n); return p; };
 const track = p => { prog.n++; return p.then(x => { prog.d++; tick(); return x; }, e => { prog.d++; tick(); throw e; }); };
-const get = async (u, k) => { for (let i = 0; ; i++) { try { const r = await fetch(BASE + u + VER); if (!r.ok) throw Error(u + ' ' + r.status); return await r[k](); } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 400 * (i + 1))); } } };
+const get = async (u, k) => { for (let i = 0; ; i++) { try { const r = await fetch(BASE + u + ver(u)); if (!r.ok) throw Error(u + ' ' + r.status); return await r[k](); } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 400 * (i + 1))); } } };
 export const json = u => track(get(u, 'json'));
 export const gz = u => track(get(u, 'blob').then(async b => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()));
 export const bmp = (u, max) => track(get(u, 'blob').then(async b => { let o = { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }; let m = await createImageBitmap(b, o); if (max && m.width > max) { const k = max / m.width, n = await createImageBitmap(m, { ...o, resizeWidth: max, resizeHeight: Math.round(m.height * k), resizeQuality: 'high' }); m.close(); m = n; } return m; }));

@@ -73,8 +73,8 @@ function finale(m, how) {
 }
 /* 몬스터와 처음 마주친 순간: 얼굴을 비추고 이름을 띄운다 */
 function meet(m) {
-  m.met = 1; const D = MON[m.kind], h = G.me; if (NET.on || calmMotion.matches || G.talk || S.v.opt.intro === 0) { UI.title(D.n, D.sub, m.hard); return; } let t = 0; const q = V(), s = Math.random() < .5 ? 1 : -1, N = 150; G.talk = 'cine'; UI.cine(true); UI.title(D.n, D.sub, m.hard); h.inv = Math.max(h.inv, 190); h.vx = h.vz = 0;
-  G.cam.cine = (v, dt) => { t += dt * 60; if (t > N || v.skip) { v.skip = 0; v.cine = null; G.talk = false; v.yaw = dirTo(h, m); v.pitch = .16; v.p.set(h.x, h.y + 1.42, h.z); UI.cine(false); return; } m.aimPt(q); const a = m.ry + s * (.62 - t * .0016), R = m.r * 1.6 + 4.2 - t * .006; v.cam.position.set(q.x + Math.sin(a) * R, 0, q.z + Math.cos(a) * R); v.cam.position.y = Math.max(G.land.h(v.cam.position.x, v.cam.position.z) + .45, Math.min(q.y - .5, m.y + 1.9)); v.cam.up.set(0, 1, 0); q.y += .25; v.cam.lookAt(q); v.fov = 44; };
+  m.met = 1; const D = MON[m.kind], h = G.me; if (NET.on || calmMotion.matches || G.talk || S.v.opt.intro === 0) { UI.title(D.n, D.sub, m.hard); return; } let t = 0; const q = V(), N = 150, [R0 = m.r * 1.6 + 4.2, up = .25, A0 = .62, mid = 0] = m.X.meet || [], sees = s => { let n = 0; m.aimPt(q); for (let i = 0; i < 6; i++) { const a = m.ry + s * (A0 - i * .05); for (const r of [R0, R0 * .72]) n += G.area.free(q.x + Math.sin(a) * r, q.z + Math.cos(a) * r, .5) ? 1 : 0; } return n; }, L = sees(1) - sees(-1), s = L ? Math.sign(L) : Math.random() < .5 ? 1 : -1; G.talk = 'cine'; UI.cine(true); UI.title(D.n, D.sub, m.hard); h.inv = Math.max(h.inv, 190); h.vx = h.vz = 0;
+  G.cam.cine = (v, dt) => { t += dt * 60; if (t > N || v.skip) { v.skip = 0; v.cine = null; G.talk = false; v.yaw = dirTo(h, m); v.pitch = .16; v.p.set(h.x, h.y + 1.42, h.z); UI.cine(false); return; } m.aimPt(q); if (mid) { q.x = lerp(q.x, m.x, mid); q.y = lerp(q.y, m.y + m.up + m.topY * .55, mid); q.z = lerp(q.z, m.z, mid); } const a = m.ry + s * (A0 - t * .0016), R = R0 * (1 - t * .0009); v.cam.position.set(q.x + Math.sin(a) * R, 0, q.z + Math.cos(a) * R); v.cam.position.y = Math.max(G.land.h(v.cam.position.x, v.cam.position.z) + .45, Math.min(q.y - .5, m.y + 1.9)); v.cam.up.set(0, 1, 0); q.y += up; v.cam.lookAt(q); v.fov = 44; };
 }
 export const fell = (name, n) => UI.toast(`${name}님이 쓰러졌어요.${n < 3 ? ` ${n === 2 ? '한' : '두'} 번 더 쓰러지면 실패예요.` : ''}`, 'bad');
 G.addFaint = name => { const q = G.q; if (!q || G.over || q.end > 0) return; q.faints++; NET.ev?.(['ft', q.faints, name]); fell(name, q.faints); if (q.faints >= 3) G.finish(false, 'faint'); };
@@ -137,11 +137,17 @@ function lockOn() { const c = G.cam; if (c.lock) { c.lock = null; SND.play('ui')
 /* ── 그리기 ── */
 /* 움직이는 몸이 지난 장면에서 얼마나 옮겨 왔는지 알려 준다: 장면을 겹칠 때 몸이 번지지 않게 */
 const RP = new WeakMap(); function movers(g) { const L = g.mov; L.length = 0; const add = (o, p, up, r) => { let q = RP.get(o); if (!q) RP.set(o, q = [p.x, p.y, p.z]); const d = [p.x - q[0], p.y - q[1], p.z - q[2]], far = Math.hypot(...d) > 3; L.push([p.x, p.y + up, p.z, r, ...(far ? [0, 0, 0] : d)]); q[0] = p.x; q[1] = p.y; q[2] = p.z; }; for (const h of [G.me, ...G.pals.values()]) if (h?.body?.root.visible) add(h, h.body.root.position, 1, 1.7); for (const m of G.mons) if (m.b) add(m, m.b.root.position, (m.topY || 4) * .4, m.r * 2.6 + 2); critMovers(add); }
+/* 몬스터가 사냥꾼을 통째로 가리고 있으면 그 자리만 몸이 반쯤 비친다: 뒤에 있어도 내가 어디 있는지 보이게. 카메라가 몸에 닿으면(등 돌리고 달아날 때) 앞쪽 몸이 스르르 걷힌다 */
+let hid = 0, near = 0; function veil(dt) {
+  const s = U.uSee.value, a = W.g.cam.position, dx = s.x - a.x, dy = s.y - a.y, dz = s.z - a.z, L = Math.hypot(dx, dy, dz) || 1; let on = false, nr = 0;
+  if (s.w > 0) for (const m of G.mons) for (const q of m.hits || []) { const x = q.x - a.x, y = q.y - a.y, z = q.z - a.z, t = (x * dx + y * dy + z * dz) / L; nr = Math.max(nr, 1.35 - (Math.hypot(x, y, z) - q.r) / .8); if (G.me.act !== 'ride' && t > .4 && t < L - q.r * .3 && Math.hypot(x - dx * t / L, y - dy * t / L, z - dz * t / L) < q.r * .82) on = true; }
+  hid = clamp(hid + (on ? 4 : -3) * dt, 0, 1.6); near += (clamp(nr) - near) * ease(12, dt); U.uSeeM.value.set(smooth(0, 1, hid - .6), smooth(.02, .98, near));
+}
 const PUSH = Array.from({ length: 6 }, () => [0, 0, 0, 0]);
 export function render(dt, al = 1) {
   const g = W.g, h = G.me, ts = W.ts; G.al = al; W.t += dt * ts; U.uTime.value = W.t; if (G.land && W.world.id) {
     h?.lag?.mix(al); for (const p of G.pals.values()) { p.lag?.mix(al); if (p.body) p.body.root.visible = p.map === h.map; } for (const m of G.mons) { if (!m.lag) continue; m.lag.mix(al); m.b.blink(m.eye); m.tint(); }
-    G.cam.update(dt, al); { const c = G.cam.p; U.uSee.value.set(c.x, c.y - .35, c.z, h && !G.cam.cine && !G.live ? 1.5 : 0); } let i = 0; const P = U.uPush.value, add = (x, z, r, s) => { if (i < P.length) P[i++].set(x, z, r, s); }; if (h) add(h.x, h.z, .75, .85); for (const m of G.mons) if (m.up < 1) for (const d of m.discs.slice(0, 3)) add(d.x, d.z, d.r * 1.5, 1); if (G.bean) add(G.bean.x, G.bean.z, .6, .8); for (const s of G.small) if (s.t === 'sheep' && Math.hypot(s.x - G.cam.p.x, s.z - G.cam.p.z) < 16) add(s.x, s.z, .8, .7); while (i < P.length) P[i++].set(0, 0, 0, 0);
+    G.cam.update(dt, al); { const c = G.cam.p; U.uSee.value.set(c.x, c.y - .35, c.z, h && !G.cam.cine && !G.live ? 1.5 : 0); veil(dt); } let i = 0; const P = U.uPush.value, add = (x, z, r, s) => { if (i < P.length) P[i++].set(x, z, r, s); }; if (h) add(h.x, h.z, .75, .85); for (const m of G.mons) if (m.up < 1) for (const d of m.discs.slice(0, 3)) add(d.x, d.z, d.r * 1.5, 1); if (G.bean) add(G.bean.x, G.bean.z, .6, .8); for (const s of G.small) if (s.t === 'sheep' && Math.hypot(s.x - G.cam.p.x, s.z - G.cam.p.z) < 16) add(s.x, s.z, .8, .7); while (i < P.length) P[i++].set(0, 0, 0, 0);
     propFrame(dt * ts); spellFrame(dt * ts); UI.town(dt * ts); UI.critters(dt * ts, al); fxFrame(dt, ts); G.pt = G.t; W.world.update(g.cam);
     movers(g);
   } g.render(W.t); void PUSH;

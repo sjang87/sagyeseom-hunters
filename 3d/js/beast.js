@@ -1,6 +1,6 @@
 /* 큰 몬스터: 뼈대, 살갗, 털과 이끼, 눈, 떨어져 나가는 부위 */
 import * as THREE from '../lib/three.module.js';
-import { U, std, phys } from './mat.js'; import * as L from './load.js'; import { bin, faces, thinOn } from './model.js';
+import { U, std, phys, RIM } from './mat.js'; import * as L from './load.js'; import { bin, faces, thinOn } from './model.js';
 const C3 = a => new THREE.Color(...a), v = value => ({ value });
 /* 잔털 무늬: R 털 높이, G 저마다 다른 값. 이어 붙여도 티 나지 않는다 */
 let FUR = null;
@@ -29,7 +29,7 @@ export function skinMat(t, o = {}) {
 clearcoatRadiance*=smoothstep(.05,.8,kM.r);
 #endif
 reflectedLight.directDiffuse*=mix(.72,1.,kM.r);reflectedLight.directSpecular*=smoothstep(.1,.75,kM.r);${o.fLit || ''}`,
-    fEnd: `${o.fEnd || ''}gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*(.25+pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.));`,
+    fEnd: `${o.fEnd || ''}${o.rim ? RIM : ''}gl_FragColor.rgb+=uHit.rgb*hitK(uHit.a)*(.25+pow(1.-saturate(dot(normal,normalize(vViewPosition))),2.));`,
     after: s => { s.fragmentShader = s.fragmentShader.replace('#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal=normalize(mix(nonPerturbedNormal,normal,.72));\n#endif').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (o.coat ? `material.clearcoat=saturate(material.clearcoat*${o.coatK || 'kM.b'});` : '')); if (o.after) o.after(s); } });
   m.uTin = uni.uTin; return m;
 }
@@ -117,7 +117,7 @@ export class Beast {
     const { m, def, t } = this, G = this.root = new THREE.Group(); this.hit = v(new THREE.Vector4(1, .35, .2, 0)); this.b = {}; this.rest = {}; const list = m.meta.bones.map(([n, p, q]) => { const o = new THREE.Bone(); o.name = n; this.b[n] = o; this.rest[n] = new THREE.Vector3(...q); return o; });
     m.meta.bones.forEach(([n, p, q], i) => { const o = list[i]; o.position.set(...q); if (p >= 0) { o.position.sub(this.rest[m.meta.bones[p][0]]); list[p].add(o); } else G.add(o); o.userData.p = o.position.clone(); }); this.list = list; G.updateMatrixWorld(true); this.sk = new THREE.Skeleton(list);
     this.mesh = {}; const add = (k, geo, mat, o = {}) => { const s = new THREE.SkinnedMesh(geo, mat); s.bind(this.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = o.cast ?? true; s.receiveShadow = true; G.add(s); this.mesh[k] = s; return thinOn(s, G, def.reach || 2.4); };
-    const M = this.mat = def.mats(this), P = m.parts; add('body', P.body, M.body); if (def.sole) add('sole', soleGeo(P.body, def.sole), M.sole);
+    const M = this.mat = def.mats(this), P = m.parts, big = q => { if (def.big && q?.isMaterial) q.userData.big = 1; return q; }; Object.values(M).forEach(big); add('body', P.body, M.body); if (def.sole) add('sole', soleGeo(P.body, def.sole), M.sole);
     this.furs = []; 
     /* 털은 살갗과 똑같은 면 위에 자라야 한다: 멀어서 살갗이 성긴 그물로 바뀌면 털도 같은 단계로 */
     const furry = (k, g0, mat) => {
@@ -126,7 +126,7 @@ export class Beast {
     };
     if (M.fur) furry('fur', P.body, M.fur); for (const q of def.sets || []) if (M['fur_' + q]) furry('fur_' + q, P[q], M['fur_' + q]); this.shells([8, 12, 18, 24][this.g.level]);
     for (const k in P) if (k !== 'body' && M[k]) add(k, P[k], M[k]);
-    this.eyes = (def.eyes || []).map(e => { const o = new THREE.Group(), r = this.rest[e.bone]; o.position.set(e.c[0] - r.x, e.c[1] - r.y, e.c[2] - r.z); const ga = v(new THREE.Vector3(...e.dir).normalize()), ball = new THREE.Mesh(ICO, eyeMat({ ...def.eye, gaze: ga, hit: this.hit })); ball.scale.setScalar(e.r); ball.castShadow = true; ball.receiveShadow = true; o.add(ball); let lid = null; if (def.lid) { lid = [0, 1].map(i => { const q = new THREE.Group(), l = new THREE.Mesh(HALF[def.small ? 1 : 0], M.eyelid); l.scale.setScalar(e.r * 1.045); l.receiveShadow = true; q.add(l); o.add(q); return q; }); } this.b[e.bone].add(o); return { o, ball, lid, ga, e, base: ga.value.clone(), k: 0 }; });
+    this.eyes = (def.eyes || []).map(e => { const o = new THREE.Group(), r = this.rest[e.bone]; o.position.set(e.c[0] - r.x, e.c[1] - r.y, e.c[2] - r.z); const ga = v(new THREE.Vector3(...e.dir).normalize()), ball = new THREE.Mesh(ICO, big(eyeMat({ ...def.eye, gaze: ga, hit: this.hit }))); ball.scale.setScalar(e.r); ball.castShadow = true; ball.receiveShadow = true; o.add(ball); let lid = null; if (def.lid) { lid = [0, 1].map(i => { const q = new THREE.Group(), l = new THREE.Mesh(HALF[def.small ? 1 : 0], M.eyelid); l.scale.setScalar(e.r * 1.045); l.receiveShadow = true; q.add(l); o.add(q); return q; }); } this.b[e.bone].add(o); return { o, ball, lid, ga, e, base: ga.value.clone(), k: 0 }; });
     this.blink(0);
   }
   shells(n) { for (const [g, m] of this.furs) { g.instanceCount = n; m.uN.value = n; } }

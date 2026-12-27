@@ -288,6 +288,9 @@ def main(k, assets):
     if k == 'winter': grass = grass * np.clip(un1 * 3.4 - .15, 0, 1) * .8
     out = f'{assets}/f_{k}'; os.makedirs(out, exist_ok=True); q8 = lambda *c: (np.clip(np.stack(c, -1), 0, 1) * 255 + .5).astype(np.uint8)
     Image.fromarray(q8(lm[..., 0], lm[..., 1], uW)).save(out + '/land.webp', quality=92, method=6); Image.fromarray(q8(path, moss, grass)).save(out + '/mask.webp', quality=92, method=6)
+    if isle:  # 빗물이 파먹은 벼랑 가장자리는 걸을 수 있는 땅에서 뺀다: 가파른 곳을 막고 거리를 다시 잰다
+        from scipy.ndimage import label, distance_transform_edt as edt, binary_opening as bop, binary_fill_holes as fill
+        q = np.hypot(*np.gradient(gf(H, 1.), CELL)); ok = bop((D < 0) & (q < .62), iterations=2); lb, _ = label(ok); ok = lb == lb[int((R[1, 1] - X0) / CELL), int((R[1, 0] - X0) / CELL)]; ok = fill(ok); D = np.maximum(D, (edt(~ok) - edt(ok)) * CELL + .25).astype(np.float32)
     lo, hi = float(H.min()), float(H.max()); hh = ((H - lo) / (hi - lo) * 65535 + .5).astype(np.uint16); dd = np.clip((D + 32) * 2, 0, 255).astype(np.uint8)[::2, ::2]
     dl = hh.astype(np.int32); dl = np.diff(dl, axis=1, prepend=0).astype(np.int16)
     open(out + '/h.bin', 'wb').write(gzip.compress(dl.tobytes() + dd.tobytes(), 9))

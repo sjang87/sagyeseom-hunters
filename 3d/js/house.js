@@ -20,12 +20,12 @@ mat3 tfr(vec3 p,vec3 N,vec2 u){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(u),d=dFdy(u)
 hA=vC.a*(gl_FrontFacing?1.:.42);float n1=vf(vW.xz*1.7+vW.y*vec2(.9,1.3)),n2=vf(vec2(vW.x+vW.z,vW.y*.6)*.55+3.);if(vL<5||vL==8)hc*=.84+.34*n2;
 hW=vQ.y*smoothstep(.30,.62,n1+(hT.b-.5)*.5);hc=mix(hc,vL==6?hc*2.1+.04:hc*1.75+.018,hW*.62);
 vec3 wn=normalize(vN);if(!gl_FrontFacing)wn=-wn;hMo=vL==6||vL==9?0.:vQ.z*smoothstep(.02,.62,wn.y)*smoothstep(.40,.66,vf(vW.xz*.9+17.)*.62+n1*.42+(hT.b-.5)*.22);hc=mix(hc,mix(vec3(.052,.078,.016),vec3(.13,.155,.034),n1),hMo*.86);
-hG=vQ.x;diffuseColor.rgb=hG>0.?ht*.25:hc;`,
+hG=vQ.x;diffuseColor.rgb=hG>.7?vec3(.030,.026,.024)*(.6+n1):hG>0.?ht*.25:hc;`,
     fRough: 'roughnessFactor=mix(clamp(sRo(vL)+(.5-hT.b)*.22-hW*.10,.08,1.),.98,hMo);if(hG>0.&&hG<.6)roughnessFactor=.07;',
     fNor: 'metalnessFactor=sMe(vL);if(vL<9){vec3 q=hT*2.-1.;q.z=sqrt(max(.05,1.-dot(q.xy,q.xy)));q.xy*=sNo(vL)*(1.-.5*hMo);normal=normalize(tfr(-vViewPosition,normal,vT)*normalize(q));}',
     fLit: 'irradiance*=hA;radiance*=mix(hA,1.,.12);reflectedLight.directDiffuse*=mix(.70,1.,hA);reflectedLight.directSpecular*=smoothstep(.05,.7,hA);',
     trans: new THREE.Vector4(1, .95, .6, 3), trK: 'trK=vL==5?.9:vL==9&&hG==0.?.55:0.;',
-    fEnd: `if(hG>0.){float w=1.;if(hG<.6){vec3 V=normalize(vViewPosition);vec2 o=vT*2.3+V.xy*1.1;w=.28+1.25*smoothstep(.25,.85,vn(o)*.6+vn(o*2.7+5.)*.4);}gl_FragColor.rgb+=ht*hG*hG*(hG<.6?3.6:2.6)*w*(hG>.7?.92+.08*sin(uTime*7.+vW.x*5.)*sin(uTime*11.3+vW.z*3.):1.);}`,
+    fEnd: `if(hG>0.){float w=1.;if(hG<.6){vec3 V=normalize(vViewPosition);vec2 o=vT*2.3+V.xy*1.1;w=.28+1.25*smoothstep(.25,.85,vn(o)*.6+vn(o*2.7+5.)*.4);}if(hG>.7){vec3 p=vW*21.;float a=vn(p.xy+p.z*.7)*.5+vn(p.zy*1.3+p.x*.6+9.)*.5,b=vn(p.xz*2.7+p.y+3.),h=smoothstep(.40,.74,a*.72+b*.28+(hG-.85)*.5+.05*sin(uTime*1.7+vW.x*9.+vW.z*7.));gl_FragColor.rgb+=mix(vec3(.55,.030,.004),vec3(1.5,.50,.10),h*h)*h*hG*hG*3.2*(.9+.1*sin(uTime*7.+vW.x*5.)*sin(uTime*11.3+vW.z*3.));}else gl_FragColor.rgb+=ht*hG*hG*(hG<.6?3.6:2.6)*w;}`,
   }); MAT.shadowSide = THREE.DoubleSide; return MAT;
 }
 export async function house(name, level) { const [m, q] = await Promise.all([houseMat(level), bin(`house/${name}.bin`)]), g = new THREE.Group(); for (const [k, ge] of Object.entries(q.parts)) { const e = new THREE.Mesh(ge, m); e.castShadow = e.receiveShadow = true; e.userData.keep = 1; thinOn(e); if (q.meta.at?.[k]) e.position.set(...q.meta.at[k]); e.name = k; g.add(e); } g.name = name; return g; }

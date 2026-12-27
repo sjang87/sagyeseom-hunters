@@ -90,8 +90,11 @@ export function animate(h, dt) {
   /* 몸을 기울이기: 빠르게 돌 때 안쪽으로 */
   if (!o.lean && act === '') { const tr = clamp(angDiff(h.ryv ?? h.ry, h.ry) / Math.max(dt, .001) * .03, -.3, .3) * smooth(2, 6, h.vs); h.ln = (h.ln || 0) + (tr - (h.ln || 0)) * ease(7, dt); o.lean = [.03 * smooth(4, 7, h.vs), 0, -h.ln]; } h.ryv = h.ry;
   if (h.lookAt && act !== 'down' && act !== 'lie' && act !== 'roll' && act !== 'cover') o.look = h.lookAt;
-  f.root.position.set(h.x, h.y, h.z); f.root.rotation.set(0, ry, 0); f.step(dt, o); f.root.updateMatrixWorld(true); if (wt === 'bow' && h.str) string(h, act);
+  /* 올라탄 동안에는 이번 순간의 등에 꼭 붙고, 그 자리의 기울기를 따른다 */
+  let tx = 0, tz = 0; f.root.position.set(h.x, h.y, h.z); if (act === 'ride') { const m = h.rm || G.mons.reduce((a, b) => !a || Math.hypot(b.x - h.x, b.z - h.z) < Math.hypot(a.x - h.x, a.z - h.z) ? b : a, null); if (m?.X.seat) { m.seat(SV, SQ); SE.setFromQuaternion(SQ); const k = smooth(6, 20, h.at); tx = SE.x * k; tz = SE.z * k; if (h.at > 20 && SV.distanceTo(f.root.position) < 3) f.root.position.copy(SV); } }
+  h.tx = (h.tx || 0) + (tx - (h.tx || 0)) * ease(16, dt); h.tz = (h.tz || 0) + (tz - (h.tz || 0)) * ease(16, dt); f.root.rotation.set(h.tx, ry, h.tz, 'YXZ'); f.step(dt, o); f.root.updateMatrixWorld(true); if (wt === 'bow' && h.str) string(h, act);
 }
+const SV = V(), SQ = Q(), SE = new THREE.Euler(0, 0, 0, 'YXZ');
 /* 활줄과 메긴 화살 */
 const SG = new THREE.CylinderGeometry(.0022, .0022, 1, 5, 1).translate(0, .5, 0);
 export function bowString(h) { const W = h.body.W; if (!W || W.type !== 'bow') { h.str = null; return; } const m = new THREE.MeshStandardMaterial({ color: 0xd9cfb8, roughness: .6 }), a = [0, 1].map(() => { const s = new THREE.Mesh(SG, m); s.castShadow = false; W.parts.main.add(s); return s; }); h.str = a; }

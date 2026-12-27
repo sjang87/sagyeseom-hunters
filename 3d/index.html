@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b0f14">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-14 -14 28 28'%3E%3Cg id='p'%3E%3Cpath fill='%23ffb4cd' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3Cpath fill='%238fe0c0' transform='rotate(90)' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3Cpath fill='%23ffb067' transform='rotate(180)' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3Cpath fill='%23bcdcff' transform='rotate(270)' d='M0-1.600C-4.600-4.200-5.400-9.200 0-13.400 5.400-9.200 4.600-4.200 0-1.600Z'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="ui.css?v=1">
+<link rel="stylesheet" href="ui.css?v=2">
 </head>
 <body>
 <canvas id="cv" aria-label="게임 화면"></canvas>
@@ -38,6 +38,25 @@
 <div id="fade"></div>
 <div id="oops" hidden></div>
 <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;z-index:30">이 게임은 자바스크립트를 켜야 할 수 있어요.</p></noscript>
-<script type="module" src="js/boot.js?v=1"></script>
+<!-- 고칠 때마다 v 를 함께 올린다: 코드가 한꺼번에 새것으로 바뀐다 -->
+<script type="importmap">
+{ "imports": {
+  "./js/acts.js": "./js/acts.js?v=2", "./js/anim.js": "./js/anim.js?v=2", "./js/area.js": "./js/area.js?v=2", "./js/arms.js": "./js/arms.js?v=2",
+  "./js/audio.js": "./js/audio.js?v=2", "./js/beast.js": "./js/beast.js?v=2", "./js/body.js": "./js/body.js?v=2", "./js/boot.js": "./js/boot.js?v=2",
+  "./js/clouds.js": "./js/clouds.js?v=2", "./js/core.js": "./js/core.js?v=2", "./js/critters.js": "./js/critters.js?v=2", "./js/data.js": "./js/data.js?v=2",
+  "./js/door.js": "./js/door.js?v=2", "./js/fields.js": "./js/fields.js?v=2", "./js/fight.js": "./js/fight.js?v=2", "./js/flora.js": "./js/flora.js?v=2",
+  "./js/foe.js": "./js/foe.js?v=2", "./js/folk.js": "./js/folk.js?v=2", "./js/fx.js": "./js/fx.js?v=2", "./js/game.js": "./js/game.js?v=2",
+  "./js/gfx.js": "./js/gfx.js?v=2", "./js/hedge.js": "./js/hedge.js?v=2", "./js/hero.js": "./js/hero.js?v=2", "./js/house.js": "./js/house.js?v=2",
+  "./js/input.js": "./js/input.js?v=2", "./js/lag.js": "./js/lag.js?v=2", "./js/land.js": "./js/land.js?v=2", "./js/load.js": "./js/load.js?v=2",
+  "./js/mat.js": "./js/mat.js?v=2", "./js/menu.js": "./js/menu.js?v=2", "./js/model.js": "./js/model.js?v=2", "./js/mons.js": "./js/mons.js?v=2",
+  "./js/net.js": "./js/net.js?v=2", "./js/owl.js": "./js/owl.js?v=2", "./js/pic.js": "./js/pic.js?v=2", "./js/poses.js": "./js/poses.js?v=2",
+  "./js/props.js": "./js/props.js?v=2", "./js/rig.js": "./js/rig.js?v=2", "./js/rules.js": "./js/rules.js?v=2", "./js/saddle.js": "./js/saddle.js?v=2",
+  "./js/sky.js": "./js/sky.js?v=2", "./js/small.js": "./js/small.js?v=2", "./js/spell.js": "./js/spell.js?v=2", "./js/sun.js": "./js/sun.js?v=2",
+  "./js/tags.js": "./js/tags.js?v=2", "./js/town.js": "./js/town.js?v=2", "./js/turtle.js": "./js/turtle.js?v=2", "./js/ui.js": "./js/ui.js?v=2",
+  "./js/view.js": "./js/view.js?v=2", "./js/water.js": "./js/water.js?v=2", "./js/wear.js": "./js/wear.js?v=2", "./js/whale.js": "./js/whale.js?v=2",
+  "./js/world.js": "./js/world.js?v=2"
+} }
+</script>
+<script type="module" src="./js/boot.js?v=2"></script>
 </body>
 </html>

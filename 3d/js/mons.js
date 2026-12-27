@@ -49,7 +49,7 @@ export const LOOKS = {
       fur: furMat(b.t, { key: 'be', hit: b.hit, len: .024, rep: 10, droop: .15, root: .45, in: .5, tip: [1.25, 1.22, 1.15], trans: [1, .9, .55, 3] }),
     }),
   },
-  snail: {
+  snail: { big: 1,
     tex: { bc: ['tree/bark_c.webp', REP], bn: ['tree/bark_n.jpg', { ...REP, ...NOR }], lc: ['tree/cherry_c.webp', {}], ln: ['tree/cherry_n.jpg', NOR] },
     eye: { iris: .80, pupil: .46, slit: .82, c1: [.60, .22, .02], c2: [1, .66, .12], white: [.50, .34, .24], limb: .1 },
     eyes: [1, -1].map(s => ({ bone: s > 0 ? 'eyeCL' : 'eyeCR', c: [.76 * s, 3.50, 3.80], r: .25, dir: [.36 * s, .02, 1] })), lid: [-.78, 1.10, .55, .55], sole: [-3.40, 3.20, -.035],
@@ -64,7 +64,7 @@ export const LOOKS = {
       blossom: texMat(b.tex.lc, b.tex.ln, { key: 'bl', hit: b.hit, cut: 1, rough: .7, ns: .7, trans: [1, .82, .88, 3] }),
     }),
   },
-  turtle: {
+  turtle: { big: 1,
     sets: ['lid'],
     eye: { iris: .86, pupil: .36, slit: 1, c1: [.24, .10, .02], c2: [.78, .42, .08], white: [.30, .25, .18], limb: .12 },
     eyes: [1, -1].map(s => ({ bone: 'head', c: [.505 * s, 2.70, 3.93], r: .168, dir: [.80 * s, .08, .60] })), lid: [-.34, .92, .60, .60],
@@ -74,7 +74,7 @@ export const LOOKS = {
       cr_shell: cryMat({ hit: b.hit }), cr_head: cryMat({ hit: b.hit }), cr_paw: cryMat({ hit: b.hit }), eyelid: lidMat([.075, .075, .035], [.27, .23, .13], 1, .6, b.hit),
     }; },
   },
-  hedge: {
+  hedge: { big: 1,
     eye: { iris: 1.32, pupil: .52, slit: 1, c1: [.018, .008, .004], c2: [.20, .075, .015], white: [.05, .03, .02], limb: .16 },
     eyes: [1, -1].map(s => ({ bone: 'head', c: [.395 * s, 1.55, 2.80], r: .142, dir: [.74 * s, .10, .66] })), lid: [-.62, .98, .60, .60],
     mats: b => ({
@@ -85,7 +85,7 @@ export const LOOKS = {
       cr_back: cryMat({ hit: b.hit }), cr_head: cryMat({ hit: b.hit }), cr_paw: cryMat({ hit: b.hit }), eyelid: lidMat([.035, .019, .011], [.17, .10, .05], 2, .8, b.hit),
     }),
   },
-  owl: {
+  owl: { big: 1,
     eye: { iris: 1.06, pupil: .50, slit: 1, c1: [.80, .34, .01], c2: [1, .74, .05], white: [.03, .03, .03], limb: .06 },
     eyes: [1, -1].map(s => ({ bone: 'head', c: [.43 * s, 5.03, 1.095], r: .268, dir: [.22 * s, .0, 1] })), lid: [-.60, 1.05, .45, .45],
     mats: b => { const fe = (o = {}) => partMat({ key: 'fe', hit: b.hit, rough: .78, sway: '.03', trans: [.9, .95, 1, 3], tk: '.55', fMap: FEATHER, ...o }); return {
@@ -94,7 +94,7 @@ export const LOOKS = {
       feath: fe({ key: 'fd', fMap: DOWN }), prim: fe(), cov: fe(), tail: fe(), cr_head: cryMat({ hit: b.hit }), cr_wing: cryMat({ hit: b.hit }), cr_claw: cryMat({ hit: b.hit }), eyelid: lidMat([.075, .080, .095], [.25, .26, .30], 3, .9, b.hit),
     }; },
   },
-  whale: {
+  whale: { big: 1,
     tex: { bc: ['tree/bark_c.webp', REP], bn: ['tree/bark_n.jpg', { ...REP, ...NOR }], lc: ['tree/cherry_c.webp', {}], ln: ['tree/cherry_n.jpg', NOR] },
     eye: { iris: .92, pupil: .46, slit: 1, c1: [.02, .10, .30], c2: [.20, .62, .95], white: [.35, .36, .42], limb: .10, glow: .25 },
     eyes: [1, -1].map(s => ({ bone: 'head', c: [2.33 * s, 3.36, 5.62], r: .30, dir: [.92 * s, .02, .40] })), lid: [-.60, .95, .50, .50],

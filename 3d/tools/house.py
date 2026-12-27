@@ -358,8 +358,11 @@ def smith():
     sign(k, (xm, y + H - .75, z1 + .13), np.eye(3), 1.0, .62, draw=draw); pave(k, xm, x1 + .9, z1 - .1, z1 + 1.6)
     crate(k, (x1 + .75, 0, -.9), (.8, .6, .7), yaw=.2); crate(k, (x1 + .80, .6, -.86), (.55, .45, .5), yaw=-.25); barrel(k, (x1 + .72, 0, .25)); [k.beam((x0 - .32 - .13 * (i % 3), .10 + .20 * (i // 3), -2.0), (x0 - .32 - .13 * (i % 3) - .02, .10 + .20 * (i // 3), -.6), .16, .16, (.28, .20, .13), BEAM, bev=.05) for i in range(9)]
     return k
-_t = np.array([[0, 1, 0], [.94, -.33, 0], [-.47, -.33, .82], [-.47, -.33, -.82]]); EMBI = [0, 1, 2, 0, 2, 3, 0, 3, 1, 1, 3, 2]
-def emb(k, c, s): return A(*c) + _t @ ry(k.rng.random() * 6) * s, _t.copy(), np.zeros((4, 2))
+_g = (1 + 5 ** .5) / 2; _t = np.array([[-1, _g, 0], [1, _g, 0], [-1, -_g, 0], [1, -_g, 0], [0, -1, _g], [0, 1, _g], [0, -1, -_g], [0, 1, -_g], [_g, 0, -1], [_g, 0, 1], [-_g, 0, -1], [-_g, 0, 1]]) / (1 + _g * _g) ** .5
+EMBI = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+def emb(k, c, s):
+    '''숯덩이 하나: 울퉁불퉁하고 조금 납작하다. 붉게 타는 틈은 그릴 때 만든다(house.js)'''
+    q = _t * (.72 + .56 * k.rng.random((12, 1))) * (1.25, .82, .95) @ rx(k.rng.normal() * .5) @ ry(k.rng.random() * 6); return A(*c) + q * s, q / np.linalg.norm(q, axis=1, keepdims=True), np.zeros((12, 2))
 
 # ---------------------------------------------------------------- 지붕 종류
 def cone(k, y0, R, H, tint, p=1.35, n=None, ex=.21, w=.24, moss=.3, wood=DARK, fin=True, c=(0, 0, 0), sag=.0):
@@ -665,10 +668,46 @@ def hay():
         for i in range(60): p = A((k.rng.random() - .5) * .9, .23, (k.rng.random() - .5) * .5) if i % 2 else A(math.copysign(.44, k.rng.random() - .5), (k.rng.random() - .5) * .42, (k.rng.random() - .5) * .46); k.tube([p, p + k.rng.normal(size=3) * .055 + (A(0, .03, 0) if i % 2 else A(0, 0, 0))], [.006, .003], 3, ST, STR)
         k.pop()
     return k
+def ico(n):
+    V = [np.array(v) for v in _t]; F = np.array(EMBI).reshape(-1, 3).tolist()
+    for _ in range(n):
+        mid = {}; G = []
+        def m(a, b):
+            q = (min(a, b), max(a, b))
+            if q not in mid: mid[q] = len(V); V.append(nrm(V[a] + V[b]))
+            return mid[q]
+        for a, b, c in F: x, y, z = m(a, b), m(b, c), m(c, a); G += [[a, x, z], [x, b, y], [z, y, c], [x, y, z]]
+        F = G
+    return np.array(V), np.array(F)
+ICO2 = ico(2)
+def rock(k, c, sz, R=np.eye(3), tint=STONE, lay=PLA, moss=.35):
+    '''자연석: 둥근 덩어리를 여러 면으로 쳐낸다'''
+    r = k.rng; V = ICO2[0].copy(); F = ICO2[1]
+    for _ in range(9): n = nrm(r.normal(size=3)); d = .62 + .26 * r.random(); V -= np.maximum(0, V @ n - d)[:, None] * n * .92
+    for f, a in ((3.1, .035), (7.3, .014)): p = r.random(3) * 9; V *= 1 + a * (np.sin(V @ [f, f * .7, -f * .5] + p[0]) + np.sin(V @ [-f * .6, f, f * .8] + p[1]) + np.sin(V @ [f * .4, -f * .9, f] + p[2]))[:, None]
+    V = V / np.abs(V).max(0) * np.array(sz) / 2; fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); N = np.zeros_like(V); [np.add.at(N, F[:, i], fn) for i in range(3)]; N /= np.linalg.norm(N, axis=1, keepdims=True)
+    ed = np.zeros(len(V)); ct = np.zeros(len(V)); fu = fn / np.linalg.norm(fn, axis=1, keepdims=True)
+    for i in range(3): np.add.at(ed, F[:, i], 1 - (fu * N[F[:, i]]).sum(1)); np.add.at(ct, F[:, i], 1)
+    ax = np.abs(fn).argmax(1); uv = np.stack([np.where(ax[:, None] == 0, V[F][:, :, 2], V[F][:, :, 0]), np.where(ax[:, None] == 1, V[F][:, :, 2], V[F][:, :, 1])], 2) + r.random(2) * 3; W = np.clip(ed / ct * 9, 0, .8)
+    k.push(c, R); k.fix(V[F].reshape(-1, 3), N[F].reshape(-1, 3), uv.reshape(-1, 2), k.tone(tint, .16), lay, np.arange(len(F) * 3), W[F].ravel(), moss); k.pop()
+def log(k, a, b, r, tint=(.20, .135, .085), ch=(2., 3.), sides=11, seg=7):
+    '''통나무: 조금 휘고 껍질이 울퉁불퉁하다. ch 사이에서 까맣게 탄다'''
+    a, b = np.array(a, float), np.array(b, float); d = b - a; L = np.linalg.norm(d); d /= L; X = nrm(np.cross(d, [.31, .9, .2])); Y = np.cross(d, X); g = k.rng; bx, by = g.normal(size=2) * L * .035; ph = g.random(4) * 6.28; t = k.tone(tint); P = []; N = []; T = []; C = []; I = []; ou = g.random() * 3
+    f = lambda z, q: r * (1.06 - .20 * z) * (1 + .055 * math.sin(3 * q + ph[0] + z * 2) + .045 * math.sin(7 * q + ph[1] - z * 3) + .03 * math.sin(z * L * 17 + ph[2] + 2 * q))
+    for i in range(seg + 1):
+        z = i / seg; o = a + d * L * z + (X * bx + Y * by) * math.sin(z * PI); c = min(1, max(0, (z - ch[0]) / (ch[1] - ch[0]))); c = c * c * (3 - 2 * c)
+        for j in range(sides + 1): q = j / sides * 2 * PI; e = X * math.cos(q) + Y * math.sin(q); P.append(o + e * f(z, q % (2 * PI))); N.append(e); T.append((ou + z * L, j / sides * 2 * PI * r)); C.append(t * (1 - c) + np.array((.022, .019, .018)) * c)
+    for i in range(seg):
+        for j in range(sides): q = i * (sides + 1) + j; I += [q, q + 1, q + sides + 1, q + 1, q + sides + 2, q + sides + 1]
+    k.fix(P, N, T, C, BEAM, I, 0., .0)
+    for z, s in ((0, -1), (1, 1)):
+        o = a + d * L * z; Q = [o + d * s * r * .06] + [o + (X * math.cos(j / sides * 2 * PI) + Y * math.sin(j / sides * 2 * PI)) * f(z, j / sides * 2 * PI % (2 * PI)) for j in range(sides)]; E = [(ou, ou)] + [(ou + math.cos(j / sides * 2 * PI) * r, ou + math.sin(j / sides * 2 * PI) * r) for j in range(sides)]; k.fix(Q, [d * s] * (sides + 1), E, (.030, .025, .022) if z * (ch[1] < 2) else (.46, .33, .21), DECK, sum([[0, 1 + j, 1 + (j + 1) % sides] for j in range(sides)], []), 0., 0.)
 def hearth():
     '''광장 한가운데 모닥불 자리'''
-    k = Kit(98); k.lathe((0, 0, 0), [(0, 1.24), (.18, 1.24), (.18, 1.08), (0, 1.08)], 24, np.array(STONE) * .6, RUB); bricks_arc(k, (0, .13, 0), 1.18, 0, 2 * PI, 15, .46, .30, .36, axis='y'); k.lathe((0, .02, 0), [(0, 1.1), (.04, .7), (.06, 0)], 20, (.07, .062, .058), RUB)
-    for i in range(9): a = i * .698 + .2; k.beam((math.cos(a) * .78, .10, math.sin(a) * .78), (math.cos(a + 2.7) * .16, .92, math.sin(a + 2.7) * .16), .15, .15, (.115, .075, .05) if i % 3 else (.26, .18, .11), BEAM, bev=.045)
+    k = Kit(98); k.lathe((0, 0, 0), [(0, 1.24), (.18, 1.24), (.18, 1.08), (0, 1.08)], 24, np.array(STONE) * .6, RUB); k.lathe((0, .02, 0), [(0, 1.1), (.04, .7), (.06, 0)], 20, (.07, .062, .058), PLA)
+    for i in range(17): a = (i + .24 * k.rng.random()) / 17 * 2 * PI; q = k.rng.random(3); rock(k, (math.cos(a) * (1.17 + .05 * q[0]), .12, math.sin(a) * (1.17 + .05 * q[0])), (.37 + .07 * q[1], .32 + .14 * q[2], .45 + .05 * q[0]), ry(-a) @ rz(k.rng.normal() * .12), [(.42, .40, .37), (.36, .345, .33), (.47, .43, .37)][i % 3])
+    for i in range(8): a = i * .785 + .2 + k.rng.normal() * .07; log(k, (math.cos(a) * .80, .07, math.sin(a) * .80), (math.cos(a + 2.7) * .13, .90 + .16 * k.rng.random(), math.sin(a + 2.7) * .13), .062 + .026 * k.rng.random(), (.21, .14, .088) if i % 3 else (.30, .22, .145), (.30, .72))
+    for i in range(3): a = i * 2.1 + .9; log(k, (math.cos(a) * .52, .13, math.sin(a) * .52), (math.cos(a + 2.5) * .50, .20, math.sin(a + 2.5) * .50), .058, (.10, .07, .05), (.1, .5))
     for i in range(46): a, r = k.rng.random() * 6.28, .62 * k.rng.random() ** .6; k.fix(*emb(k, (math.cos(a) * r, .10 + .10 * (1 - r), math.sin(a) * r), .05 + .04 * k.rng.random()), (1., .26 + .22 * k.rng.random(), .045), FLAT, EMBI, 0., 0., .75 + .25 * k.rng.random())
     for i in range(4):
         a = i * PI / 2 + PI / 4; k.push((math.cos(a) * 2.75, 0, math.sin(a) * 2.75), ry(-a + PI / 2)); k.lathe((-.95, .23, 0), [(0, 0), (0, .235), (1.9, .225), (1.9, 0)], 14, (.27, .185, .115), BEAM, R=rz(-PI / 2), moss=.5); k.box((0, .42, 0), (1.72, .05, .30), (.42, .29, .18), BEAM, bev=.015); [k.lathe((s * .955, .23, 0), [(-.002, .225), (.002, 0)], 14, (.52, .38, .24), DECK, R=rz(-s * PI / 2)) for s in (1, -1)]; k.pop()

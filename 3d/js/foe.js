@@ -6,6 +6,7 @@ import { hitMe, heal, pickup, rare, strikeMon, shotHit, hittable, detonate, KEGS
 const DT = 1 / 60, r2 = v => Math.round(v * 100) / 100; export const num = (v, a = -1e6, b = 1e6) => { v = +v; return Number.isFinite(v) ? clamp(v, a, b) : 0; };
 /* 쓰러지는 장면: 마지막 울부짖음, 넘어가기, 갈무리할 수 있는 때 */
 export const FALL = [54, 84], FALLT = 112;
+const SQ = new THREE.Quaternion(), SE = new THREE.Euler(), SV = V();
 export function cast(...e) { e = e.map(v => typeof v === 'number' ? r2(v) : v); doEv(e); NET.ev?.(e); }
 export const uidMon = u => G.mons.find(m => m.uid === u);
 /* 바닥에 그린 모양 안에 있나: c 원, d 가운데가 빈 원, n 부채꼴, l 길쭉한 네모 */
@@ -148,8 +149,14 @@ export class Foe {
     if (k === FALL[1]) { SND.play('fall', this); G.cam.shake(1 * clamp(1.4 - gdist(this, G.me) / 30, .1, 1)); FX.fallen(this); FX.word(this.x, this.y + this.topY * .8 + 1, this.z, '토벌!', '#ffe45e', 1); if (G.bean && gdist(G.bean, this) < 30) { G.bean.joy = 150; SND.play('hi', G.bean); } } if (k === FALL[1] + 14) { SND.play('land', this); G.cam.shake(.2); FX.dust(this.x, this.y, this.z, 8); }
   }
   ridden() { const h = G.me; if (h && h.act === 'ride' && h.rm === this) return true; for (const p of G.pals.values()) if (p.act === 'ride' && p.map === G.me.map && Math.hypot(p.x - this.x, p.z - this.z) < 5) return true; return false; }
-  /* 올라탄 자리(세계) */
-  seat(p, q) { const [n, x, y, z] = this.X.seat, r = this.rig, i = r.ix[n]; p.set(x, y, z).sub(this.b.rest[n]).multiplyScalar(r.sm[i]).applyQuaternion(r.qm[i]).add(r.pm[i]).applyMatrix4(this.b.root.matrix); if (q) q.copy(this.b.root.quaternion).multiply(r.qm[i]); return p; }
+  /* 올라탄 자리(세계): 그 자리 살갗이 따르는 뼈들을 똑같이 섞는다. 뒤의 두 수는 겉면의 앞뒤, 좌우 기울기 */
+  seat(p, q) {
+    const [, x, y, z, a = 0, c = 0] = this.X.seat, r = this.rig, w = this.seatW ||= this.skinAt(x, y, z); p.set(0, 0, 0); SQ.set(0, 0, 0, 0);
+    for (const [i, k] of w) { p.addScaledVector(SV.set(x, y, z).sub(r.rest[i]).multiplyScalar(r.sm[i]).applyQuaternion(r.qm[i]).add(r.pm[i]), k); const o = r.qm[i], s = SQ.dot(o) < 0 ? -k : k; SQ.set(SQ.x + o.x * s, SQ.y + o.y * s, SQ.z + o.z * s, SQ.w + o.w * s); }
+    p.applyMatrix4(this.b.root.matrix); if (q) q.copy(this.b.root.quaternion).multiply(SQ.normalize()).multiply(SQ.setFromEuler(SE.set(a, 0, c, 'YXZ'))); return p;
+  }
+  /* 가장 가까운 살갗 점의 [뼈, 무게] */
+  skinAt(x, y, z) { const A = this.b.m.parts.body.attributes, P = A.position.array, J = A.skinIndex, W = A.skinWeight; let b = 0, d = 1e9; for (let i = 0, n = P.length / 3; i < n; i++) { const e = (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - y) ** 2 + (P[i * 3 + 2] - z) ** 2; if (e < d) { d = e; b = i; } } const w = [0, 1, 2, 3].map(k => [J.getComponent(b, k), W.getComponent(b, k)]).filter(e => e[1] > .02), t = w.reduce((s, e) => s + e[1], 0); return w.map(e => [e[0], e[1] / t]); }
   at(n, x, y, z, out = V()) { const r = this.rig, i = r.ix[n]; return out.set(x, y, z).sub(this.b.rest[n]).multiplyScalar(r.sm[i]).applyQuaternion(r.qm[i]).add(r.pm[i]).applyMatrix4(this.b.root.matrix); }
   /* 자세를 계산하고 맞는 자리를 세계로 옮긴다 */
   drive(dt) {
