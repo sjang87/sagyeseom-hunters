@@ -1,7 +1,7 @@
 /* 마을: 사람들이 하는 일, 대화할 때의 카메라, 불과 연기, 드나들기 */
 import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, PI, TAU, clamp, lerp, rnd, pick, angDiff, dirTo, gdist, ease, smooth, calmMotion } from './core.js';
-import { EMOTE, TOWN } from './data.js'; import { W, enter, place, dressMe, fit, render, step } from './game.js'; import { Folk } from './folk.js'; import { dress } from './wear.js'; import { sample, copy, mix, pose } from './anim.js';
+import { EMOTE, TOWN } from './data.js'; import { W, enter, place, dressMe, fit, ready, render, step } from './game.js'; import { Folk } from './folk.js'; import { dress } from './wear.js'; import { sample, copy, mix, pose } from './anim.js';
 import { rod, split } from './body.js'; import { loadProps, prop } from './props.js'; import { put, fire } from './fx.js'; import { cryMat } from './beast.js'; import { std } from './mat.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { save, newSave, loadLocal, cleanName } from './rules.js'; import { In } from './input.js'; import { X, toast, oneTip, story } from './ui.js';
 const Q = () => new THREE.Quaternion(), va = V(), vb = V(), vc = V(), qa = Q(), up = V(0, 1, 0);
 /* at: [기준이 되는 건물, 옆, 앞, 도는 각, 바닥 높이]. 건물이 없으면 마을 좌표 그대로 */
@@ -123,7 +123,7 @@ function dressing() {
   const sp = (id, n, x, z, r, hy) => ({ id, n, x, z, y: G.land.h(x, z), r, hy }); G.spots = [sp('board', '의뢰판', 11.35, -10.75, 2.6, 2.7), sp('gate', '출발하는 문', 0, 31.4, 3.4, 3), sp('home', '내 보관함', -13.89, -25.96, 2.5, 1.5), sp('fire', '모닥불', 0, 2.3, 4.1, 1.9), sp('dummy', '허수아비', -7.3, 15.3, 0, 2.6)]; { const c = G.spots[2]; G.area.addSolid(c.x, c.z, .62); } const d = G.spots[4]; G.dummy = { x: d.x, y: d.y, z: d.z };
   const m = W.world.hs?.getObjectByName('dummy'); dm = m ? { o: m, q: m.quaternion.clone(), h: 0 } : null; dT.set(0, 0, 0); dV.set(0, 0, 0); hearths();
 }
-async function warm() { fit(); G.mode = 'village'; W.ts = 1; step(1); for (const n of who) n.near = 3; for (let i = 0; i < 2; i++) { render(1 / 60, 1); await new Promise(f => setTimeout(f)); } G.mode = 'load'; }
+async function warm() { fit(); G.mode = 'village'; W.ts = 1; step(1); for (const n of who) n.near = 3; G.mode = 'load'; await ready(); G.mode = 'village'; for (let i = 0; i < 2; i++) { render(1 / 60, 1); await new Promise(f => setTimeout(f)); } G.mode = 'load'; }
 /* 처음 온 날: 문 밖 하늘에서 광장으로 내려온다 */
 function fly(done) {
   const h = G.me; if (calmMotion.matches) { done(); return; } let t = 0; const N = 330, e = V(h.x - Math.sin(h.ry) * 4.6, h.y + 2.35, h.z - Math.cos(h.ry) * 4.6), g = e.z > 20, m = g ? V(e.x + 9, h.y + 6, e.z + 1) : V(e.x + 4.5, h.y + 8, e.z + 11), C = new THREE.CatmullRomCurve3([V(24, h.y + 25, 66), V(g ? 19 : 13, h.y + 15.5, g ? 47 : 38), m, e]), D = new THREE.CatmullRomCurve3([V(0, h.y + 5, -12), V(0, h.y + 4.6, -8), V(0, h.y + 3.4, -2), V(h.x + Math.sin(h.ry) * 6, h.y + 1.35, h.z + Math.cos(h.ry) * 6)]), p = V(), q = V(); G.talk = 'cine'; UI.cine(true);

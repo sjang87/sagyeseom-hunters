@@ -87,6 +87,8 @@ class Trail {
   }
   dispose() { this.me.removeFromParent(); this.ge.dispose(); this.m.dispose(); }
 }
+/* 사냥 중에 처음 나오는 것의 셰이더를 미리 준비하려고 하나 만들어 둔 것(보이지 않는다) */
+let smp = null; export const fxSamples = () => { smp ||= new Trail(gfx); };
 /* ── 숫자와 글자 ── 화면 위에 글자로 띄운다 */
 class Words {
   constructor(el) { this.el = el; this.L = []; this.pool = []; if (!el) return; for (let i = 0; i < 30; i++) { const s = document.createElement('div'); s.className = 'fw'; s.appendChild(document.createElement('b')); el.appendChild(s); this.pool.push(s); } this.o = {}; }

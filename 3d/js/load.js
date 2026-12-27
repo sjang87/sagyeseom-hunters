@@ -1,7 +1,7 @@
 /* 파일 읽기. 진행률을 모아서 알려 준다. */
 import * as THREE from '../lib/three.module.js';
 export const BASE = new URL('../assets/', import.meta.url).href; export const VER = '?v=1';
-export const prog = { n: 0, d: 0, on: null }; const tick = p => { prog.on?.(prog.d, prog.n); return p; };
+export const prog = { n: 0, d: 0, p: 0, on: null, say(k) { prog.p = k; prog.on?.(); } }; const tick = p => { prog.on?.(prog.d, prog.n); return p; };
 const track = p => { prog.n++; return p.then(x => { prog.d++; tick(); return x; }, e => { prog.d++; tick(); throw e; }); };
 const get = async (u, k) => { for (let i = 0; ; i++) { try { const r = await fetch(BASE + u + VER); if (!r.ok) throw Error(u + ' ' + r.status); return await r[k](); } catch (e) { if (i > 2) throw e; await new Promise(f => setTimeout(f, 400 * (i + 1))); } } };
 export const json = u => track(get(u, 'json'));

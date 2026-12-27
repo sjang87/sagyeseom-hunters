@@ -152,10 +152,10 @@ function spot(id) { if (id === 'board' || id === 'gate') UI.open('board'); else 
 
 /* ── 불러오는 동안 ── */
 let done0 = [0, 0], shown = 0, ot = 0;
-const bar = () => { const [d, n] = done0, k = prog.n > n ? (prog.d - d) / (prog.n - n) : 0; shown = Math.max(shown, k * .96); const i = $('#load .pg i'); if (i) i.style.width = shown * 100 + '%'; };
+const bar = () => { const [d, n] = done0, k = prog.n > n ? (prog.d - d) / (prog.n - n) : 0; shown = Math.max(shown, k * .74 + prog.p * .24); const i = $('#load .pg i'); if (i) i.style.width = shown * 100 + '%'; };
 function load(on, def) {
   const e = $('#load'); clearTimeout(ot); if (!on) { const i = $('.pg i', e); if (i) i.style.width = '100%'; e.classList.add('out'); ot = setTimeout(() => { e.hidden = true; e.replaceChildren(); }, 560); prog.on = null; if (onMap()) In.grab(); return; }
-  noBanner(); $('#mtitle').hidden = true; cine(false); map(false); const p = bigPic('f_' + def.f); e.style.backgroundImage = p ? `url(${p})` : ''; e.innerHTML = `<div class="lt"><p>${esc(def.type ? FIELD[def.f].n + ' · ' + QTYPE[def.type] : def.sub || '')}</p><h2>${esc(def.n)}</h2><p class="tip">${esc(def.tip || oneTip())}</p></div>${ORN('', 1)}<div class="pg"><i></i></div>`; e.hidden = false; e.classList.remove('out'); done0 = [prog.d, prog.n]; shown = 0; prog.on = bar;
+  noBanner(); $('#mtitle').hidden = true; cine(false); map(false); const p = bigPic('f_' + def.f); e.style.backgroundImage = p ? `url(${p})` : ''; e.innerHTML = `<div class="lt"><p>${esc(def.type ? FIELD[def.f].n + ' · ' + QTYPE[def.type] : def.sub || '')}</p><h2>${esc(def.n)}</h2><p class="tip">${esc(def.tip || oneTip())}</p></div>${ORN('', 1)}<div class="pg"><i></i></div>`; e.hidden = false; e.classList.remove('out'); done0 = [prog.d, prog.n]; shown = prog.p = 0; prog.on = bar;
 }
 function fatal(e) {
   const d = $('#oops'), m = String(e?.message || e), [h, t] = m === 'lost' ? ['그래픽 장치가 잠깐 멈췄어요', '저장한 내용은 그대로 있어요. 다시 열면 화면 품질을 한 단계 낮춰서 이어 갈게요.'] : /webgl|context/i.test(m) ? ['이 브라우저에서는 3D를 그릴 수 없어요', '크롬이나 엣지 최신판에서 열어 주세요. 그래도 안 되면 브라우저 설정에서 ‘하드웨어 가속’을 켜 주세요.'] : ['불러오다가 멈췄어요', '인터넷 연결을 확인하고 다시 열어 주세요. 저장한 내용은 그대로 있어요.'];

@@ -3,7 +3,7 @@ import * as THREE from '../lib/three.module.js';
 import { G, S, FX, UI, SND, NET, V, TAU, PI, clamp, lerp, rnd, pick, roll1, angDiff, dirTo, gdist, ease, smooth, wrap, calmMotion } from './core.js';
 import { MON, QMAP, QTYPE, ITEM, FIELD, TOWN, WEAPON, ARMOR } from './data.js'; import { Gfx } from './gfx.js'; import { U } from './mat.js'; import { World, dump } from './world.js'; import { View, sideW } from './view.js'; import { Area } from './area.js'; import { Lag } from './lag.js';
 import { In } from './input.js'; import './audio.js'; import { STYLE, HAIR, SKIN, DYE, calcStat, have, gain, save } from './rules.js'; import { Hunter, updMe, moveBody } from './hero.js'; import { bowString, animate } from './body.js'; import { Foe, updHaz, tailClear, resetUid, cast, FALL } from './foe.js'; import { curItem, hittable, revive, target, KEGS } from './fight.js';
-import { newSmall, updSmall, Bean } from './small.js'; import { fxInit, fxField, fxClear, fxStep, fxFrame, uFx, put } from './fx.js'; import { initProps, loadProps, buildCamp, propFrame, clearProps, hideTail } from './props.js'; import { critInit, critField, critLoad, critClear, critMovers } from './critters.js'; import { spellInit, spellFrame, spellClear, spellField, spellWorld } from './spell.js'; import { Folk } from './folk.js'; import { wear, bare } from './wear.js'; import { weapon } from './arms.js'; import { Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { drop } from './load.js'; import { dropBin } from './model.js'; import { LOOK } from './fields.js';
+import { newSmall, updSmall, Bean } from './small.js'; import { fxInit, fxField, fxClear, fxStep, fxFrame, fxSamples, uFx, put } from './fx.js'; import { initProps, loadProps, buildCamp, propFrame, propSamples, clearProps, hideTail } from './props.js'; import { critInit, critField, critLoad, critClear, critMovers } from './critters.js'; import { spellInit, spellFrame, spellSamples, spellClear, spellField, spellWorld } from './spell.js'; import { Folk } from './folk.js'; import { wear, bare } from './wear.js'; import { weapon } from './arms.js'; import { Beast } from './beast.js'; import { LOOKS } from './mons.js'; import { drop, prog } from './load.js'; import { dropBin } from './model.js'; import { LOOK } from './fields.js';
 const DT = 1 / 60;
 /* 그림 쪽에서 들고 있는 것 */
 export const W = { g: null, world: null, pool: new Map(), ts: 1, t: 0, fps: 60, ready: false, crit: null };
@@ -32,10 +32,12 @@ export function place(p) { const h = G.me; h.put(p.x, p.z, p.ry); h.ry = h.ryv =
 async function stock(kinds) { await Promise.all(kinds.map(async k => { const b = await Beast.load(W.g, k, LOOKS[k]); if (!W.pool.has(k)) W.pool.set(k, []); W.pool.get(k).push(b); })); }
 export function newFoe(kind, o) { const b = W.pool.get(kind)?.pop(); if (!b) return null; const m = new Foe(kind, o); m.body(b); W.g.scene.add(b.root); m.lag = new Lag(b.root, b.list); return m; }
 export function fit() { const g = W.g, c = g.r.domElement; g.size(c.clientWidth || innerWidth, c.clientHeight || innerHeight, Math.min(devicePixelRatio || 1, W.dprMax || 1.5)); }
+/* 쓰일 셰이더를 모두 모아 한꺼번에 준비한다. 사냥 중에 처음 나오는 것들도 표본을 만들어 함께 */
+export async function ready() { G.cam.update(1 / 60, 1); UI.critters(1 / 60, 1); fxSamples(); propSamples(); spellSamples(); await W.g.prep(prog.say); }
 /* 처음 그릴 때 멈칫하지 않게, 가려진 동안 한 번 그려 둔다 */
 async function warm() {
   fit(); const g = W.g, h = G.me, q = [...W.pool.values()].flat(), d = V(Math.sin(G.cam.yaw), 0, Math.cos(G.cam.yaw)); for (const b of q) { b.root.position.set(h.x, h.y, h.z).addScaledVector(d, 9); g.scene.add(b.root); } for (const t of ['dust', 'sparks', 'boom']) FX[t](h.x + d.x * 5, h.y + 1, h.z + d.z * 5, t === 'boom' ? 2 : 6, t === 'boom' ? 1 : '#fff'); G.tele.push({ s: 'c', x: h.x + d.x * 5, z: h.z + d.z * 5, a: 1, b: 0, c: 0, d: 60, t: 1 });
-  step(1); for (let i = 0; i < 2; i++) { render(1 / 60, 1); await new Promise(f => setTimeout(f)); } G.tele.length = 0; fxClear(); for (const b of q) b.root.removeFromParent();
+  step(1); await ready(); for (let i = 0; i < 2; i++) { render(1 / 60, 1); await new Promise(f => setTimeout(f)); } G.tele.length = 0; fxClear(); for (const b of q) b.root.removeFromParent();
 }
 export async function startHunt(qid) {
   const def = QMAP[qid]; if (!def) return; G.mode = 'load'; SND.music(''); In.free(); UI.load(true, def); const t0 = performance.now();
