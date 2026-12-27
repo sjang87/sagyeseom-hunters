@@ -1,7 +1,7 @@
 /* 화면 위에 얹는 것들: 상태 표시, 알림, 대화, 지도, 불러오는 화면, 손가락 조작 */
 import { G, S, UI, SND, NET, V, PI, TAU, clamp, gdist, pick } from './core.js';
 import { ITEM, MON, QMAP, QTYPE, QUEST, SHARP, ELEM, VERB, TIPS, STORY, FIELD, NPCSAY } from './data.js';
-import { In, isTouch } from './input.js'; import { sharpLv, have, save } from './rules.js'; import { curItem, nextItem, pouch, target, carvable, nearMon } from './fight.js'; import { FALL } from './foe.js';
+import { In, isTouch } from './input.js'; import { sharpLv, have, save } from './rules.js'; import { curItem, nextItem, pouch, target, carvable, nearMon } from './fight.js'; import { FALL } from './foe.js'; import { PLAN } from './gather.js';
 import { prog } from './load.js'; import { itemPic, wepPic, monPic, bigPic, ORN, glyph } from './pic.js'; import { mark, markSvg, markName, spread } from './marks.js';
 export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,19 +16,42 @@ const onField = () => G.mode === 'field', onMap = () => G.mode === 'field' || G.
 /* ── 상태 표시 ── */
 const P = V(), o3 = {}; let tg = null;
 const at3 = (x, y, z) => G.cam.scr(P.set(x, y, z), o3);
-/* 가까운 채집 자리 위에 지도와 같은 그림을 띄운다. 싸우는 동안과 이야기하는 동안에는 숨긴다 */
-const NH = { herb: .95, mush: .8, ore: 1.45, bone: 1.05, hive: 1.4, vine: 1.45, fruit: 1.25, crop: 1.45, bug: 1.05 }, NR = 12, nd = []; let ndOn = 0;
+/* 캐거나 갈무리하느라 손이 바쁜 동안. 손에 넣은 뒤에는 이어서 할 수 있으니 안내를 다시 보여 준다 */
+const hands = h => h.act === 'near' || (h.act === 'gather' || h.act === 'carve' || h.act === 'revive') && h.at < (PLAN[h.gt]?.out ?? 0);
+/* 눈앞에 띄우는 그림: 가까운 채집 자리와 흔적, 잘린 꼬리와 갈무리할 몸 위에 지도와 같은 그림을 띄운다 */
+const UP = { herb: .95, mush: .8, ore: 1.45, bone: 1.05, hive: 1.4, vine: 1.45, fruit: 1.25, crop: 1.45, bug: 1.05, trace: .8, tail: 1.5 }, pins = [];
+/* 지금 띄울 것 일곱 개까지. 의뢰로 모으는 것과 갈무리할 것은 멀리서도 보이고, 싸우는 동안에는 모두 숨긴다 */
+function pinned(h) {
+  const q = G.q, F = G.area, L = [], add = (o, k, r, up = UP[k] || 1) => { const d = Math.hypot(o.x - h.x, o.z - h.z); if (d < r) L.push({ o, k, r, up, d: r > 20 ? d - 100 : d }); };
+  if (G.mons.some(m => m.st !== 'dead' && m.met && m.st !== 'calm' && gdist(m, h) < 34)) return L;
+  const want = q && !G.over && q.def.type === 'gather' ? q.def.need[0] : ''; for (const n of F.nodes) if (n.n > 0) add(n, n.t, n.t === want ? 48 : 12);
+  if (q && !G.over && q.def.mon.length) for (const t of F.traces || []) if (!t.got) add(t, 'trace', 30);
+  for (const t of G.tails) if (t.n > 0 && t.t > 70) add(t, 'tail', 90); for (const m of G.mons) if (carvable(m)) add(m, 'carve', 90, (m.topY || 3) * .7);
+  return L.sort((a, b) => a.d - b.d).slice(0, 7);
+}
 function near(quiet) {
-  const h = G.me, box = el.near; if (!nd.length) for (let i = 0; i < 7; i++) { const e = document.createElement('i'); box.append(e); nd.push({ e, k: '', o: null }); }
-  if (X.tick % 8 === 0 || quiet) { const busy = quiet || !onField() || G.mons.some(m => m.st !== 'dead' && m.met && m.st !== 'calm' && gdist(m, h) < 34); const L = busy ? [] : G.area.nodes.filter(n => n.n > 0 && Math.hypot(n.x - h.x, n.z - h.z) < NR).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)).slice(0, nd.length); /* 이미 떠 있던 것은 제자리를 지킨다 */ for (const q of nd) if (q.o && !L.includes(q.o)) q.o = null; for (const n of L) if (!nd.some(q => q.o === n)) { const q = nd.find(q => !q.o); q.o = n; if (q.k !== n.t) { q.k = n.t; q.e.innerHTML = markSvg(n.t); } } ndOn = L.length; }
-  if (!ndOn) { set('nr', 0, () => box.hidden = true); return; } set('nr', 1, () => box.hidden = false);
-  for (const q of nd) { const n = q.o; let a = 0; if (n && n.n > 0 && !(tg && tg.o === n) && h.act !== 'gather') { const d = Math.hypot(n.x - h.x, n.z - h.z), /* 멀수록 조금 높이 띄워 사냥꾼 몸에 가리지 않게 한다 */ p = at3(n.x, n.y + (NH[n.t] || 1) + clamp((d - 2.2) * .13, 0, .62), n.z); a = p.back ? 0 : clamp((NR - d) / 3) * .92; if (a > .01) q.e.style.transform = `translate(${(p.x * innerWidth).toFixed(1)}px,${(p.y * innerHeight).toFixed(1)}px) scale(${(1.12 - d * .035).toFixed(3)})`; } const s = a.toFixed(2); if (q.a !== s) { q.a = s; q.e.style.opacity = s; } }
+  const h = G.me, box = el.near; if (!pins.length) for (let i = 0; i < 7; i++) { const e = document.createElement('i'); box.append(e); pins.push({ e, o: null, k: '' }); }
+  if (quiet || X.tick % 8 === 0) {
+    const L = quiet || !onField() ? [] : pinned(h); for (const p of pins) if (p.o && !L.some(n => n.o === p.o)) p.o = null;
+    /* 이미 떠 있던 것은 제자리를 지킨다 */
+    for (const n of L) { const p = pins.find(p => p.o === n.o) || pins.find(p => !p.o); if (p.k !== n.k) p.e.innerHTML = markSvg(n.k); p.o = n.o; p.k = n.k; p.r = n.r; p.up = n.up; }
+  }
+  const on = pins.some(p => p.o); set('nr', on, v => box.hidden = !v); if (!on) return;
+  for (const p of pins) {
+    const o = p.o; let a = 0;
+    if (o && !(tg && tg.o === o) && !hands(h) && h.act !== 'gather') {
+      /* 멀수록 조금 높이 띄워 사냥꾼 몸에 가리지 않게 한다 */
+      const d = Math.hypot(o.x - h.x, o.z - h.z), s = at3(o.x, o.y + p.up + clamp((d - 2.2) * .13, 0, .62) + clamp((d - 12) * .05, 0, 1.5), o.z); a = s.back ? 0 : clamp((p.r - d) / 3) * .92;
+      if (a > .01) p.e.style.transform = `translate(${(s.x * innerWidth).toFixed(1)}px,${(s.y * innerHeight).toFixed(1)}px) scale(${Math.max(p.r > 20 ? 1.1 : .78, 1.12 - d * .035).toFixed(3)})`;
+    }
+    const v = a.toFixed(2); if (p.a !== v) { p.a = v; p.e.style.opacity = v; }
+  }
 }
 /* 행동 안내 앞에 붙는 그림: 지도에 나오는 것과 같은 그림 */
 const iconOf = t => ({ node: t.o?.t, npc: t.o?.id, spot: t.o?.id, trace: 'trace', tail: 'tail', carve: 'carve', box: 'box' })[t.k] || '';
 /* 게임 속 자리를 따라다니는 것들: 행동 안내, 겨눈 표시, 길잡이. 매 장면 옮긴다 */
 function follow() {
-  const h = G.me, w = innerWidth, H = innerHeight, quiet = G.talk || G.menu || !onMap(); if (quiet) tg = null; else if (X.tick % 5 === 0) tg = target(h); if (tg && tg.k === 'five' && G.over) tg = null; near(quiet);
+  const h = G.me, w = innerWidth, H = innerHeight, quiet = G.talk || G.menu || !onMap(); if (quiet) tg = null; else if (X.tick % 5 === 0) tg = target(h); if (tg && (tg.k === 'five' && G.over || hands(h))) tg = null; near(quiet);
   set('act', tg ? tg.n : '', v => { el.act.hidden = !v; if (v) { el.act.lastChild.innerHTML = (iconOf(tg) ? markSvg(iconOf(tg)) : '') + esc(v); again(el.act); el.act.w = el.act.offsetWidth; el.act.h = el.act.offsetHeight; } });
   if (tg) { at3(tg.x, tg.y, tg.z); const x = clamp(o3.x * w + 18, 8, w - el.act.w - 8), y = clamp((o3.back ? .6 : o3.y) * H - el.act.h / 2, 8, H - el.act.h - 8); el.act.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
   const L = quiet ? null : G.cam.lock; let on = false; if (L?.aimPt) { L.aimPt(P); const q = G.cam.scr(P, o3); on = !q.back && q.on; if (on) el.lock.style.transform = `translate(${(q.x * w).toFixed(1)}px,${(q.y * H).toFixed(1)}px)`; } set('lk', on, v => el.lock.hidden = !v);
@@ -77,7 +100,7 @@ export function goalNow() {
     if (!s.told[s.ch]) g = { t: '촌장 마루와 이야기하기', at: at('elder') }; else if (s.ch === 0 && !(s.tut & 4)) g = { t: '허수아비 때려 보기', s: T ? '공격 버튼' : '마우스 왼쪽 버튼', at: at('dummy') }; else if (s.ch === 0 && !(s.tut & 2)) g = { t: '구르기 해 보기', s: T ? '구르기 버튼' : '움직이면서 Space' };
     else if (!s.told.smith && s.ch > 0) g = { t: '대장장이 화로 만나기', s: '재료를 가져가면 장비를 만들어 줘요', at: at('smith') }; else if (!s.told.gem && s.ch > 1 && (have('raw1') || have('raw2'))) g = { t: '보석공 반디 만나기', s: '원석을 갈아 보석으로 바꿔요', at: at('gem') }; else if (NET.on && !NET.host) g = { t: '친구와 함께 준비하기', s: '방장이 의뢰를 고르면 같이 출발해요' }; else { const k = QUEST.find(q => q.key && q.ch === s.ch); g = { t: k ? k.n : '사나운 의뢰에 도전하기', s: '의뢰판이나 남쪽 문에서 출발', at: at('board') }; } if (s.told[s.ch] && G.me.act === 'roll') s.tut |= 2;
   } else if (onField() && G.q) {
-    const q = G.q, d = q.def; if (G.over) g = G.win ? { t: q.word || '의뢰 완료', s: leftover() || (T ? '메뉴에서 바로 마을로 갈 수 있어요' : 'Enter를 누르면 바로 마을로 가요') } : { t: '마을로 돌아가는 중' }; else if (d.type === 'gather') g = { t: `${ITEM[d.need[0]].n} ${Math.min(q.n, d.need[1])}/${d.need[1]}`, s: '반짝이는 곳에서 채집해요' };
+    const q = G.q, d = q.def; if (G.over) g = G.win ? { t: q.word || '의뢰 완료', s: leftover() || (T ? '메뉴에서 바로 마을로 갈 수 있어요' : 'Enter를 누르면 바로 마을로 가요') } : { t: '마을로 돌아가는 중' }; else if (d.type === 'gather') g = { t: `${ITEM[d.need[0]].n} ${Math.min(q.n, d.need[1])}/${d.need[1]}`, s: '잎사귀 그림이 뜬 곳으로 가요' };
     else { const m = G.mons.find(m => m.st !== 'dead'), n = MON[d.mon[Math.min(q.idx, d.mon.length - 1)]].n; g = d.type === 'capture' ? { t: `${n} 포획`, s: !m || q.tr < 3 ? `흔적 ${Math.min(3, q.tr)}/3` : m.hp > m.max * .22 ? '먼저 때려서 힘을 빼요' : m.st === 'trap' || m.st === 'zap' ? '자장가 방울 2개를 던져요!' : '함정에 빠뜨려요!' } : { t: `${n} 토벌` + (d.mon.length > 1 ? ` ${q.idx + 1}/${d.mon.length}` : ''), s: q.tr < 3 && G.area.id !== 'sky' ? `흔적 ${q.tr}/3` : '홀씨를 따라가요' }; if (m && gdist(m, G.me) < 18.4) g.s = d.type === 'capture' ? g.s : ''; if (!m && G.mons.length) g.s = '잘했어요!'; }
   } X.goal = g;
 }
