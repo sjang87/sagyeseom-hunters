@@ -19,7 +19,7 @@ const BC = V(0, -.07, .06), BR = 1.74;
 const LEGS = [['faL', 'fbL', 'fcL', 0, -.12], ['baR', 'bbR', 'bcR', .08, .06], ['faR', 'fbR', 'fcR', .5, -.12], ['baL', 'bbL', 'bcL', .58, .06]], SX = [1, -1, -1, 1], FZ = [1, -1, 1, -1], ON = ['chest', 'hip', 'chest', 'hip'];
 const v0 = V(), v1 = V();
 DRIVE.hedge = (m, r, p, dt) => {
-  const t = m.life, IN = ss(.05, .92, p.ball), side = m.side ||= Math.random() < .5 ? 1 : -1, lie = Math.max(p.flop, p.dead), wg = p.flop * (1 - p.dead), up = 1 - lie, slow = p.sit * up, a = cl(Math.abs(m.fw || 0) / 2) * (1 - IN) * up, w = (m.gp || 0) * TAU, lm = p.limp, br = sin(t * mix(2.3, .9, p.sit)) * (1 - p.dead), sh = p.shock * .035 * sin(t * 71) + p.sv * .05 * sin(t * 53), pant = p.weary, tn = cl(Math.abs(m.vr) / .8) * (1 - IN) * up;
+  const t = m.life, IN = ss(.05, .92, p.ball), side = m.side ||= m.uid & 1 ? 1 : -1, lie = Math.max(p.flop, p.dead), wg = p.flop * (1 - p.dead), up = 1 - lie, slow = p.sit * up, a = cl(Math.abs(m.fw || 0) / 2) * (1 - IN) * up, w = (m.gp || 0) * TAU, lm = p.limp, br = sin(t * mix(2.3, .9, p.sit)) * (1 - p.dead), sh = p.shock * .035 * sin(t * 71) + p.sv * .05 * sin(t * 53), pant = p.weary, tn = cl(Math.abs(m.vr) / .8) * (1 - IN) * up;
   /* 몸 말기: 0 펴기, 1 공 */
   const K = Math.max(IN, slow * .50, p.dead * .30); m.air = mix(m.air || 0, m.up > .12 ? 1 : 0, ease(16, dt));
   r.mov('hip', p.bx + p.bind * .09 * sin(t * 15), p.by - slow * .62 - p.daze * .16 - p.bind * .34 - lm * .05 - a * .07 + .022 * br + a * .05 * cos(w * 2) + p.buck * .32 * Math.abs(sin(t * 7.5)), p.bz + a * .03 * sin(w * 2));

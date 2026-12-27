@@ -51,7 +51,7 @@ function arrive(def) {
   let t = 0; const p0 = V(h.x - Math.sin(a) * 26, h.y + 17, h.z - Math.cos(a) * 26), l0 = V(far.x, F.h(far.x, far.z) + 4, far.z), p1 = V(), l1 = V(), q = V(); G.talk = 'cine'; UI.cine(true); G.cam.cine = (v, dt) => { t += dt * 60; if (t >= N || v.skip) { v.skip = 0; end(); return; } const k = smooth(0, 1, t / N), e = k * k * (3 - 2 * k); p1.set(h.x - Math.sin(a) * 4.5, h.y + 2.3, h.z - Math.cos(a) * 4.5); l1.set(h.x + Math.sin(a) * 6, h.y + 1.2, h.z + Math.cos(a) * 6); v.cam.position.lerpVectors(p0, p1, e); const gy = G.land.h(v.cam.position.x, v.cam.position.z) + .6; if (v.cam.position.y < gy) v.cam.position.y = gy; v.cam.up.set(0, 1, 0); v.cam.lookAt(q.lerpVectors(l0, l1, e)); v.fov = lerp(44, 58, e); };
 }
 /* 곧 만날 몬스터의 음악과 목소리를 미리 풀어 둔다 */
-const tunes = () => SND.need(G.area.id, [...new Set([...G.mons.filter(m => m.st !== 'dead').map(m => m.kind), ...G.q.def.mon.slice(G.q.idx, G.q.idx + 2)])]);
+export const tunes = () => SND.need(G.area.id, [...new Set([...G.mons.filter(m => m.st !== 'dead').map(m => m.kind), ...G.q.def.mon.slice(G.q.idx, G.q.idx + 2)])]);
 export function spawnNext() {
   tunes(); const q = G.q, F = G.area, kind = q.def.mon[q.idx]; if (!kind) return; const h = G.me, R = F.rooms, ids = R.map((_, i) => i).filter(i => i && (R.length < 3 || i !== F.def.nest && i !== F.roomAt(h.x, h.z))), room = q.idx === 0 && F.def.first !== undefined ? F.def.first : pick(ids), r = R[room]; const m = newFoe(kind, { room, hard: q.def.hard || 0, mul: q.def.mul, n: 1 + [...G.pals.values()].filter(p => p.map === h.map).length }); if (!m) return;
   let x = r.x, z = r.z; for (let i = 0; i < 60 && !F.free(x, z, m.X.r); i++) { x = r.x + rnd(-r.r, r.r) * .5; z = r.z + rnd(-r.r, r.r) * .5; } if (kind === 'whale') { m.scale = q.def.hard ? 1.14 : 1.05; m.b.root.scale.setScalar(m.scale); m.up = m.X.fly || 0; } m.put(x, z, rnd(TAU)); G.mons.push(m); if (q.idx > 0) cast('M', 'next', kind);
@@ -147,7 +147,7 @@ export function pump(now) { let dt = Math.min(.12, (now - last) / 1000); last = 
 /* 느린 컴퓨터에서는 그리는 크기를 저절로 줄인다 */
 function tune(dt) { const g = W.g; ms += (dt * 1000 - ms) * .05; W.fps = 1000 / ms; if (G.mode !== 'field' && G.mode !== 'village' || document.hidden) return; if (++slowN < 50) return; slowN = 0; if (ms > 23 && g.scaleDyn > .62) { g.scaleDyn = Math.max(.62, g.scaleDyn * .9); good = -8; } else if (ms < 17.6 && g.scaleDyn < 1 && ++good > 6) { g.scaleDyn = Math.min(1, g.scaleDyn + .05); good = 0; } }
 export function frame(now) {
-  requestAnimationFrame(frame); const dt = pump(now); if (!dt || document.hidden) return; SND.frame(dt); fit(); if (G.mode === 'boot' || G.mode === 'load' || G.mode === 'title') { UI.hud(dt); return; } tune(dt); render(dt, clamp(acc / DT)); UI.hud(dt);
+  requestAnimationFrame(frame); const dt = pump(now); if (!dt || document.hidden) return; SND.frame(dt); fit(); if (G.mode === 'boot' || G.mode === 'load' || G.mode === 'title') { UI.hud(dt); return; } tune(dt); render(dt, clamp(acc / DT)); UI.hud(dt); UI.tags(dt);
 }
 export function run() { last = performance.now(); try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),40)'], { type: 'text/javascript' }))); w.onmessage = () => { if (document.hidden && NET.on) { pump(performance.now()); NET.send?.(); } }; } catch { /* 보조 시계가 없어도 게임은 돌아간다 */ } requestAnimationFrame(frame); }
 /* 의뢰를 그만두거나 끝낸 뒤 */

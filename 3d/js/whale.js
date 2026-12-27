@@ -17,7 +17,7 @@ SPEC.whale = {
 };
 const TL = ['tail1', 'tail2', 'tail3', 'tail4'];
 DRIVE.whale = (m, r, p, dt) => {
-  const t = m.life, side = m.side ||= Math.random() < .5 ? 1 : -1, fl = p.flop, dd = p.dead * (1 - fl), wg = fl * (1 - p.dead), lie = Math.max(fl, dd), nap = p.sit * (1 - lie), low = Math.max(lie, nap, p.daze, p.shock * .9, p.bind * .8), air = 1 - low, sp = cl(Math.abs(m.fw || 0) / 13), lm = Math.max(p.limp, p.weary * .7);
+  const t = m.life, side = m.side ||= m.uid & 1 ? 1 : -1, fl = p.flop, dd = p.dead * (1 - fl), wg = fl * (1 - p.dead), lie = Math.max(fl, dd), nap = p.sit * (1 - lie), low = Math.max(lie, nap, p.daze, p.shock * .9, p.bind * .8), air = 1 - low, sp = cl(Math.abs(m.fw || 0) / 13), lm = Math.max(p.limp, p.weary * .7);
   /* 헤엄: 물결이 머리에서 꼬리로 흘러간다 */
   m.sw = (m.sw || 0) + dt * (mix(1.25, 4.6, sp) * mix(1, .7, lm) + p.buck * 3.6 + wg * 3.4 + p.bind * 3 + cl(p.ws) * 2.6); const A = (mix(.060, .150, sp) * air * (1 - p.puff * .4) + wg * .12 + p.buck * .15 + p.bind * .09 + cl(p.ws) * .05) * (1 - p.dead), S = k => sin(m.sw - k), br = sin(t * mix(.95, .6, nap)) * (1 - p.dead), sh = p.shock * .022 * sin(t * 67) + p.sv * .012 * sin(t * 43);
   /* 몸통: 떠 있을 때는 숨결처럼 오르내리고, 내려앉으면 배가 땅에 닿는다 */

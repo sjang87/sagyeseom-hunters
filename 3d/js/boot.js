@@ -1,5 +1,5 @@
 /* 시작: 저장을 읽고, 컴퓨터에 맞는 화면 품질을 고르고, 첫 화면을 연다 */
-import { G, S, UI, SND, NET } from './core.js'; import { init, run, W } from './game.js'; import { loadLocal } from './rules.js'; import { loadPics, bigPic, ORN } from './pic.js'; import { loadAnim } from './anim.js'; import { $, esc, X, initUI } from './ui.js'; import { ACT, focusTitle } from './menu.js'; import { isTouch, In } from './input.js'; import './town.js';
+import { G, S, UI, SND, NET } from './core.js'; import { init, run, W } from './game.js'; import { loadLocal } from './rules.js'; import { loadPics, bigPic, ORN } from './pic.js'; import { loadAnim } from './anim.js'; import { $, esc, X, initUI } from './ui.js'; import { ACT, focusTitle } from './menu.js'; import { isTouch, In } from './input.js'; import './town.js'; import './net.js'; import './tags.js';
 /* 그래픽 장치 이름으로 어림잡은 품질. 실제로 느리면 게임이 그리는 크기를 저절로 줄인다 */
 function guess() {
   try { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return 0; const e = c.getExtension('WEBGL_debug_renderer_info'), n = e ? c.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; c.getExtension('WEBGL_lose_context')?.loseContext(); if (/swiftshader|llvmpipe|basic render|software/i.test(n)) return 0; if (isTouch()) return /apple/i.test(n) ? 1 : 0; if (/RTX|RX ?[67]\d{3}|RX ?9\d{3}|Arc\W+[AB]\d|M[1-9] (Pro|Max|Ultra)/i.test(n)) return 3; if (/GTX ?(10[678]|16)|RX ?5\d{2,3}|Apple M|Quadro/i.test(n)) return 2; if (/Intel|Radeon\(TM\)|Vega|UHD|Iris/i.test(n)) return 1; return 2; } catch { return 1; }
@@ -19,4 +19,3 @@ async function main() {
   S.v = loadLocal(); const l = level(); lo(l); if (!document.createElement('canvas').getContext('webgl2')) throw Error('webgl2'); init($('#cv'), $('#words'), l); initUI(ACT); document.body.classList.toggle('lo', l === 0); await Promise.all([loadPics(), loadAnim(), ...['500 16px Pre', '700 16px Pre', '500 16px Ham', '700 16px Ham'].map(f => document.fonts.load(f, '사계섬'))]); UI.front(); UI.load(false); run();
 }
 main().catch(e => { console.error(e); UI.fatal ? UI.fatal(e) : 0; });
-void NET;

@@ -5,7 +5,7 @@ import { ITEM, PART, WEAPON, ARMOR, SKILL, CHARM, MEAL, SHARP } from './data.js'
 export const SKIN = { 1: { n: '밝은', c: '#f3c9ab', t: [1.08, 1.05, 1.02] }, 2: { n: '보통', c: '#dda57c', t: [.86, .77, .70] }, 3: { n: '짙은', c: '#94603f', t: [.46, .34, .27] } };
 export const HAIR = { 밤색: ['#5b3a28', [.050, .028, .016]], 검정: ['#1d1a20', [.010, .009, .010]], 금색: ['#d9ae5f', [.42, .26, .095]], 분홍: ['#e79ab4', [.50, .17, .22]], 하늘: ['#7fb1dc', [.12, .24, .42]], 은색: ['#c3c8d2', [.40, .42, .46]], 빨강: ['#a8402a', [.24, .045, .018]], 초록: ['#5f8f5a', [.06, .13, .055]] };
 export const DYE = { 빨강: ['#b8322b', [.42, .030, .024]], 파랑: ['#2f5fb0', [.030, .095, .36]], 초록: ['#3f7a42', [.040, .16, .050]], 노랑: ['#d6a02c', [.55, .30, .030]], 보라: ['#6d489f', [.13, .050, .28]], 하양: ['#dfdcd2', [.62, .60, .54]] };
-export const STYLE = { f: ['ponytail01', 'toigo_blunt_bob_with_bangs', 'long01', 'elvs_double_mh_braid', 'bob01', 'toigo_curled_under_bob_with_bangs', 'elvs_french_braid_variation', 'toigo_inverted_bob', 'culturalibre_hair_01'], m: ['short03', 'short04', 'bob01', 'short01', 'short02', 'ponytail01'] };
+export const STYLE = { f: ['ponytail01', 'toigo_blunt_bob_with_bangs', 'long01', 'elvs_double_mh_braid', 'bob01', 'toigo_curled_under_bob_with_bangs', 'elvs_french_braid_variation', 'toigo_inverted_bob', 'culturalibre_hair_01'], m: ['short02', 'short01', 'short03', 'short04', 'ponytail01', 'bob01'] };
 export const KEY3 = 'sagyeseom-3d-1';
 export const newSave = () => ({
   v: 3, at: 0, name: '사냥꾼', look: { body: 'f', skin: 1, hair: '밤색', style: 0, scarf: '빨강' }, coin: 200, ch: 0, done: {}, inv: { potion: 6, rice: 3, keg: 1 }, gems: {}, weps: ['sword_w1', 'hammer_w1', 'bow_w1'], arms: Object.keys(PART).map(p => 'start_' + p), charms: {},

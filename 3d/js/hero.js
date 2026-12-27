@@ -142,7 +142,7 @@ export function sweep(h) {
   h.c0.copy(h.b0); h.c1.copy(h.b1);
 }
 /* 망치로 땅을 내리찍기 */
-function slam(h, m) {
+export function slam(h, m) {
   const x = h.x + Math.sin(h.aim) * 1.15, z = h.z + Math.cos(h.aim) * 1.15, y = G.area.h(x, z); G.cam.shake(m.big > 2 ? .8 : .45); SND.play('land', h); FX.slam(x, y, z, m.slam); if (h !== G.me) return;
   for (const t of G.mons) if (hittable(t) && !h.hs.has(t)) { const e = nearPart(t, x, y + .6, z); if (e && e.d < m.slam) { h.hs.add(t); const b = e.q; d.set(x - b.x, y + 1 - b.y, z - b.z).setLength(b.r * .92); strikeMon(t, b.id, { mv: m.mv, kind: 'blunt', x: b.x + d.x, y: b.y + d.y, z: b.z + d.z, hs: m.hs, big: m.big, stun: m.mv * 25 }); } }
 }

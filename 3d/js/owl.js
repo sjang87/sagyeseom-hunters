@@ -3,7 +3,7 @@ import { G, FX, TAU, lerp, rnd, dirTo, gdist } from './core.js';
 import { SPEC, DRIVE, sin, cos, mix, cl, ss, wings, paws } from './poses.js';
 import { BRAIN, MOVESET, hold, aim, turnFace, hot, at, leap, openUp, walkTo, cast, open } from './acts.js';
 
-SPEC.owl = {
+SPEC.owl = { roar: { hl: .30, he: .12, hp: .10, bp: -.18, by: .22 },
   r: 1.5, flat: 1, turn: 2.7, pace: 4.3, top: 6.3, view: 2.7, look: ['chest'], seat: ['chest', 0, 4.45, -.62], tailR: 4, tailB: .4, flinch: { bz: -4, bp: -3, wo: 7, hl: 5 },
   hits: {
     head: [['head', 0, 5.15, .38, 1.12]],
@@ -18,7 +18,7 @@ const LEGS = [['laL', 'lbL', 'lcL', 0], ['laR', 'lbR', 'lcR', .5]], SX = [1, -1]
 /* 올빼미답게 고개를 딱딱 끊어 돌린다 */
 const hash = n => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }, snap = (t, f, o) => { const u = t * f + o, n = Math.floor(u); return mix(hash(n + o), hash(n + 1 + o), ss(0, .16, u - n)); };
 DRIVE.owl = (m, r, p, dt) => {
-  const t = m.life, side = m.side ||= Math.random() < .5 ? 1 : -1, dd = p.dead, fl = p.flop * (1 - dd), lie = Math.max(p.flop, dd), up = 1 - lie, slow = p.sit * up, A = Math.max(p.fly, ss(.3, 1.7, m.up)) * up, v = cl(Math.abs(m.fw || 0) / 10), dive = cl(p.ws), a = cl(Math.abs(m.fw || 0) / 1.8) * (1 - A) * up, w = (m.gp || 0) * TAU, lm = p.limp, br = sin(t * mix(1.7, .85, p.sit)) * (1 - dd), sh = p.shock * .035 * sin(t * 71) + p.sv * .035 * sin(t * 51), pant = p.weary, idle = (1 - Math.max(A, a, slow, lie, p.daze, p.bind)) * (m.st === 'calm' ? 1 : .35);
+  const t = m.life, side = m.side ||= m.uid & 1 ? 1 : -1, dd = p.dead, fl = p.flop * (1 - dd), lie = Math.max(p.flop, dd), up = 1 - lie, slow = p.sit * up, A = Math.max(p.fly, ss(.3, 1.7, m.up)) * up, v = cl(Math.abs(m.fw || 0) / 10), dive = cl(p.ws), a = cl(Math.abs(m.fw || 0) / 1.8) * (1 - A) * up, w = (m.gp || 0) * TAU, lm = p.limp, br = sin(t * mix(1.7, .85, p.sit)) * (1 - dd), sh = p.shock * .035 * sin(t * 71) + p.sv * .035 * sin(t * 51), pant = p.weary, idle = (1 - Math.max(A, a, slow, lie, p.daze, p.bind)) * (m.st === 'calm' ? 1 : .35);
   /* 날갯짓: 내려칠 때 바람이 인다 */
   const rate = mix(8.6, 6.6, v) + (m.up - (m.up1 ?? m.up)) * 26; m.up1 = m.up; const f0 = m.fp || 0; m.fp = f0 + dt * Math.max(3, rate); const beat = A * (1 - dive), S = sin(m.fp); if (beat > .5 && Math.floor((m.fp - 1.2) / TAU) !== Math.floor((f0 - 1.2) / TAU)) FX.flap(m);
   /* 몸통 */

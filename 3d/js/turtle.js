@@ -16,7 +16,7 @@ SPEC.turtle = {
 };
 const LEGS = [['faL', 'fbL', 'fcL', 0, -.42], ['baR', 'bbR', 'bcR', .07, .20], ['faR', 'fbR', 'fcR', .5, -.42], ['baL', 'bbL', 'bcL', .57, .20]], SX = [1, -1, -1, 1], FZ = [1, -1, 1, -1];
 DRIVE.turtle = (m, r, p, dt) => {
-  const t = m.life, IN = ss(.08, .92, p.ball), side = m.side ||= Math.random() < .5 ? 1 : -1, fl = p.flop, dd = p.dead * (1 - fl), wg = fl * (1 - p.dead), up = 1 - Math.max(fl, dd), slow = p.sit, a = cl(Math.abs(m.fw || 0) / 1.5) * (1 - IN) * up, w = (m.gp || 0) * TAU, lm = p.limp, br = sin(t * mix(1.5, .75, slow)) * (1 - p.dead), sh = p.shock * .03 * sin(t * 71) + p.sv * .02 * sin(t * 47), nap = Math.max(dd, slow * up), pant = p.weary, turnK = cl(Math.abs(m.vr) / .5) * (1 - IN) * up;
+  const t = m.life, IN = ss(.08, .92, p.ball), side = m.side ||= m.uid & 1 ? 1 : -1, fl = p.flop, dd = p.dead * (1 - fl), wg = fl * (1 - p.dead), up = 1 - Math.max(fl, dd), slow = p.sit, a = cl(Math.abs(m.fw || 0) / 1.5) * (1 - IN) * up, w = (m.gp || 0) * TAU, lm = p.limp, br = sin(t * mix(1.5, .75, slow)) * (1 - p.dead), sh = p.shock * .03 * sin(t * 71) + p.sv * .02 * sin(t * 47), nap = Math.max(dd, slow * up), pant = p.weary, turnK = cl(Math.abs(m.vr) / .5) * (1 - IN) * up;
   m.air = mix(m.air || 0, m.up > .12 ? 1 : 0, ease(16, dt));
   /* 몸통: 발은 땅에 두고 등딱지가 묵직하게 기운다 */
   const low = Math.max(slow * .66, dd * .72) + p.daze * .24 + p.bind * .42 + pant * .10 + lm * .08 + a * .13 + IN * .70;

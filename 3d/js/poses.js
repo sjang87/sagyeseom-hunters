@@ -63,7 +63,7 @@ const hug = (m, r, L, w = 1) => { let d0 = 0; for (const [n, x, z] of L) { const
 export const DRIVE = {
   /* ── 꽃등팽이 ── 배로 물결치며 기고, 목과 눈자루가 흐느적거린다 */
   snail(m, r, p, dt) {
-    const t = m.life, w = m.walk * 2.9, a = cl(Math.abs(m.fw || 0) / 1.2), IN = ss(.12, .95, p.ball), E = 1 - IN, side = m.side ||= Math.random() < .5 ? 1 : -1, lie = Math.max(p.flop, p.dead), wg = p.flop * (1 - p.dead), up = 1 - lie, slow = p.sit, br = sin(t * mix(1.5, .8, slow)), lm = p.limp, pant = p.weary, sh = p.shock * .035 * sin(t * 71) + p.sv * .03 * sin(t * 47);
+    const t = m.life, w = m.walk * 2.9, a = cl(Math.abs(m.fw || 0) / 1.2), IN = ss(.12, .95, p.ball), E = 1 - IN, side = m.side ||= m.uid & 1 ? 1 : -1, lie = Math.max(p.flop, p.dead), wg = p.flop * (1 - p.dead), up = 1 - lie, slow = p.sit, br = sin(t * mix(1.5, .8, slow)), lm = p.limp, pant = p.weary, sh = p.shock * .035 * sin(t * 71) + p.sv * .03 * sin(t * 47);
     /* 몸통: 숨, 물결, 휘청임 */
     r.mov('hip', p.bx + p.bind * .10 * sin(t * 13), p.by + .02 * br + a * .03 * sin(w * 2) + p.buck * .30 * Math.abs(sin(t * 7)) - lm * .06, p.bz + a * .05 * sin(w)); r.rot('hip', p.bp + p.buck * .17 * sin(t * 7) - p.bind * .05 * sin(t * 9), p.bw + p.bind * .14 * sin(t * 10.5) + sh, p.br + p.buck * .13 * sin(t * 5.1) + p.daze * .07 * sin(t * 2.6 - .8) + lm * .055 * sin(w * .7) + p.bind * .07 * sin(t * 12));
     if (lie > .002) tip(r, lie, side, .9, 1.15, 2.6, 1.5, mix(1.30, 1.40, p.dead));

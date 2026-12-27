@@ -12,7 +12,7 @@ function* lunge(m, d, f, fn) { const n = m.q(f), a = m.ry; for (let i = 0; i < n
 function* leap(m, x1, z1, f, H, fn) { const x0 = m.x, z0 = m.z, n = m.q(f); for (let i = 1; i <= n; i++) { const k = i / n; m.x = lerp(x0, x1, k); m.z = lerp(z0, z1, k); m.up = Math.sin(k * PI) * H; fn?.(k); yield; } m.up = 0; }
 const openUp = (m, f) => { m.st = 'dizzy'; m.sT = Math.round(f / (m.rage ? 1.3 : 1)); m.hot = null; m.to(); };
 const fast = m => 1 + (m.sp - 1) * .8;
-export function* roar(m, big) { yield* turnFace(m, 40, .5); m.to({ hl: -.2, he: -.4, hp: .2, cr: .4, by: -.08 }, 50); yield* hold(m, 20); m.to({ hl: 1.05, he: .25, hp: -.5, mo: 1, by: .12, wo: 1, bp: -.10, tp: .5 }, 150); cast('R', m.x, m.z, big ? 15 : 13, m.uid); yield* hold(m, 64, k => { m.P.hy.g = Math.sin(k * 26) * .12; m.P.hr.g = Math.sin(k * 33) * .10; }); m.to({}, 40); yield* hold(m, 12); }
+export function* roar(m, big) { yield* turnFace(m, 40, .5); m.to({ hl: -.2, he: -.4, hp: .2, cr: .4, by: -.08 }, 50); yield* hold(m, 20); m.to({ hl: 1.05, he: .25, hp: -.5, mo: 1, by: .12, wo: 1, bp: -.10, tp: .5, ...(m.X.roar || {}) }, 150); cast('R', m.x, m.z, big ? 15 : 13, m.uid); yield* hold(m, 64, k => { m.P.hy.g = Math.sin(k * 26) * .12; m.P.hr.g = Math.sin(k * 33) * .10; }); m.to({}, 40); yield* hold(m, 12); }
 export function* walkTo(m, stop, max) { for (let i = 0; i < max; i++) { const t = m.tg(), d = gdist(m, t); if (d < stop) return; m.stride(t, MON[m.kind].spd * m.X.pace * 1.45 * m.sp, 1.2); m.look(t); yield; } }
 export function* detour(m) { for (let i = 0; i < 340; i++) { const t = m.tg(); if (i % 12 === 0 && (G.area.clear(m, t, 1, 1.5) || i && m.end)) return; m.stride(t, MON[m.kind].spd * m.X.pace * 1.6 * m.sp, 1.2); m.look(m.wp || t); yield; } }
 /* ── 꽃등팽이 ── */
